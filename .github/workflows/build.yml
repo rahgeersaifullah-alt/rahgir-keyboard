@@ -1,0 +1,312 @@
+name: Build Rahgir Keyboard APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Create project files
+        run: |
+          mkdir -p proj/$(dirname settings.gradle.kts)
+          cat > proj/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "RahgirKeyboard"
+          include(":app")
+          EOF
+          mkdir -p proj/$(dirname build.gradle.kts)
+          cat > proj/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+          mkdir -p proj/$(dirname gradle.properties)
+          cat > proj/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
+          EOF
+          mkdir -p proj/$(dirname app/build.gradle.kts)
+          cat > proj/app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.rahgir.keyboard"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.rahgir.keyboard"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+          EOF
+          mkdir -p proj/$(dirname app/src/main/AndroidManifest.xml)
+          cat > proj/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="@string/app_name">
+                  <service
+                      android:name=".RahgirIME"
+                      android:label="@string/app_name"
+                      android:permission="android.permission.BIND_INPUT_METHOD"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.view.InputMethod" />
+                      </intent-filter>
+                      <meta-data android:name="android.view.im" android:resource="@xml/method" />
+                  </service>
+              </application>
+          </manifest>
+          EOF
+          mkdir -p proj/$(dirname app/src/main/res/xml/method.xml)
+          cat > proj/app/src/main/res/xml/method.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <input-method xmlns:android="http://schemas.android.com/apk/res/android" />
+          EOF
+          mkdir -p proj/$(dirname app/src/main/res/values/strings.xml)
+          cat > proj/app/src/main/res/values/strings.xml <<'EOF'
+          <resources>
+              <string name="app_name">راہگیر کی بورڈ</string>
+          </resources>
+          EOF
+          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/Phrases.kt)
+          cat > proj/app/src/main/java/com/rahgir/keyboard/Phrases.kt <<'EOF'
+          package com.rahgir.keyboard
+
+          // مقررہ فقرے: ہر جوڑی = (زمرے کا نام، فقروں کی فہرست). یہاں اپنے فقرے بھی بڑھا سکتے ہیں۔
+          object Phrases {
+              val categories: List<Pair<String, List<String>>> = listOf(
+                  "سلام و دعا" to listOf(
+                      "السلام علیکم ورحمۃ اللہ وبرکاتہ",
+                      "وعلیکم السلام ورحمۃ اللہ وبرکاتہ",
+                      "بسم اللہ الرحمن الرحیم",
+                      "ان شاء اللہ",
+                      "ماشاء اللہ",
+                      "سبحان اللہ",
+                      "الحمد للہ",
+                      "جزاک اللہ خیراً",
+                      "بارک اللہ فیک",
+                      "اللہ حافظ"
+                  ),
+                  "تعزیت" to listOf(
+                      "اِنَّا لِلّٰهِ وَاِنَّـآ اِلَيْهِ رٰجِعُوْنَ",
+                      "اللہ تعالیٰ مرحوم کی مغفرت فرمائے اور جنت الفردوس میں اعلیٰ مقام عطا کرے، آمین",
+                      "اللہ پاک آپ کو اور تمام اہلِ خانہ کو صبرِ جمیل عطا فرمائے، آمین",
+                      "اس غم کی گھڑی میں ہم آپ کے ساتھ ہیں"
+                  ),
+                  "مبارکباد" to listOf(
+                      "عید مبارک! تقبل اللہ منا ومنکم",
+                      "جمعہ مبارک",
+                      "شادی کی بہت بہت مبارک ہو، اللہ آپ دونوں کو خوش رکھے",
+                      "اللہ آپ کو ہر خوشی اور کامیابی نصیب فرمائے",
+                      "سالگرہ مبارک ہو، اللہ آپ کو لمبی اور صحت مند زندگی دے"
+                  ),
+                  "تعریف" to listOf(
+                      "ماشاء اللہ بہت خوب",
+                      "بہت عمدہ کارکردگی، اللہ آپ کو مزید کامیابیاں دے",
+                      "آپ کا بہت بہت شکریہ",
+                      "اللہ آپ کے علم و عمل میں برکت دے"
+                  ),
+                  "سرائیکی" to listOf(
+                      "سلام ادا، کیویں ہیں؟",
+                      "جی آیاں نوں",
+                      "ڈاڈھا شکریہ",
+                      "رب راکھا",
+                      "شالا سدا خوش رہو"
+                  )
+              )
+          }
+          EOF
+          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/RahgirIME.kt)
+          cat > proj/app/src/main/java/com/rahgir/keyboard/RahgirIME.kt <<'EOF'
+          package com.rahgir.keyboard
+
+          import android.graphics.Color
+          import android.inputmethodservice.InputMethodService
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.MotionEvent
+          import android.view.View
+          import android.view.ViewGroup
+          import android.widget.*
+
+          class RahgirIME : InputMethodService() {
+
+              private lateinit var root: LinearLayout
+              private val h = Handler(Looper.getMainLooper())
+              private var lang = "ur"          // ur | sk | en
+              private var shift = false
+              private var phrasesOpen = false
+              private var cat = 0
+
+              private val ur = listOf("قوعرتےءیہپ", "اسدفگحجکل", "زشچطبنمںھ", "ٹڈڑثذضظغخص")
+              private val urExtra = "آۓۃ۔،؟٪"
+              private val sarExtra = "ٻڄڳݙڱݨ"
+              private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+              private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
+
+              override fun onCreateInputView(): View {
+                  root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(Color.parseColor("#DDE6EC"))
+                      setPadding(dp(4), dp(4), dp(4), dp(4))
+                  }
+                  render()
+                  return root
+              }
+
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+              // ---------- بنیادی بٹن اور قطار ----------
+              private fun btn(label: String, w: Float = 1f, bg: String = "#FFFFFF", fg: String = "#17243A",
+                              onClick: () -> Unit): Button = Button(this).apply {
+                  text = label; textSize = 18f; isAllCaps = false
+                  setTextColor(Color.parseColor(fg)); setBackgroundColor(Color.parseColor(bg))
+                  minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
+                  layoutParams = LinearLayout.LayoutParams(0, dp(46), w).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                  setOnClickListener { onClick() }
+              }
+
+              private fun row(views: List<View>) = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  views.forEach { addView(it) }
+              }
+
+              // ---------- ان پٹ کے کام ----------
+              private fun put(t: String) { currentInputConnection?.commitText(t, 1) }
+              private fun del() { currentInputConnection?.deleteSurroundingText(1, 0) }
+              private fun enter() {
+                  val ic = currentInputConnection ?: return
+                  if (!ic.performEditorAction(currentInputEditorInfo?.imeOptions?.and(0xff) ?: 0)) put("\n")
+              }
+
+              private fun backBtn(w: Float) = btn("⌫", w, "#C9D6DF") {}.apply {
+                  val rep = object : Runnable { override fun run() { del(); h.postDelayed(this, 60) } }
+                  setOnTouchListener { _, e ->
+                      when (e.action) {
+                          MotionEvent.ACTION_DOWN -> { del(); h.postDelayed(rep, 400) }
+                          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> h.removeCallbacks(rep)
+                      }
+                      true
+                  }
+              }
+
+              // ---------- ڈرائنگ ----------
+              private fun render() {
+                  root.removeAllViews()
+                  val tabs = listOf("اردو" to "ur", "سرائیکی" to "sk", "English" to "en")
+                  val bar = tabs.map { (name, code) ->
+                      val on = !phrasesOpen && lang == code
+                      btn(name, 1f, if (on) "#0F5C63" else "#F7FAFC", if (on) "#FFFFFF" else "#17243A") {
+                          lang = code; shift = false; phrasesOpen = false; render()
+                      }
+                  } + btn("📿 فقرے", 1.2f, if (phrasesOpen) "#B4540A" else "#F7FAFC", if (phrasesOpen) "#FFFFFF" else "#17243A") {
+                      phrasesOpen = !phrasesOpen; render()
+                  }
+                  root.addView(row(bar))
+                  if (phrasesOpen) renderPhrases() else renderKeys()
+              }
+
+              private fun renderKeys() {
+                  val digits = if (lang == "en") "1234567890" else urDigits
+                  root.addView(row(digits.map { c -> btn("$c") { put("$c") } }))
+                  if (lang == "en") {
+                      en.forEachIndexed { i, s ->
+                          val ks = s.map { c ->
+                              val ch = if (shift) c.uppercase() else c.toString()
+                              btn(ch) { put(ch); if (shift) { shift = false; render() } }
+                          }
+                          val views = if (i == 2)
+                              listOf(btn("⇧", 1.5f, if (shift) "#0F5C63" else "#C9D6DF", if (shift) "#FFFFFF" else "#17243A") { shift = !shift; render() }) + ks + backBtn(1.5f)
+                          else ks
+                          root.addView(row(views))
+                      }
+                      root.addView(row(".,?!'-@".map { c -> btn("$c", 1f, "#C9D6DF") { put("$c") } }))
+                  } else {
+                      ur.forEach { s -> root.addView(row(s.map { c -> btn("$c") { put("$c") } })) }
+                      if (lang == "sk") root.addView(row(sarExtra.map { c -> btn("$c", 1f, "#FFFFFF", "#B4540A") { put("$c") } }))
+                      root.addView(row(urExtra.map { c -> btn("$c", 1f, "#C9D6DF") { put("$c") } } + backBtn(1.6f)))
+                  }
+                  root.addView(row(listOf(
+                      btn("↵", 1.5f, "#C9D6DF") { enter() },
+                      btn(if (lang == "en") "space" else "سپیس", 6f, "#C9D6DF") { put(" ") }
+                  )))
+              }
+
+              // ---------- محفوظ فقرے ----------
+              private val prefs by lazy { getSharedPreferences("rahgir", MODE_PRIVATE) }
+              private fun mine(): MutableList<String> = (prefs.getStringSet("mine", emptySet()) ?: emptySet()).toMutableList()
+              private fun saveMine(l: List<String>) = prefs.edit().putStringSet("mine", l.toSet()).apply()
+
+              private fun renderPhrases() {
+                  val cats = Phrases.categories + ("میرے فقرے" to mine())
+                  if (cat >= cats.size) cat = 0
+                  val chips = HorizontalScrollView(this)
+                  chips.addView(LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      cats.forEachIndexed { i, (name, _) ->
+                          addView(Button(this@RahgirIME).apply {
+                              text = name; isAllCaps = false; textSize = 15f
+                              setTextColor(Color.parseColor(if (i == cat) "#FFFFFF" else "#17243A"))
+                              setBackgroundColor(Color.parseColor(if (i == cat) "#0F5C63" else "#F7FAFC"))
+                              setOnClickListener { cat = i; render() }
+                          }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { setMargins(dp(2), dp(4), dp(2), dp(4)) })
+                      }
+                  })
+                  root.addView(chips)
+
+                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  val isMine = cat == cats.size - 1
+                  if (isMine) list.addView(phraseBtn("➕ جو لکھا ہے اسے محفوظ کریں", "#B4540A", "#FFFFFF") {
+                      val t = currentInputConnection?.getTextBeforeCursor(300, 0)?.toString()?.trim().orEmpty()
+                      if (t.isNotEmpty()) { saveMine(mine() + t); render() }
+                  })
+                  cats[cat].second.forEach { p ->
+                      list.addView(phraseBtn(p, "#FFFFFF", "#17243A") { put(p) }.apply {
+                          if (isMine) setOnLongClickListener { saveMine(mine() - p); render(); true }
+                      })
+                  }
+                  root.addView(ScrollView(this).apply { addView(list) },
+                      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
+                  root.addView(row(listOf(backBtn(1f), btn("↵", 1f, "#C9D6DF") { enter() })))
+              }
+
+              private fun phraseBtn(t: String, bg: String, fg: String, onClick: () -> Unit) = Button(this).apply {
+                  text = t; isAllCaps = false; textSize = 17f
+                  setTextColor(Color.parseColor(fg)); setBackgroundColor(Color.parseColor(bg))
+                  layoutDirection = View.LAYOUT_DIRECTION_RTL
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                      .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
+                  setOnClickListener { onClick() }
+              }
+          }
+          EOF
+      - name: Build APK
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rahgir-keyboard-apk
+          path: proj/app/build/outputs/apk/debug/*.apk
