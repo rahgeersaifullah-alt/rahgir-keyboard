@@ -218,6 +218,105 @@ jobs:
                       "اللہ ہمیں نیک اعمال کی توفیق دے، آمین",
                       "رب کریم آپ کو ہر پریشانی سے محفوظ رکھے، آمین"
                   ),
+                  "دعائیں" to listOf(
+                      "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                      "بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+                      "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
+                      "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+                      "رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي",
+                      "رَبَّنَا ظَلَمْنَا أَنفُسَنَا وَإِن لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ",
+                      "رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ",
+                      "رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا",
+                      "لَّا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ",
+                      "رَبَّنَا لَا تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا",
+                      "حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ",
+                      "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا",
+                      "رَبِّ زِدْنِي عِلْمًا",
+                      "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ",
+                      "اللَّهُمَّ بَارِكْ لَنَا فِيمَا رَزَقْتَنَا وَقِنَا عَذَابَ النَّارِ",
+                      "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مُسْلِمِينَ",
+                      "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ",
+                      "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",
+                      "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ سُبْحَانَ اللَّهِ الْعَظِيمِ",
+                      "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ",
+                      "اللَّهُمَّ أَعِنِّي عَلَىٰ ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ",
+                      "اللَّهُمَّ رَبَّ النَّاسِ أَذْهِبِ الْبَأْسَ اشْفِ أَنْتَ الشَّافِي لَا شِفَاءَ إِلَّا شِفَاؤُكَ شِفَاءً لَا يُغَادِرُ سَقَمًا",
+                      "إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ",
+                      "اللَّهُمَّ لَكَ صُمْتُ وَعَلَىٰ رِزْقِكَ أَفْطَرْتُ",
+                      "ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ",
+                      "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي",
+                      "رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ",
+                      "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ",
+                      "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً",
+                      "وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ",
+                      "اے اللہ! ہمیں دنیا اور آخرت کی بھلائی عطا فرما، آمین"
+                  ),
+                  "اقوالِ زریں" to listOf(
+                      "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا (قرآنِ مجید)",
+                      "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ (قرآنِ مجید)",
+                      "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ (حدیثِ نبوی ﷺ)",
+                      "الدِّينُ النَّصِيحَةُ (حدیثِ نبوی ﷺ)",
+                      "الْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ (حدیثِ نبوی ﷺ)",
+                      "صبر کا پھل ہمیشہ میٹھا ہوتا ہے",
+                      "علم وہ دولت ہے جو بانٹنے سے بڑھتی ہے",
+                      "وقت سب سے بڑا استاد ہے",
+                      "سچ بولنے والا کبھی شرمندہ نہیں ہوتا",
+                      "عاجزی بلندی کی پہلی سیڑھی ہے",
+                      "کردار انسان کی اصل پہچان ہے",
+                      "جو وقت کی قدر نہیں کرتا، وقت اس کی قدر نہیں کرتا",
+                      "خاموشی بھی ایک جواب ہے",
+                      "علم بغیر عمل کے درخت بغیر پھل کے ہے",
+                      "اچھی بات کہنا بھی ایک نیکی ہے",
+                      "جو دوسروں کے لیے جیتا ہے، وہی اصل میں جیتا ہے",
+                      "شکر گزاری نعمتوں میں اضافہ کرتی ہے",
+                      "اتحاد قوموں کی طاقت ہے",
+                      "محنت کامیابی کی کنجی ہے",
+                      "دیانت داری بہترین حکمتِ عملی ہے",
+                      "معاف کر دینا بڑے دل کی نشانی ہے",
+                      "علم روشنی ہے اور جہالت اندھیرا",
+                      "غصے میں لیا گیا فیصلہ اکثر پچھتاوا بنتا ہے",
+                      "ماں باپ کی دعا اولاد کا سب سے بڑا سرمایہ ہے",
+                      "مطالعہ ذہن کی غذا ہے",
+                      "اپنی غلطی ماننا کمزوری نہیں، بڑائی ہے",
+                      "سوچ بدلے گی تو زندگی بدلے گی",
+                      "امید زندگی کا چراغ ہے",
+                      "جو گرتا ہے وہی سنبھلنا سیکھتا ہے",
+                      "اچھا دوست زندگی کی بڑی نعمت ہے",
+                      "بات وہی اچھی جو سوچ سمجھ کر کی جائے",
+                      "استاد کا احترام علم کی پہلی شرط ہے"
+                  ),
+                  "علمی و ادبی" to listOf(
+                      "بلاشبہ یہ ایک قابلِ غور نکتہ ہے",
+                      "اس ضمن میں گزارش ہے کہ",
+                      "علمی تناظر میں دیکھا جائے تو",
+                      "تحقیق سے یہ امر ثابت ہوتا ہے کہ",
+                      "اس کا بنیادی سبب یہ ہے کہ",
+                      "بنظرِ غائر مطالعہ کیا جائے تو",
+                      "یہ امر محتاجِ بیان نہیں کہ",
+                      "اہلِ علم کا اس پر اتفاق ہے کہ",
+                      "اس میں کوئی شبہ نہیں کہ",
+                      "بالفاظِ دیگر",
+                      "مزید برآں",
+                      "علاوہ ازیں",
+                      "نتیجتاً یہ کہا جا سکتا ہے کہ",
+                      "خلاصۂ کلام یہ ہے کہ",
+                      "حاصلِ کلام یہ کہ",
+                      "بایں ہمہ",
+                      "بالخصوص",
+                      "بہرحال",
+                      "اس تناظر میں",
+                      "تاریخ گواہ ہے کہ",
+                      "دلائل کی روشنی میں",
+                      "اس سلسلے میں مختلف آرا پائی جاتی ہیں",
+                      "یہ ایک تحقیق طلب مسئلہ ہے",
+                      "ہمیں اس پر سنجیدگی سے غور کرنا چاہیے",
+                      "علم و تحقیق کا تقاضا یہ ہے کہ",
+                      "حقائق کی روشنی میں",
+                      "اس موضوع پر مزید تحقیق کی ضرورت ہے",
+                      "تعلیم قوموں کی ترقی کی بنیاد ہے",
+                      "اختلافِ رائے علمی روایت کا حسن ہے",
+                      "اس مقالے کا مقصد یہ ہے کہ"
+                  ),
                   "تعریف" to listOf(
                       "ماشاء اللہ بہت خوب",
                       "بہت عمدہ کارکردگی، اللہ آپ کو مزید کامیابیاں دے",
@@ -527,6 +626,16 @@ jobs:
                   "گھر کام کاروبار قیمت پیسے رقم ادائیگی موصول آرڈر رابطہ فون نمبر پیغام جواب سوال مدد ضرورت اہم فوری فوراً جلد بعد پہلے شاید بالکل واقعی ضرور ملاقات اجلاس میٹنگ دفتر درخواست گزارش عرض جناب محترم صاحب صاحبہ")
                   .split(" ").filter { it.isNotEmpty() }.distinct()
 
+              // لفظ کے بعد عام طور پر آنے والے الفاظ (اگلے لفظ کی تجویز)
+              val next: Map<String, List<String>> = mapOf(
+                  "السلام" to listOf("علیکم"), "جزاک" to listOf("اللہ"), "ان" to listOf("شاء"), "شاء" to listOf("اللہ"),
+                  "ماشاء" to listOf("اللہ"), "سبحان" to listOf("اللہ"), "الحمد" to listOf("للہ"),
+                  "بہت" to listOf("شکریہ", "خوب", "اچھا"), "آپ" to listOf("کا", "کی", "کے", "کیسے"),
+                  "میں" to listOf("ٹھیک", "آ", "نے"), "براہ" to listOf("کرم"), "اللہ" to listOf("تعالیٰ", "حافظ", "آپ"),
+                  "کیا" to listOf("حال", "آپ", "ہوا"), "شکریہ" to listOf("آپ", "بہت"), "خوش" to listOf("رہیں", "آمدید"),
+                  "نیک" to listOf("تمناؤں", "خواہشات"), "مبارک" to listOf("ہو", "باد")
+              )
+
               val en: List<String> = ("the and you your hello thanks thank please good morning evening night today tomorrow yesterday message call number work home office meeting time news report welcome congratulations regards sorry okay yes what when where why how with from have will would could should about because before after again always never people friend family important urgent send received payment order price contact available tonight weekend monday tuesday wednesday thursday friday saturday sunday happy birthday wishes best luck love miss soon later right now just really actually probably maybe tell know think need want going coming looking waiting hope see let help")
                   .split(" ").filter { it.isNotEmpty() }.distinct()
           }
@@ -567,7 +676,32 @@ jobs:
                       .map { it.key }
               }
 
-              fun clear(p: SharedPreferences) { load(p); map.clear(); save(p) }
+              private val pairs = LinkedHashMap<String, Int>()      // "پچھلا\tلفظ" -> گنتی
+              private var pairsLoaded = false
+              private fun loadPairs(p: SharedPreferences) {
+                  if (pairsLoaded) return
+                  pairsLoaded = true
+                  p.getString("pairs", "")?.split("\n")?.forEach { line ->
+                      val t = line.split("\t")
+                      if (t.size == 3) t[2].toIntOrNull()?.let { pairs[t[0] + "\t" + t[1]] = it }
+                  }
+              }
+              private fun savePairs(p: SharedPreferences) {
+                  p.edit().putString("pairs", pairs.entries.joinToString("\n") { it.key + "\t" + it.value }).apply()
+              }
+              fun addPair(p: SharedPreferences, prev: String, w: String) {
+                  loadPairs(p)
+                  val k = prev + "\t" + w
+                  pairs[k] = (pairs[k] ?: 0) + 1
+                  if (pairs.size > 3000) { val x = pairs.entries.minByOrNull { it.value }?.key; if (x != null) pairs.remove(x) }
+                  savePairs(p)
+              }
+              fun next(p: SharedPreferences, prev: String): List<String> {
+                  loadPairs(p)
+                  return pairs.entries.filter { it.key.startsWith(prev + "\t") }.sortedByDescending { it.value }
+                      .map { it.key.substringAfter("\t") }
+              }
+              fun clear(p: SharedPreferences) { load(p); loadPairs(p); map.clear(); pairs.clear(); save(p); savePairs(p) }
           }
           EOF
           mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/RahgirIME.kt)
@@ -686,7 +820,7 @@ jobs:
                       col.animate().translationX(-w).alpha(0f).setDuration(350).withEndAction {
                           titleIdx = (titleIdx + 1) % titleTexts.size
                           tick++
-                          tv.text = titleTexts[titleIdx]; fillSub(); setLogoImage()
+                          tv.text = titleTexts[titleIdx]; fillSub(); setLogoImage(); fitTitle(tv, titlesWrap?.width ?: 0)
                           col.translationX = w
                           col.animate().translationX(0f).alpha(1f).setDuration(350).start()
                       }.start()
@@ -743,6 +877,12 @@ jobs:
               private fun p(s: String) = Color.parseColor(s)
               private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
               private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+              private fun fitTitle(tv: TextView, availPx: Int) {
+                  if (availPx <= 0) return
+                  var sz = 12f
+                  tv.textSize = sz
+                  while (sz > 7f && tv.paint.measureText(tv.text.toString()) > availPx - dp(2)) { sz -= 0.5f; tv.textSize = sz }
+              }
               private fun hasUrdu(t: String) = t.any { it.code in 0x0600..0x06FF }
               private fun nq(tv: TextView, size: Float): TextView {
                   val f = if (nast) nastaliq else null
@@ -861,7 +1001,10 @@ jobs:
                   if (isPw || !prefs.getBoolean("learn", true)) return
                   val b = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: return
                   val w = b.takeLastWhile { it.isLetter() }
-                  if (w.length >= 2) Dict.add(prefs, w)
+                  if (w.length < 2) return
+                  Dict.add(prefs, w)
+                  val prev = b.dropLast(w.length).trimEnd().takeLastWhile { it.isLetter() }
+                  if (prev.length >= 2) Dict.addPair(prefs, prev, w)
               }
 
               private fun currentPrefix(): String =
@@ -876,9 +1019,25 @@ jobs:
               }
 
               private fun pickWord(pre: String, w: String) {
-                  currentInputConnection?.deleteSurroundingText(pre.length, 0)
+                  val ic = currentInputConnection
+                  val b = ic?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+                  val prev = b.dropLast(pre.length).trimEnd().takeLastWhile { it.isLetter() }
+                  ic?.deleteSurroundingText(pre.length, 0)
                   put("$w ")
-                  if (!isPw && prefs.getBoolean("learn", true)) Dict.add(prefs, w)
+                  if (!isPw && prefs.getBoolean("learn", true)) {
+                      Dict.add(prefs, w)
+                      if (prev.length >= 2) Dict.addPair(prefs, prev, w)
+                  }
+              }
+
+              // لفظ مکمل ہونے کے بعد (سپیس کے بعد) اگلے ممکنہ الفاظ
+              private fun nextWords(): List<String> {
+                  if (mode != 0 || isPw) return emptyList()
+                  val b = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+                  if (b.isEmpty() || b.last().isLetter()) return emptyList()
+                  val prev = b.trimEnd().takeLastWhile { it.isLetter() }
+                  if (prev.length < 2) return emptyList()
+                  return (Dict.next(prefs, prev) + (Words.next[prev] ?: emptyList())).distinct().take(6)
               }
 
               // اوپر کی پٹی: لفظ کی تجاویز، اور اگر کچھ نہ لکھا ہو تو فوری فقرے
@@ -887,7 +1046,7 @@ jobs:
                   if (!box.isAttachedToWindow && box.childCount > 0) return
                   box.removeAllViews()
                   val pre = if (mode == 0) currentPrefix() else ""
-                  val sug = suggestionsFor(pre)
+                  val sug = if (pre.isEmpty()) nextWords() else suggestionsFor(pre)
                   sug.forEach { w -> box.addView(chip(w) { pickWord(pre, w) }) }
                   val show = sug.isNotEmpty()
                   sugScroll?.visibility = if (show) View.VISIBLE else View.GONE
@@ -923,15 +1082,14 @@ jobs:
                   if (!ic.performEditorAction(actionCode())) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
               }
 
-              // ⇧ ایک بار: اگلا حرف بڑا؛ جلدی سے دو بار: سارے حروف بڑے (⇪)
+              // ⇧: پہلی بار = اگلا حرف بڑا؛ دوسری بار = ⇪ سب بڑے (لاک)؛ تیسری بار = واپس چھوٹے
               private fun shiftTap() {
-                  val now = System.currentTimeMillis()
                   when {
                       caps -> { caps = false; shift = false }
-                      shift && now - lastShift < 400 -> caps = true
-                      else -> shift = !shift
+                      shift -> caps = true
+                      else -> shift = true
                   }
-                  lastShift = now; render()
+                  render()
               }
 
               private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "en"; else -> "ur" }; shift = false; caps = false; page = 0; mode = 0; render() }
@@ -1073,7 +1231,7 @@ jobs:
                   if (expanded) root.addView(toolbar())
                   when (mode) {
                       0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
-                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); else -> renderAi()
+                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); else -> renderAi()
                   }
               }
 
@@ -1162,6 +1320,7 @@ jobs:
                       addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                   }
                   titlesWrap = wrap
+                  titleView?.let { t -> wrap.post { fitTitle(t, wrap.width) } }
                   fillSub()
                   h.postDelayed(titleTick, 3000)
                   return wrap
@@ -1235,7 +1394,9 @@ jobs:
                       } else {
                           root.addView(row(ur[3].map { uletter(it) } + backBtn(1.2f)))
                           root.addView(row("آئۓۃؤأ۔؟؛".map { uletter(it) }))
-                          root.addView(row(listOf(pg) + "،٪«»ﷺﷲ٭".map { c -> btn("$c", 1f, cAlt) { put("$c") } } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                          root.addView(row(listOf(pg) + listOf("،", "٪", "\uFDFA", "\u0613", "\u0612", "\u0611", "\uFDF2").map { markKey(it) } +
+                              btn("اعراب", 1.7f, cAlt) { marksTab = 0; mode = 7; render() }.apply { textSize = 13f } +
+                              btn("↵", 1.3f, cAcc, cAccFg) { enter() }))
                       }
                   }
                   val comma = if (lang == "en") "," else "،"
@@ -1260,15 +1421,60 @@ jobs:
               private fun renderSym() {
                   val digits = if (lang == "en") "1234567890" else urDigits
                   root.addView(row(digits.map { c -> btn("$c") { put("$c") } }))
-                  listOf("@#$%&*-+()", "!?:;\"'/_=<>", "۔،؟٪؛٭«»ﷺﷲ").forEach { s ->
+                  listOf("@#$%&*-+()", if (lang == "en") "!?:;\"'/_=<>" else "۔،؟!؛:\"'/_=").forEach { s ->
                       root.addView(row(s.map { c -> btn("$c", 1f, cAlt) { put("$c") } }))
                   }
+                  root.addView(row(listOf(
+                      btn("◀", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT) },
+                      btn("▲", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_UP) },
+                      btn("▼", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_DOWN) },
+                      btn("▶", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT) },
+                      btn("⇤", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_MOVE_HOME) },
+                      btn("⇥", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_MOVE_END) },
+                      btn("⌫ لفظ", 1.7f, cAlt) { delWord() }.apply { textSize = 13f }
+                  )))
                   root.addView(row(listOf(
                       btn("ABC", 1.6f, cAlt) { mode = 0; render() },
                       btn(" ", 5f, cAlt) { put(" ") },
                       backBtn(1.5f),
                       btn("↵", 1.5f, cAcc, cAccFg) { enter() }
                   )))
+              }
+
+              private fun delWord() {
+                  val ic = currentInputConnection ?: return
+                  val b = ic.getTextBeforeCursor(60, 0)?.toString().orEmpty()
+                  if (b.isEmpty()) return
+                  val t = b.trimEnd()
+                  val n = (b.length - t.length) + t.takeLastWhile { !it.isWhitespace() }.length
+                  ic.deleteSurroundingText(maxOf(n, 1), 0)
+                  refreshSug()
+              }
+
+              // ---------- اعراب اور اسلامی علامات ----------
+              private var marksTab = 0
+              private fun isMark(c: Char) = c.code in 0x0610..0x061A || c.code in 0x064B..0x065F || c.code == 0x0670 || c.code in 0x06D6..0x06DC
+              private fun markKey(m: String): Button {
+                  val lab = if (m.length == 1 && isMark(m[0])) "\u0640" + m else m
+                  return btn(lab, 1f, cAlt) { put(m) }.apply { textSize = 18f }
+              }
+
+              private fun renderMarks() {
+                  root.addView(chipRow(listOf("اعراب", "علامات اور دعائیہ کلمات"), marksTab) { i -> marksTab = i; render() })
+                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+                  if (marksTab == 0) {
+                      // زبر، زیر، پیش، تنوین، شد، جزم، کھڑی زبر/زیر، الٹا پیش، مد، ہمزہ، غنہ اور قرآنی وقف کی علامات
+                      list.addView(row(listOf("\u064E", "\u0650", "\u064F", "\u064B", "\u064D", "\u064C", "\u0651", "\u0652", "\u0670", "\u0656", "\u0657").map { markKey(it) }))
+                      list.addView(row(listOf("\u0653", "\u0654", "\u0655", "\u0658", "\u06D6", "\u06D7", "\u06D8", "\u06D9", "\u06DA", "\u06DB", "\u0640").map { markKey(it) }))
+                      list.addView(note("حرف لکھنے کے فوراً بعد نشان دبائیں تو وہ اسی حرف پر لگتا ہے۔ (زبر، زیر، پیش، دو زبر، دو زیر، دو پیش، شد، جزم، کھڑی زبر، کھڑا زیر، الٹا پیش، مد، ہمزہ، غنہ، وقف کی علامات)"))
+                  } else {
+                      list.addView(row(listOf("\uFDFA", "\u0610", "\u0613", "\u0612", "\u0611", "\uFDF2", "\uFDFB").map { markKey(it) }))
+                      listOf("صلی اللہ علیہ وسلم", "صلی اللہ علیہ وآلہ وسلم", "رضی اللہ تعالیٰ عنہ", "رضی اللہ تعالیٰ عنہا",
+                          "رضی اللہ تعالیٰ عنہم", "رضی اللہ عنہما", "رحمۃ اللہ علیہ", "رحمہ اللہ تعالیٰ", "علیہ السلام", "علیہا السلام",
+                          "علیہم السلام", "جل جلالہ", "عز وجل", "سبحانہ و تعالیٰ", "تبارک و تعالیٰ")
+                          .forEach { ph -> list.addView(phraseBtn(ph) { put(ph) }) }
+                  }
+                  addList(list)
               }
 
               // ---------- مشترک پینل ----------
@@ -1281,12 +1487,13 @@ jobs:
               }
 
               private fun phraseBtn(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
-                  text = t; isAllCaps = false; textSize = 17f
+                  text = t; isAllCaps = false; textSize = 13f; minHeight = 0; minimumHeight = 0
+                  setPadding(dp(8), dp(3), dp(8), dp(3)); gravity = Gravity.START or Gravity.CENTER_VERTICAL
                   if (nast) nastaliq?.let { typeface = it }
                   setTextColor(fg); background = shape(bg)
                   layoutDirection = View.LAYOUT_DIRECTION_RTL
                   layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                      .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
+                      .apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
                   setOnClickListener {
                       feedback(it)
                       onClick()
