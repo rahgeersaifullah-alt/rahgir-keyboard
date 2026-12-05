@@ -65,7 +65,18 @@ jobs:
           cat > proj/app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="@string/app_name">
+              <application
+                  android:label="@string/app_name"
+                  android:icon="@drawable/ic_launcher"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
                   <service
                       android:name=".RahgirIME"
                       android:label="@string/app_name"
@@ -82,13 +93,24 @@ jobs:
           mkdir -p proj/$(dirname app/src/main/res/xml/method.xml)
           cat > proj/app/src/main/res/xml/method.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
-          <input-method xmlns:android="http://schemas.android.com/apk/res/android" />
+          <input-method xmlns:android="http://schemas.android.com/apk/res/android"
+              android:settingsActivity="com.rahgir.keyboard.MainActivity" />
           EOF
           mkdir -p proj/$(dirname app/src/main/res/values/strings.xml)
           cat > proj/app/src/main/res/values/strings.xml <<'EOF'
           <resources>
               <string name="app_name">راہگیر کی بورڈ</string>
           </resources>
+          EOF
+          mkdir -p proj/$(dirname app/src/main/res/drawable/ic_launcher.xml)
+          cat > proj/app/src/main/res/drawable/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#0F5C63" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M22,28h12v12h-12z M40,28h12v12h-12z M58,28h12v12h-12z M76,28h12v12h-12z M22,44h12v12h-12z M40,44h12v12h-12z M58,44h12v12h-12z M76,44h12v12h-12z M22,60h12v12h-12z M40,60h12v12h-12z M58,60h12v12h-12z M76,60h12v12h-12z M30,76h48v10h-48z" />
+          </vector>
           EOF
           mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/Phrases.kt)
           cat > proj/app/src/main/java/com/rahgir/keyboard/Phrases.kt <<'EOF'
@@ -300,6 +322,66 @@ jobs:
                   layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                       .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
                   setOnClickListener { onClick() }
+              }
+          }
+          EOF
+          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/MainActivity.kt)
+          cat > proj/app/src/main/java/com/rahgir/keyboard/MainActivity.kt <<'EOF'
+          package com.rahgir.keyboard
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.view.Gravity
+          import android.view.View
+          import android.view.inputmethod.InputMethodManager
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val d = resources.displayMetrics.density
+                  fun dp(v: Int) = (v * d).toInt()
+
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutDirection = View.LAYOUT_DIRECTION_RTL
+                      setPadding(dp(20), dp(36), dp(20), dp(24))
+                  }
+                  fun label(t: String, size: Float, bold: Boolean = false) = TextView(this).apply {
+                      text = t; textSize = size
+                      setTextColor(Color.parseColor("#17243A"))
+                      if (bold) setTypeface(null, Typeface.BOLD)
+                      setPadding(0, 0, 0, dp(14))
+                  }
+                  fun button(t: String, onClick: () -> Unit) = Button(this).apply {
+                      text = t; textSize = 17f
+                      setOnClickListener { onClick() }
+                  }
+
+                  col.addView(label("راہگیر کی بورڈ", 28f, true))
+                  col.addView(label("اردو · سرائیکی · English\nاور ایک بٹن میں محفوظ دعائیہ و تعزیتی فقرے", 16f))
+                  col.addView(label("پہلی بار استعمال کے لیے دو قدم:", 17f, true))
+                  col.addView(button("۱۔ کی بورڈ چالو کریں") {
+                      startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                  })
+                  col.addView(label("کھلنے والی فہرست میں \"راہگیر کی بورڈ\" کا بٹن آن کریں۔", 14f))
+                  col.addView(button("۲۔ کی بورڈ منتخب کریں") {
+                      (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+                  })
+                  col.addView(label("پھر نیچے والے خانے میں ٹائپ کر کے آزمائیں:", 14f))
+                  col.addView(EditText(this).apply {
+                      hint = "یہاں آزمائیں · Test here"
+                      textSize = 20f; minLines = 4; gravity = Gravity.TOP or Gravity.START
+                  })
+                  setContentView(ScrollView(this).apply { addView(col) })
               }
           }
           EOF
