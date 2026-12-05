@@ -284,6 +284,8 @@ jobs:
           import android.view.inputmethod.ExtractedTextRequest
           import android.content.Intent
           import android.media.AudioManager
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
           import android.graphics.Color
           import android.graphics.Typeface
           import android.graphics.drawable.ColorDrawable
@@ -307,6 +309,7 @@ jobs:
           import android.widget.ScrollView
           import android.widget.TextView
           import android.widget.Toast
+          import java.io.File
 
           // کلپ بورڈ ہسٹری: صرف آپ کے فون میں رہتی ہے، کہیں بھیجی نہیں جاتی
           object ClipStore {
@@ -353,18 +356,28 @@ jobs:
               }
               private var titleIdx = 0
               private var titleView: TextView? = null
+              private var titleCol: LinearLayout? = null
+              private var subBox: LinearLayout? = null
+              private var logoView: ImageView? = null
+              private var userBmp: Bitmap? = null
+              private var tick = 0
+              private var caps = false
+              private var lastShift = 0L
               private val titleTexts = listOf("RAHGEER KEYBOARD", "RAHGEER NEWS")
               private var sr: SpeechRecognizer? = null
               private var listening = false
               private val titleTick = object : Runnable {
                   override fun run() {
+                      val col = titleCol ?: return
                       val tv = titleView ?: return
-                      if (!tv.isAttachedToWindow) return
-                      val w = tv.width.toFloat().coerceAtLeast(dp(100).toFloat())
-                      tv.animate().translationX(-w).alpha(0f).setDuration(350).withEndAction {
+                      if (!col.isAttachedToWindow) return
+                      val w = col.width.toFloat().coerceAtLeast(dp(100).toFloat())
+                      col.animate().translationX(-w).alpha(0f).setDuration(350).withEndAction {
                           titleIdx = (titleIdx + 1) % titleTexts.size
-                          tv.text = titleTexts[titleIdx]; tv.translationX = w
-                          tv.animate().translationX(0f).alpha(1f).setDuration(350).start()
+                          tick++
+                          tv.text = titleTexts[titleIdx]; fillSub(); setLogoImage()
+                          col.translationX = w
+                          col.animate().translationX(0f).alpha(1f).setDuration(350).start()
                       }.start()
                       h.postDelayed(this, 3000)
                   }
@@ -567,12 +580,41 @@ jobs:
                   else if (!ic.deleteSurroundingTextInCodePoints(1, 0)) ic.deleteSurroundingText(1, 0)
                   refreshSug()
               }
-              private fun enter() {
-                  val ic = currentInputConnection ?: return
-                  learnWord()
-                  if (!ic.performEditorAction(currentInputEditorInfo?.imeOptions?.and(0xff) ?: 0)) put("\n")
+              // نئی سطر: ہمیشہ نیچے کی سطر بناتا ہے (بھیجنا نہیں)
+              private fun enter() { learnWord(); put("\n") }
+
+              // ایپ کا اپنا عمل (بھیجیں / تلاش / جائیں…) الگ بٹن سے
+              private fun actionCode(): Int {
+                  val io = currentInputEditorInfo?.imeOptions ?: 0
+                  return if ((io and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) 0 else (io and EditorInfo.IME_MASK_ACTION)
               }
-              private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "en"; else -> "ur" }; shift = false; page = 0; mode = 0; render() }
+              private fun actionLabel(a: Int): String? = when (a) {
+                  EditorInfo.IME_ACTION_SEND -> "➤"
+                  EditorInfo.IME_ACTION_SEARCH -> "🔍"
+                  EditorInfo.IME_ACTION_GO -> "➜"
+                  EditorInfo.IME_ACTION_NEXT -> "⇥"
+                  EditorInfo.IME_ACTION_DONE -> "✓"
+                  EditorInfo.IME_ACTION_PREVIOUS -> "⇤"
+                  else -> null
+              }
+              private fun doAction() {
+                  learnWord()
+                  val ic = currentInputConnection ?: return
+                  if (!ic.performEditorAction(actionCode())) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+              }
+
+              // ⇧ ایک بار: اگلا حرف بڑا؛ جلدی سے دو بار: سارے حروف بڑے (⇪)
+              private fun shiftTap() {
+                  val now = System.currentTimeMillis()
+                  when {
+                      caps -> { caps = false; shift = false }
+                      shift && now - lastShift < 400 -> caps = true
+                      else -> shift = !shift
+                  }
+                  lastShift = now; render()
+              }
+
+              private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "en"; else -> "ur" }; shift = false; caps = false; page = 0; mode = 0; render() }
               private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
 
               private fun altOf(c: Char): String? {
@@ -690,7 +732,7 @@ jobs:
               private fun render() {
                   popup?.dismiss()
                   h.removeCallbacks(titleTick)
-                  titleView = null
+                  titleView = null; titleCol = null; subBox = null; logoView = null
                   root.removeAllViews()
                   root.setBackgroundColor(cBg)
                   val extra = if (one == 0) 0 else (resources.displayMetrics.widthPixels * 0.2f).toInt()
@@ -701,7 +743,7 @@ jobs:
                           orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                           layoutDirection = View.LAYOUT_DIRECTION_LTR
                           addView(logo())
-                          addView(titlesView(), LinearLayout.LayoutParams(dp(118), LinearLayout.LayoutParams.WRAP_CONTENT))
+                          addView(titlesView(), LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT))
                           addView(chipsScroll(), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                       })
                   } else {
@@ -709,7 +751,7 @@ jobs:
                           orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                           layoutDirection = View.LAYOUT_DIRECTION_LTR
                           addView(logo())
-                          addView(View(this@RahgirIME), LinearLayout.LayoutParams(0, 1, 1f))
+                          addView(titlesView(), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                           listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
                               addView(pill(n, lang == c) { lang = c; shift = false; page = 0; mode = 0; render() })
                           }
@@ -730,28 +772,67 @@ jobs:
               }
 
               private fun pill(t: String, on: Boolean, onClick: () -> Unit) = Button(this).apply {
-                  text = t; textSize = 13f; isAllCaps = false; minWidth = 0; minimumWidth = 0
-                  setPadding(dp(10), 0, dp(10), 0)
+                  text = t; textSize = 12f; isAllCaps = false; minWidth = 0; minimumWidth = 0
+                  setPadding(dp(7), 0, dp(7), 0)
                   setTextColor(if (on) cAccFg else cFg)
                   background = shape(if (on) cAcc else cKey, if (on) cAcc else cStroke, 18)
                   layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { setMargins(dp(2), 0, dp(2), 0) }
                   setOnClickListener { onClick() }
               }
 
+              // اپنی تصویر ہو تو وہ دکھتی ہے، اور ہر چوتھی تبدیلی پر راہگیر کا لوگو آ جاتا ہے
+              private fun setLogoImage() {
+                  val v = logoView ?: return
+                  val u = if (tick % 4 != 3) userBmp else null
+                  if (u != null) v.setImageBitmap(u) else v.setImageResource(R.drawable.logo)
+              }
+
               // لوگو پر ٹیپ کرنے سے اوپر کے سارے اختیارات کھلتے اور بند ہوتے ہیں
               private fun logo(): View = ImageView(this).apply {
-                  setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP
+                  userBmp = try { BitmapFactory.decodeFile(File(filesDir, "user_logo.jpg").path) } catch (e: Exception) { null }
+                  logoView = this
+                  scaleType = ImageView.ScaleType.CENTER_CROP
                   background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.WHITE); setStroke(dp(2), cGold) }
                   clipToOutline = true
                   contentDescription = "راہگیر"
                   layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { setMargins(dp(2), dp(2), dp(6), dp(2)) }
-                  setOnClickListener {
-                      feedback(it)
-                      expanded = !expanded; render()
+                  setOnClickListener { feedback(it); expanded = !expanded; render() }
+                  setLogoImage()
+              }
+
+              // سوشل میڈیا کے رنگوں والے سادہ بلبلے (سرکاری لوگو نہیں)
+              private fun bubble(label: String, bg: Int, stroke: Int = Color.TRANSPARENT, grad: IntArray? = null) = TextView(this).apply {
+                  text = label; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                  background = GradientDrawable().apply {
+                      setShape(GradientDrawable.OVAL)
+                      if (grad != null) { setColors(grad); setOrientation(GradientDrawable.Orientation.TL_BR) } else setColor(bg)
+                      if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+                  }
+                  layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { setMargins(0, 0, dp(4), 0) }
+              }
+
+              // نام کے نیچے کی سطر: کی بورڈ پر "سچے پاکستانی بنیے 🇵🇰"، نیوز پر سوشل میڈیا کے بلبلے
+              private fun fillSub() {
+                  val box = subBox ?: return
+                  box.removeAllViews()
+                  if (titleIdx == 0) {
+                      box.addView(TextView(this).apply { text = "سچے پاکستانی بنیے 🇵🇰"; textSize = 11f; setTextColor(cGold); maxLines = 1 })
+                  } else {
+                      listOf(
+                          bubble("f", p("#1877F2")),
+                          bubble("◎", 0, grad = intArrayOf(p("#F58529"), p("#DD2A7B"), p("#8134AF"))),
+                          bubble("♪", p("#111111"), p("#25F4EE")),
+                          bubble("▶", p("#FF0000")),
+                          bubble("✆", p("#25D366"))
+                      ).forEachIndexed { i, b ->
+                          b.scaleX = 0f; b.scaleY = 0f
+                          box.addView(b)
+                          b.animate().scaleX(1f).scaleY(1f).setStartDelay(60L * i).setDuration(220).start()
+                      }
                   }
               }
 
-              // نام بائیں طرف سلائیڈ ہو کر بدلتا رہتا ہے: RAHGEER KEYBOARD ↔ RAHGEER NEWS
+              // نام اور اس کے نیچے کی سطر ساتھ ساتھ بائیں طرف سرک کر بدلتے ہیں
               private fun titlesView(): View = LinearLayout(this).apply {
                   orientation = LinearLayout.VERTICAL
                   val tv = TextView(this@RahgirIME).apply {
@@ -759,10 +840,15 @@ jobs:
                       setTextColor(cGold); maxLines = 1
                   }
                   titleView = tv
+                  val sb = LinearLayout(this@RahgirIME).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                      layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  }
+                  subBox = sb
+                  titleCol = this
                   addView(tv)
-                  addView(TextView(this@RahgirIME).apply {
-                      text = "ہر زبان، ہر لفظ، ہر احساس۔"; textSize = 10f; setTextColor(cGold); maxLines = 1
-                  })
+                  addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(24)))
+                  fillSub()
                   h.postDelayed(titleTick, 3000)
               }
 
@@ -806,7 +892,7 @@ jobs:
               // ---------- حروف ----------
               private fun letter(c: Char): Button {
                   val ch = if (shift) c.uppercaseChar() else c
-                  return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift) { shift = false; render() } }
+                  return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift && !caps) { shift = false; render() } }
               }
               private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }
 
@@ -814,7 +900,7 @@ jobs:
                   if (lang == "en") {
                       root.addView(row(en[0].map { letter(it) } + backBtn(1.4f)))
                       root.addView(row(en[1].map { letter(it) }))
-                      root.addView(row(listOf(btn("⇧", 1.4f, if (shift) cAcc else cAlt, if (shift) cAccFg else cFg) { shift = !shift; render() }) +
+                      root.addView(row(listOf(btn(if (caps) "⇪" else "⇧", 1.4f, if (caps) cGold else if (shift) cAcc else cAlt, if (caps) cBg else if (shift) cAccFg else cFg) { shiftTap() }) +
                           en[2].map { letter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
                   } else {
                       val pg = btn("⇆", 1.2f, if (page == 1) cAcc else cAlt, if (page == 1) cAccFg else cFg) { page = 1 - page; render() }
@@ -835,7 +921,8 @@ jobs:
                   }
                   val comma = if (lang == "en") "," else "،"
                   val dot = if (lang == "en") "." else "۔"
-                  root.addView(row(listOf(
+                  val actKey = actionLabel(actionCode())?.let { l -> btn(l, 1f, cAcc, cAccFg) { doAction() } }
+                  root.addView(row(listOfNotNull(
                       btn("123", 1.4f, cAlt) { mode = 5; render() },
                       btn("😊", 1f, cAlt) { mode = 3; render() },
                       btn(comma, 1f, cAlt) { put(comma) },
@@ -844,6 +931,7 @@ jobs:
                       },
                       btn(dot, 1f, cAlt) { put(dot) },
                       btn(if (listening) "⏹" else "🎤", 1f, if (listening) cAcc else cAlt, if (listening) cAccFg else cFg) { startVoice() },
+                      actKey,
                       btn("⌨", 1f, cAlt) { requestHideSelf(0) }.apply {
                           setOnLongClickListener { one = (one + 1) % 3; prefs.edit().putInt("one", one).apply(); render(); true }
                       }
@@ -1050,6 +1138,9 @@ jobs:
 
           import android.app.Activity
           import android.content.Intent
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import java.io.File
           import android.graphics.Color
           import android.graphics.Typeface
           import android.os.Bundle
@@ -1142,6 +1233,19 @@ jobs:
                       text = title; textSize = 17f; isChecked = prefs.getBoolean(key, def)
                       setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
                   })
+                  col.addView(label("آپ کی تصویر", 17f, true))
+                  col.addView(label("اپنی تصویر لگائیں تو وہ کی بورڈ کے لوگو کی جگہ دکھے گی، اور کچھ کچھ دیر بعد راہگیر کا لوگو بھی آئے گا۔", 13f))
+                  col.addView(Button(this).apply {
+                      text = "اپنی تصویر چنیں"
+                      setOnClickListener { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 77) }
+                  })
+                  col.addView(Button(this).apply {
+                      text = "تصویر ہٹائیں (صرف راہگیر کا لوگو)"
+                      setOnClickListener {
+                          File(filesDir, "user_logo.jpg").delete()
+                          Toast.makeText(this@MainActivity, "ہٹا دی گئی", Toast.LENGTH_SHORT).show()
+                      }
+                  })
                   col.addView(label("انداز اور آرام", 17f, true))
                   choice("نمایاں رنگ (انٹر کی اور فعال بٹن):", "accent", listOf("سبز", "نیلا", "جامنی", "سرخ"))
                   choice("ایک ہاتھ کا موڈ (کی بورڈ کے ⌨ بٹن کو دیر تک دبا کر بھی بدلتا ہے):", "one", listOf("عام", "بایاں", "دایاں"))
@@ -1180,6 +1284,28 @@ jobs:
                       textSize = 20f; minLines = 4; gravity = Gravity.TOP or Gravity.START
                   })
                   setContentView(ScrollView(this).apply { addView(col) })
+              }
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode != 77 || resultCode != RESULT_OK) return
+                  val uri = data?.data ?: return
+                  try {
+                      val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                      contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+                      var sample = 1
+                      while (maxOf(o.outWidth, o.outHeight) / sample > 1024) sample *= 2
+                      val o2 = BitmapFactory.Options().apply { inSampleSize = sample }
+                      val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) }
+                          ?: throw Exception("no bitmap")
+                      val side = minOf(bmp.width, bmp.height)
+                      val sq = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
+                      val out = Bitmap.createScaledBitmap(sq, 160, 160, true)
+                      File(filesDir, "user_logo.jpg").outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                      Toast.makeText(this, "تصویر لگ گئی", Toast.LENGTH_SHORT).show()
+                  } catch (e: Exception) {
+                      Toast.makeText(this, "تصویر نہیں لگ سکی", Toast.LENGTH_SHORT).show()
+                  }
               }
           }
           EOF
