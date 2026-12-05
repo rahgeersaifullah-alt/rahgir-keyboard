@@ -66,6 +66,12 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <queries>
+                  <intent>
+                      <action android:name="android.speech.RecognitionService" />
+                  </intent>
+              </queries>
               <application
                   android:label="@string/app_name"
                   android:icon="@drawable/ic_launcher"
@@ -209,7 +215,16 @@ jobs:
           cat > proj/app/src/main/java/com/rahgir/keyboard/RahgirIME.kt <<'EOF'
           package com.rahgir.keyboard
 
+          import android.Manifest
+          import android.content.ClipData
           import android.content.ClipboardManager
+          import android.content.SharedPreferences
+          import android.content.pm.PackageManager
+          import android.os.Bundle
+          import android.speech.RecognitionListener
+          import android.speech.RecognizerIntent
+          import android.speech.SpeechRecognizer
+          import android.view.inputmethod.ExtractedTextRequest
           import android.content.Intent
           import android.graphics.Color
           import android.graphics.Typeface
@@ -235,10 +250,29 @@ jobs:
           import android.widget.TextView
           import android.widget.Toast
 
-          // کلپ بورڈ ہسٹری: صرف میموری میں رہتی ہے، کہیں محفوظ یا بھیجی نہیں جاتی
+          // کلپ بورڈ ہسٹری: صرف آپ کے فون میں رہتی ہے، کہیں بھیجی نہیں جاتی
           object ClipStore {
               val items = ArrayList<String>()
               var on = true
+              fun load(p: SharedPreferences) {
+                  on = p.getBoolean("clip_on", true)
+                  items.clear()
+                  try {
+                      val a = org.json.JSONArray(p.getString("clips", "[]"))
+                      for (i in 0 until a.length()) items.add(a.getString(i))
+                  } catch (e: Exception) {}
+              }
+              private fun save(p: SharedPreferences) {
+                  p.edit().putString("clips", org.json.JSONArray(items).toString()).putBoolean("clip_on", on).apply()
+              }
+              fun add(p: SharedPreferences, t: String) {
+                  items.remove(t); items.add(0, t)
+                  while (items.size > 30) items.removeAt(items.size - 1)
+                  save(p)
+              }
+              fun remove(p: SharedPreferences, t: String) { items.remove(t); save(p) }
+              fun clear(p: SharedPreferences) { items.clear(); save(p) }
+              fun setOn(p: SharedPreferences, v: Boolean) { on = v; save(p) }
           }
 
           class RahgirIME : InputMethodService() {
@@ -250,6 +284,24 @@ jobs:
               private var mode = 0             // 0 حروف 1 فقرے 2 تلاش 3 ایموجی 4 کلپ بورڈ 5 علامات 6 AI
               private var cat = 0
               private var emojiSel = 0
+              private var titleIdx = 0
+              private var titleView: TextView? = null
+              private val titleTexts = listOf("RAHGEER KEYBOARD", "RAHGEER NEWS")
+              private var sr: SpeechRecognizer? = null
+              private var listening = false
+              private val titleTick = object : Runnable {
+                  override fun run() {
+                      val tv = titleView ?: return
+                      if (!tv.isAttachedToWindow) return
+                      val w = tv.width.toFloat().coerceAtLeast(dp(100).toFloat())
+                      tv.animate().translationX(-w).alpha(0f).setDuration(350).withEndAction {
+                          titleIdx = (titleIdx + 1) % titleTexts.size
+                          tv.text = titleTexts[titleIdx]; tv.translationX = w
+                          tv.animate().translationX(0f).alpha(1f).setDuration(350).start()
+                      }.start()
+                      h.postDelayed(this, 3000)
+                  }
+              }
               private var page = 0            // اردو/سرائیکی: 0 مرکزی حروف، 1 باقی حروف
               private var popup: PopupWindow? = null
               private var isPw = false
@@ -258,7 +310,7 @@ jobs:
               private val prefs by lazy { getSharedPreferences("rahgir", MODE_PRIVATE) }
 
               private var dark = true
-              private var expanded = true
+              private var expanded = false
               private var kh = 44
               private var vib = true
               private var cBg = 0; private var cKey = 0; private var cAlt = 0; private var cFg = 0
@@ -277,13 +329,25 @@ jobs:
                   'a' to "àáâä", 'e' to "èéêë", 'i' to "ìíî", 'o' to "òóôö", 'u' to "ùúûü",
                   's' to "ß", 'c' to "ç", 'n' to "ñ"
               )
-              private val emojiCats = listOf(
-                  "😊" to "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤔 😐 😢 😭 😡 🥺 😴 🤗 😷",
-                  "🤲" to "🤲 🙏 👍 👏 🙌 🤝 ✌️ 👌 💪 👋 🕌 📿 🕋 🌙 ⭐ ✨ 🌹 💐 🕊️ 🤍",
-                  "❤️" to "❤️ 🧡 💛 💚 💙 💜 🖤 💔 💕 💖 💗 💘 🎉 🎊 🎁 🎂 🥳 🎈",
-                  "☕" to "☕ 🍵 🍽️ 🍛 🍗 🍎 🍌 🍇 🍉 🥭 🍰 🍫 🥤 🍕",
-                  "📌" to "📞 📱 💻 📷 📌 📍 🕐 📅 ✅ ❌ ⚠️ 🔔 💡 📢 🏠 🚗 ✈️ 📰"
-              )
+              private fun e(s: String) = s.trim().split(" ").filter { it.isNotEmpty() }
+              private fun flagOf(cc: String) =
+                  String(Character.toChars(0x1F1E6 + (cc[0] - 'A'))) + String(Character.toChars(0x1F1E6 + (cc[1] - 'A')))
+              private val flagCodes = ("PK SA AE QA KW OM BH YE JO LB SY IQ IR TR EG LY TN DZ MA SD SO AF BD IN LK NP MV BT MM ID MY BN SG TH VN PH CN JP KR GB US CA AU NZ DE FR IT ES PT NL BE CH AT SE NO DK FI IE RU UA PL GR BR AR MX ZA NG KE " +
+                  "AD AG AI AL AM AO AR AS AW AX AZ BA BB BF BG BI BJ BL BM BO BQ BS BW BY BZ CC CD CF CG CI CK CL CM CO CR CU CV CW CX CY CZ DJ DM DO EC EE EH ER ET FJ FK FM FO GA GD GE GF GG GH GI GL GM GN GP GQ GS GT GU GW GY HK HN HR HT HU IL IM IO IS JE JM KG KH KI KM KN KP KY KZ LA LC LI LR LS LT LU LV MC MD ME MF MG MH MK ML MN MO MP MQ MR MS MT MU MW MZ NA NC NE NF NI NR NU PA PE PF PG PM PN PR PS PW PY RE RO RS RW SB SC SH SI SJ SK SL SM SN SR SS ST SV SX SZ TC TD TG TJ TK TL TM TO TT TV TW TZ UG UY UZ VA VC VE VG VI VU WF WS YT ZM ZW").split(" ").distinct()
+              private val emojiCats: List<Pair<String, List<String>>> by lazy {
+                  listOf(
+                      "😊" to e("😀 😃 😄 😁 😆 😅 😂 🤣 🥲 ☺️ 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 🤡 💩 👻 💀 ☠️ 👽 🤖 🎃"),
+                      "👍" to e("👍 👎 👊 ✊ 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✌️ 🤞 🤟 🤘 👌 🤌 🤏 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 🤙 💪 ✍️ 🤳 💅 👀 👂 👃 👄 🧠 👶 👦 👧 👨 👩 🧔 👴 👵 👮 👷 💂 🤵 👰 🤰 🙋 🙆 🙅 🤷 🤦 💁"),
+                      "🌙" to e("🤲 🕌 🕋 📿 🌙 ☪️ ⭐ 🌟 ✨ 🌹 🌺 🌸 💐 🌷 🕊️ 🤍 ❤️ 🧡 💛 💚 💙 💜 🖤 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ♥️"),
+                      "🎉" to e("🎉 🎊 🎈 🎁 🎂 🍰 🥳 🎆 🎇 🧨 🏆 🥇 🥈 🥉 🏅 🎖️ 🎯 🎵 🎶 🎤 🎧 📣 📢 🔔 🎬 🎮 ⚽ 🏏 🏀 🏈 🎾"),
+                      "🐶" to e("🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐴 🦄 🐝 🦋 🐌 🐞 🐢 🐍 🐙 🐬 🐳 🐟 🐠 🐘 🐪 🐫 🦒 🐑 🐐 🐓 🌳 🌴 🌵 🍀 🍁 🌾"),
+                      "🍕" to e("☕ 🍵 🥛 🍽️ 🍛 🍚 🍲 🍜 🍕 🍔 🍟 🌭 🥪 🌮 🍗 🍖 🍎 🍌 🍇 🍉 🍊 🍓 🥭 🍍 🍑 🍒 🥕 🌽 🍞 🧀 🥚 🍫 🍬 🍩 🍪 🥤 🍯 🥜"),
+                      "🚗" to e("🚗 🚕 🚌 🚑 🚓 🚒 🛵 🚲 🚂 ✈️ 🚀 🚢 ⛽ 🏠 🏢 🏥 🏫 🏞️ 🌅 🌄 🌇 🌆 🌃 ⛰️ 🏖️ 🌍 🌎 🌏"),
+                      "📱" to e("📞 📱 💻 🖥️ 📷 📹 📺 📻 ⏰ ⌚ 📅 📆 📰 📚 📖 ✏️ 📝 📌 📍 📎 ✂️ 🔑 🔒 🔓 💡 🔋 💰 💳 🧾 📦 ✉️"),
+                      "❗" to e("✅ ❌ ⚠️ ❗ ❓ ✔️ ➕ ➖ ➡️ ⬅️ ⬆️ ⬇️ 🔴 🟢 🔵 🟡 ⚪ ⚫ 💯 🔥 ⚡ 💥 💫 ☀️ 🌤️ ☁️ 🌧️ ⛈️ ❄️ 🌈 ☔"),
+                      "🏳️" to flagCodes.map { flagOf(it) }
+                  )
+              }
 
               private fun p(s: String) = Color.parseColor(s)
               private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -291,7 +355,6 @@ jobs:
 
               private fun loadPrefs() {
                   dark = prefs.getBoolean("dark", true)
-                  expanded = prefs.getBoolean("expanded", true)
                   kh = prefs.getInt("kh", 44)
                   vib = prefs.getBoolean("vib", true)
                   cBg = p(if (dark) "#0A1220" else "#E8EDF3")
@@ -312,16 +375,24 @@ jobs:
 
               override fun onCreate() {
                   super.onCreate()
+                  ClipStore.load(prefs)
                   val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                  cm.addPrimaryClipChangedListener(ClipboardManager.OnPrimaryClipChangedListener {
-                      if (ClipStore.on && !isPw) {
-                          val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
-                          if (!t.isNullOrEmpty() && t.length < 2000) {
-                              ClipStore.items.remove(t); ClipStore.items.add(0, t)
-                              while (ClipStore.items.size > 20) ClipStore.items.removeAt(ClipStore.items.size - 1)
-                          }
-                      }
-                  })
+                  cm.addPrimaryClipChangedListener { captureClip() }
+              }
+
+              override fun onDestroy() {
+                  sr?.destroy()
+                  super.onDestroy()
+              }
+
+              // جو بھی کاپی ہو اسے فہرست میں خود بخود شامل کرتا ہے
+              private fun captureClip() {
+                  if (!ClipStore.on || isPw) return
+                  try {
+                      val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                      val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+                      if (!t.isNullOrEmpty() && t.length < 5000 && ClipStore.items.firstOrNull() != t) ClipStore.add(prefs, t)
+                  } catch (e: Exception) {}
               }
 
               override fun onCreateInputView(): View {
@@ -342,7 +413,7 @@ jobs:
                   isPw = (cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
                           v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
                           (cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
-                  VoiceActivity.pending?.let { currentInputConnection?.commitText("$it ", 1); VoiceActivity.pending = null }
+                  captureClip()
                   if (::root.isInitialized) { loadPrefs(); render() }
               }
 
@@ -375,7 +446,12 @@ jobs:
 
               // ---------- ان پٹ ----------
               private fun put(t: String) { currentInputConnection?.commitText(t, 1) }
-              private fun del() { currentInputConnection?.deleteSurroundingText(1, 0) }
+              // چنے ہوئے متن کو بھی مٹاتا ہے (سب چنیں / کاپی کے بعد)
+              private fun del() {
+                  val ic = currentInputConnection ?: return
+                  if (!ic.getSelectedText(0).isNullOrEmpty()) ic.commitText("", 1)
+                  else if (!ic.deleteSurroundingTextInCodePoints(1, 0)) ic.deleteSurroundingText(1, 0)
+              }
               private fun enter() {
                   val ic = currentInputConnection ?: return
                   if (!ic.performEditorAction(currentInputEditorInfo?.imeOptions?.and(0xff) ?: 0)) put("\n")
@@ -417,11 +493,77 @@ jobs:
                   }
               }
 
+              // آواز سے ٹائپنگ: کی بورڈ کے اندر ہی (بغیر ڈائیلاگ) سنتا اور لکھتا ہے
               private fun startVoice() {
+                  if (listening) { sr?.stopListening(); return }
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      toast("مائیک کی اجازت دیں")
+                      startActivity(Intent(this, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                      return
+                  }
+                  if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("اس فون پر آواز پہچاننے کی سروس موجود نہیں"); return }
                   if (lang == "sk") toast("سرائیکی کی آواز پہچان دستیاب نہیں، اردو استعمال ہو رہی ہے")
-                  startActivity(Intent(this, VoiceActivity::class.java)
-                      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                      .putExtra("lang", if (lang == "en") "en-US" else "ur-PK"))
+                  sr?.destroy()
+                  val r = SpeechRecognizer.createSpeechRecognizer(this)
+                  r.setRecognitionListener(object : RecognitionListener {
+                      override fun onReadyForSpeech(p: Bundle?) { toast("بولیے…") }
+                      override fun onBeginningOfSpeech() {}
+                      override fun onRmsChanged(v: Float) {}
+                      override fun onBufferReceived(b: ByteArray?) {}
+                      override fun onEndOfSpeech() {}
+                      override fun onEvent(t: Int, p: Bundle?) {}
+                      override fun onPartialResults(b: Bundle?) {
+                          val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                          if (t != null) currentInputConnection?.setComposingText(t, 1)
+                      }
+                      override fun onResults(b: Bundle?) {
+                          val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                          if (t != null) currentInputConnection?.commitText("$t ", 1)
+                          listening = false; render()
+                      }
+                      override fun onError(e: Int) {
+                          currentInputConnection?.finishComposingText()
+                          listening = false; render()
+                          toast(when (e) {
+                              6, 7 -> "آواز سمجھ نہیں آئی، دوبارہ کوشش کریں"
+                              1, 2, 4 -> "انٹرنیٹ چاہیے یا آواز کی سروس میں مسئلہ ہے"
+                              9 -> "مائیک کی اجازت نہیں"
+                              else -> "مائیک کی خرابی ($e)"
+                          })
+                      }
+                  })
+                  sr = r
+                  r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang == "en") "en-US" else "ur-PK")
+                      putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                  })
+                  listening = true; render()
+              }
+
+              private fun doCopy(cut: Boolean) {
+                  val ic = currentInputConnection ?: return
+                  val sel = ic.getSelectedText(0)?.toString()
+                  if (sel.isNullOrEmpty()) { toast("پہلے متن چنیں (سب چنیں دبائیں)"); return }
+                  val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                  cm.setPrimaryClip(ClipData.newPlainText("rahgir", sel))
+                  if (ClipStore.on && !isPw && ClipStore.items.firstOrNull() != sel) ClipStore.add(prefs, sel)
+                  if (cut) ic.commitText("", 1)
+                  toast(if (cut) "کٹ ہو گیا" else "کاپی ہو گیا")
+                  render()
+              }
+
+              private fun doPaste() {
+                  val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                  val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+                  if (t.isNullOrEmpty()) toast("کلپ بورڈ خالی ہے") else put(t)
+              }
+
+              private fun selectAllText() {
+                  val ic = currentInputConnection ?: return
+                  val et = ic.getExtractedText(ExtractedTextRequest(), 0)
+                  if (et?.text != null) ic.setSelection(0, et.text.length)
+                  else ic.performContextMenuAction(android.R.id.selectAll)
               }
 
               private fun openSettings() {
@@ -431,10 +573,38 @@ jobs:
               // ---------- ڈرائنگ ----------
               private fun render() {
                   popup?.dismiss()
+                  h.removeCallbacks(titleTick)
+                  titleView = null
                   root.removeAllViews()
                   root.setBackgroundColor(cBg)
-                  if (expanded) { root.addView(header()); root.addView(toolbar()) }
-                  root.addView(strip())
+                  if (!expanded) {
+                      // سمٹی ہوئی حالت: لوگو + بدلتا ہوا نام + فوری فقرے ایک ہی پٹی میں
+                      root.addView(LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                          layoutDirection = View.LAYOUT_DIRECTION_LTR
+                          addView(logo())
+                          addView(titlesView(), LinearLayout.LayoutParams(dp(118), LinearLayout.LayoutParams.WRAP_CONTENT))
+                          addView(chipsScroll(), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                      })
+                  } else {
+                      root.addView(LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                          layoutDirection = View.LAYOUT_DIRECTION_LTR
+                          addView(logo())
+                          addView(View(this@RahgirIME), LinearLayout.LayoutParams(0, 1, 1f))
+                          listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
+                              addView(pill(n, lang == c) { lang = c; shift = false; page = 0; mode = 0; render() })
+                          }
+                          addView(pill(if (dark) "☀️" else "🌙", false) {
+                              prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render()
+                          })
+                      })
+                      root.addView(toolbar())
+                      root.addView(LinearLayout(this).apply {
+                          layoutDirection = View.LAYOUT_DIRECTION_LTR
+                          addView(chipsScroll(), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                      })
+                  }
                   when (mode) {
                       0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
                       3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); else -> renderAi()
@@ -450,31 +620,39 @@ jobs:
                   setOnClickListener { onClick() }
               }
 
-              private fun header(): View = LinearLayout(this).apply {
-                  orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                  layoutDirection = View.LAYOUT_DIRECTION_LTR
-                  setPadding(dp(2), dp(2), dp(2), dp(4))
-                  addView(ImageView(this@RahgirIME).apply {
-                      setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP
-                      background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.WHITE); setStroke(dp(2), cGold) }
-                      clipToOutline = true
-                  }, LinearLayout.LayoutParams(dp(40), dp(40)))
-                  val titles = LinearLayout(this@RahgirIME).apply {
-                      orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, dp(4), 0)
-                      addView(TextView(this@RahgirIME).apply {
-                          text = "RAHGEER KEYBOARD"; textSize = 12f; setTypeface(null, Typeface.BOLD)
-                          setTextColor(cGold); maxLines = 1
-                      })
-                      addView(TextView(this@RahgirIME).apply {
-                          text = "ہر زبان، ہر لفظ، ہر احساس۔"; textSize = 11f; setTextColor(cGold); maxLines = 1
-                      })
+              // لوگو پر ٹیپ کرنے سے اوپر کے سارے اختیارات کھلتے اور بند ہوتے ہیں
+              private fun logo(): View = ImageView(this).apply {
+                  setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP
+                  background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.WHITE); setStroke(dp(2), cGold) }
+                  clipToOutline = true
+                  contentDescription = "راہگیر"
+                  layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { setMargins(dp(2), dp(2), dp(6), dp(2)) }
+                  setOnClickListener {
+                      if (vib) it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                      expanded = !expanded; render()
                   }
-                  addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                  listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
-                      addView(pill(n, lang == c) { lang = c; shift = false; page = 0; mode = 0; render() })
+              }
+
+              // نام بائیں طرف سلائیڈ ہو کر بدلتا رہتا ہے: RAHGEER KEYBOARD ↔ RAHGEER NEWS
+              private fun titlesView(): View = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  val tv = TextView(this@RahgirIME).apply {
+                      text = titleTexts[titleIdx]; textSize = 12f; setTypeface(null, Typeface.BOLD)
+                      setTextColor(cGold); maxLines = 1
                   }
-                  addView(pill(if (dark) "☀️" else "🌙", false) {
-                      prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render()
+                  titleView = tv
+                  addView(tv)
+                  addView(TextView(this@RahgirIME).apply {
+                      text = "ہر زبان، ہر لفظ، ہر احساس۔"; textSize = 10f; setTextColor(cGold); maxLines = 1
+                  })
+                  h.postDelayed(titleTick, 3000)
+              }
+
+              private fun chipsScroll(): View = HorizontalScrollView(this).apply {
+                  isHorizontalScrollBarEnabled = false
+                  addView(LinearLayout(this@RahgirIME).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      (Phrases.quick + mine()).forEach { ph -> addView(chip(ph) { put(ph) }) }
                   })
               }
 
@@ -499,28 +677,13 @@ jobs:
                   tool("📝", "جملے", mode == 1 || mode == 2) { toggle(1) },
                   tool("😊", "ایموجی", mode == 3) { toggle(3) },
                   tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
-                  tool("🎤", "مائیک") { startVoice() },
+                  tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
                   tool("⚙️", "سیٹنگز") { openSettings() }
               )).apply { background = shape(cBar, cStroke, 12) }
 
               private fun mine(): MutableList<String> = (prefs.getStringSet("mine", emptySet()) ?: emptySet()).toMutableList()
               private fun saveMine(l: List<String>) = prefs.edit().putStringSet("mine", l.toSet()).apply()
               private fun allPhrases() = Phrases.categories.flatMap { it.second } + mine()
-
-              private fun strip(): View = LinearLayout(this).apply {
-                  orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR
-                  setPadding(0, dp(3), 0, dp(1))
-                  addView(chip(if (expanded) "⌄" else "⌃") {
-                      expanded = !expanded; prefs.edit().putBoolean("expanded", expanded).apply(); render()
-                  })
-                  addView(HorizontalScrollView(this@RahgirIME).apply {
-                      isHorizontalScrollBarEnabled = false
-                      addView(LinearLayout(this@RahgirIME).apply {
-                          orientation = LinearLayout.HORIZONTAL
-                          (Phrases.quick + mine()).forEach { ph -> addView(chip(ph) { put(ph) }) }
-                      })
-                  }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-              }
 
               // ---------- حروف ----------
               private fun letter(c: Char): Button {
@@ -562,7 +725,7 @@ jobs:
                           textSize = 12f; setOnLongClickListener { cycleLang(); true }
                       },
                       btn(dot, 1f, cAlt) { put(dot) },
-                      btn("🎤", 1f, cAlt) { startVoice() },
+                      btn(if (listening) "⏹" else "🎤", 1f, if (listening) cAcc else cAlt, if (listening) cAccFg else cFg) { startVoice() },
                       btn("⌨", 1f, cAlt) { requestHideSelf(0) }
                   )))
               }
@@ -602,10 +765,10 @@ jobs:
                   }
               }
 
-              private fun addList(list: LinearLayout) {
+              private fun addList(list: LinearLayout, bottom: List<View>? = null) {
                   root.addView(ScrollView(this).apply { addView(list) },
                       LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3 * kh - 24)))
-                  root.addView(row(listOf(btn("ABC", 1.4f, cAlt) { mode = 0; render() }, backBtn(1f),
+                  root.addView(row(bottom ?: listOf(btn("ABC", 1.4f, cAlt) { mode = 0; render() }, backBtn(1f),
                       btn("↵", 1.4f, cAcc, cAccFg) { enter() })))
               }
 
@@ -663,7 +826,7 @@ jobs:
               private fun renderEmoji() {
                   root.addView(chipRow(emojiCats.map { it.first }, emojiSel) { i -> emojiSel = i; render() })
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-                  emojiCats[emojiSel].second.split(" ").chunked(8).forEach { r ->
+                  emojiCats[emojiSel].second.chunked(8).forEach { r ->
                       list.addView(row(r.map { e ->
                           Button(this).apply {
                               text = e; textSize = 24f; isAllCaps = false; setBackgroundColor(Color.TRANSPARENT)
@@ -678,28 +841,30 @@ jobs:
 
               // ---------- کلپ بورڈ ----------
               private fun renderClip() {
+                  captureClip()
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  fun ctx(id: Int) { currentInputConnection?.performContextMenuAction(id); h.postDelayed({ if (mode == 4) render() }, 300) }
-                  list.addView(row(listOf(
-                      btn("کاپی", 1f, cAlt) { ctx(android.R.id.copy) },
-                      btn("کٹ", 1f, cAlt) { ctx(android.R.id.cut) },
-                      btn("پیسٹ", 1f, cAlt) { ctx(android.R.id.paste) },
-                      btn("سب چنیں", 1f, cAlt) { ctx(android.R.id.selectAll) }
-                  )))
                   list.addView(row(listOf(
                       btn(if (ClipStore.on) "ریکارڈنگ: چالو ✓" else "ریکارڈنگ: بند", 1f, if (ClipStore.on) cAcc else cAlt, if (ClipStore.on) cAccFg else cFg) {
-                          ClipStore.on = !ClipStore.on; render()
+                          ClipStore.setOn(prefs, !ClipStore.on); render()
                       },
-                      btn("🗑 سب صاف کریں", 1f, cAlt) { ClipStore.items.clear(); render() }
+                      btn("🗑 سب صاف کریں", 1f, cAlt) { ClipStore.clear(prefs); render() }
                   )))
-                  list.addView(note("یہاں صرف حالیہ کاپی کیا ہوا متن میموری میں رہتا ہے؛ کہیں بھیجا یا محفوظ نہیں ہوتا۔ پاس ورڈ خانوں میں ریکارڈ نہیں ہوتا۔ چپکانے کے لیے ٹیپ کریں، ہٹانے کے لیے دیر تک دبائیں۔"))
-                  if (ClipStore.items.isEmpty()) list.addView(note("ابھی کوئی کلپ نہیں۔ کہیں سے کچھ کاپی کریں۔"))
-                  ClipStore.items.toList().forEach { t ->
-                      list.addView(phraseBtn(if (t.length > 120) t.take(120) + "…" else t) { put(t) }.apply {
-                          setOnLongClickListener { ClipStore.items.remove(t); render(); true }
+                  list.addView(note("جو کاپی کریں خود بخود 1، 2، 3… کی ترتیب سے یہاں آتا ہے (1 سب سے تازہ)۔ ٹیپ: چپکائیں، دیر تک دبائیں: ہٹائیں۔ فہرست صرف آپ کے فون میں رہتی ہے۔"))
+                  if (ClipStore.items.isEmpty()) list.addView(note("ابھی کچھ نہیں۔ کہیں سے کچھ کاپی کریں۔"))
+                  ClipStore.items.toList().forEachIndexed { i, t ->
+                      list.addView(phraseBtn("${i + 1}.  " + (if (t.length > 120) t.take(120) + "…" else t)) { put(t) }.apply {
+                          setOnLongClickListener { ClipStore.remove(prefs, t); render(); true }
                       })
                   }
-                  addList(list)
+                  fun small(l: String, w: Float, onClick: () -> Unit) = btn(l, w, cAlt) { onClick() }.apply { textSize = 14f }
+                  addList(list, listOf(
+                      btn("ABC", 1.1f, cAlt) { mode = 0; render() }.apply { textSize = 14f },
+                      small("کاپی", 1f) { doCopy(false) },
+                      small("کٹ", 0.9f) { doCopy(true) },
+                      small("پیسٹ", 1f) { doPaste() },
+                      small("سب چنیں", 1.3f) { selectAllText() },
+                      backBtn(1f)
+                  ))
               }
 
               // ---------- AI مدد ----------
@@ -857,38 +1022,25 @@ jobs:
           cat > proj/app/src/main/java/com/rahgir/keyboard/VoiceActivity.kt <<'EOF'
           package com.rahgir.keyboard
 
+          import android.Manifest
           import android.app.Activity
-          import android.content.Intent
+          import android.content.pm.PackageManager
           import android.os.Bundle
-          import android.speech.RecognizerIntent
           import android.widget.Toast
 
-          // آواز سے ٹائپنگ: Android کا اپنا آواز پہچاننے والا ڈائیلاگ کھلتا ہے، نتیجہ کی بورڈ میں لکھ دیا جاتا ہے۔
+          // صرف مائیک کی اجازت مانگنے کے لیے (کی بورڈ خود اجازت نہیں مانگ سکتا)
           class VoiceActivity : Activity() {
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-                  val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, intent.getStringExtra("lang") ?: "ur-PK")
-                      putExtra(RecognizerIntent.EXTRA_PROMPT, "بولیے…")
-                  }
-                  try {
-                      startActivityForResult(i, 1)
-                  } catch (e: Exception) {
-                      Toast.makeText(this, "اس فون پر آواز پہچاننے کی سہولت نہیں ملی", Toast.LENGTH_LONG).show()
-                      finish()
-                  }
+                  requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
               }
 
-              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-                  super.onActivityResult(requestCode, resultCode, data)
-                  if (resultCode == RESULT_OK) {
-                      pending = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-                  }
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                  Toast.makeText(this, if (ok) "اجازت مل گئی، اب مائیک دوبارہ دبائیں" else "اجازت نہیں ملی", Toast.LENGTH_LONG).show()
                   finish()
               }
-
-              companion object { @Volatile var pending: String? = null }
           }
           EOF
           mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/AiHelper.kt)
@@ -1074,3 +1226,4 @@ jobs:
         with:
           name: rahgir-keyboard-apk
           path: proj/app/build/outputs/apk/debug/*.apk
+
