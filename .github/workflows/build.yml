@@ -65,6 +65,7 @@ jobs:
           cat > proj/app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
               <application
                   android:label="@string/app_name"
                   android:icon="@drawable/ic_launcher"
@@ -76,6 +77,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+
+                  <activity
+                      android:name=".VoiceActivity"
+                      android:exported="false"
+                      android:excludeFromRecents="true"
+                      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
                   <service
                       android:name=".RahgirIME"
@@ -118,6 +125,9 @@ jobs:
 
           // ہر جوڑی = (زمرے کا نام، فقروں کی فہرست)۔ یہاں اپنے فقرے بھی بڑھا سکتے ہیں۔
           object Phrases {
+              // اوپر کی پٹی کے فوری فقرے
+              val quick = listOf("السلام علیکم ورحمۃ اللہ وبرکاتہ", "اللہ آپ کو سلامت رکھے۔", "بہت خوب!", "جزاک اللہ خیراً")
+
               val categories: List<Pair<String, List<String>>> = listOf(
                   "تعزیت" to listOf(
                       "اِنَّا لِلّٰهِ وَاِنَّـآ اِلَيْهِ رٰجِعُوْنَ",
@@ -199,11 +209,17 @@ jobs:
           cat > proj/app/src/main/java/com/rahgir/keyboard/RahgirIME.kt <<'EOF'
           package com.rahgir.keyboard
 
+          import android.content.ClipboardManager
+          import android.content.Intent
           import android.graphics.Color
+          import android.graphics.Typeface
           import android.graphics.drawable.ColorDrawable
+          import android.graphics.drawable.GradientDrawable
           import android.inputmethodservice.InputMethodService
           import android.os.Handler
           import android.os.Looper
+          import android.text.InputType
+          import android.view.Gravity
           import android.view.HapticFeedbackConstants
           import android.view.KeyEvent
           import android.view.MotionEvent
@@ -216,6 +232,13 @@ jobs:
           import android.widget.PopupWindow
           import android.widget.ScrollView
           import android.widget.TextView
+          import android.widget.Toast
+
+          // کلپ بورڈ ہسٹری: صرف میموری میں رہتی ہے، کہیں محفوظ یا بھیجی نہیں جاتی
+          object ClipStore {
+              val items = ArrayList<String>()
+              var on = true
+          }
 
           class RahgirIME : InputMethodService() {
 
@@ -223,19 +246,24 @@ jobs:
               private val h = Handler(Looper.getMainLooper())
               private var lang = "ur"          // ur | sk | en
               private var shift = false
-              private var mode = 0             // 0 حروف، 1 فقرے، 2 تلاش
+              private var mode = 0             // 0 حروف 1 فقرے 2 تلاش 3 ایموجی 4 کلپ بورڈ 5 علامات 6 AI
               private var cat = 0
+              private var emojiSel = 0
               private var popup: PopupWindow? = null
+              private var isPw = false
+              private var aiBackup: String? = null
+              private var aiResult: String? = null
               private val prefs by lazy { getSharedPreferences("rahgir", MODE_PRIVATE) }
 
-              private var dark = false
-              private var kh = 46
+              private var dark = true
+              private var expanded = true
+              private var kh = 44
               private var vib = true
               private var cBg = 0; private var cKey = 0; private var cAlt = 0; private var cFg = 0
               private var cAcc = 0; private var cAccFg = 0; private var cSar = 0
+              private var cStroke = 0; private var cGold = 0; private var cBar = 0
 
               private val ur = listOf("قوعرتےءیہپ", "اسدفگحجکل", "زشچطبنمںھ", "ٹڈڑثذضظغخص")
-              private val urExtra = "آۓۃ۔،؟٪"
               private val sarExtra = "ٻڄڳݙڱݨ"
               private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
               private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
@@ -247,21 +275,51 @@ jobs:
                   'a' to "àáâä", 'e' to "èéêë", 'i' to "ìíî", 'o' to "òóôö", 'u' to "ùúûü",
                   's' to "ß", 'c' to "ç", 'n' to "ñ"
               )
+              private val emojiCats = listOf(
+                  "😊" to "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤔 😐 😢 😭 😡 🥺 😴 🤗 😷",
+                  "🤲" to "🤲 🙏 👍 👏 🙌 🤝 ✌️ 👌 💪 👋 🕌 📿 🕋 🌙 ⭐ ✨ 🌹 💐 🕊️ 🤍",
+                  "❤️" to "❤️ 🧡 💛 💚 💙 💜 🖤 💔 💕 💖 💗 💘 🎉 🎊 🎁 🎂 🥳 🎈",
+                  "☕" to "☕ 🍵 🍽️ 🍛 🍗 🍎 🍌 🍇 🍉 🥭 🍰 🍫 🥤 🍕",
+                  "📌" to "📞 📱 💻 📷 📌 📍 🕐 📅 ✅ ❌ ⚠️ 🔔 💡 📢 🏠 🚗 ✈️ 📰"
+              )
 
               private fun p(s: String) = Color.parseColor(s)
               private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+              private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
               private fun loadPrefs() {
-                  dark = prefs.getBoolean("dark", false)
-                  kh = prefs.getInt("kh", 46)
+                  dark = prefs.getBoolean("dark", true)
+                  expanded = prefs.getBoolean("expanded", true)
+                  kh = prefs.getInt("kh", 44)
                   vib = prefs.getBoolean("vib", true)
-                  cBg = p(if (dark) "#0F1822" else "#DDE6EC")
-                  cKey = p(if (dark) "#25384A" else "#FFFFFF")
-                  cAlt = p(if (dark) "#1B2C3B" else "#C9D6DF")
-                  cFg = p(if (dark) "#E8EEF3" else "#17243A")
-                  cAcc = p(if (dark) "#46B3BA" else "#0F5C63")
-                  cAccFg = p(if (dark) "#06222A" else "#FFFFFF")
+                  cBg = p(if (dark) "#0A1220" else "#E8EDF3")
+                  cKey = p(if (dark) "#1A2437" else "#FFFFFF")
+                  cAlt = p(if (dark) "#141D2E" else "#D5DEE8")
+                  cBar = p(if (dark) "#0F1828" else "#F6F8FB")
+                  cStroke = p(if (dark) "#2B3A55" else "#C5D0DD")
+                  cFg = p(if (dark) "#F2F5FA" else "#0F172A")
+                  cGold = p(if (dark) "#E8C46A" else "#8A5F00")
+                  cAcc = p(if (dark) "#16A34A" else "#15803D")
+                  cAccFg = p("#FFFFFF")
                   cSar = p(if (dark) "#F0A15C" else "#B4540A")
+              }
+
+              private fun shape(c: Int, s: Int = cStroke, r: Int = 10) = GradientDrawable().apply {
+                  setColor(c); cornerRadius = dp(r).toFloat(); setStroke(dp(1), s)
+              }
+
+              override fun onCreate() {
+                  super.onCreate()
+                  val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                  cm.addPrimaryClipChangedListener(ClipboardManager.OnPrimaryClipChangedListener {
+                      if (ClipStore.on && !isPw) {
+                          val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+                          if (!t.isNullOrEmpty() && t.length < 2000) {
+                              ClipStore.items.remove(t); ClipStore.items.add(0, t)
+                              while (ClipStore.items.size > 20) ClipStore.items.removeAt(ClipStore.items.size - 1)
+                          }
+                      }
+                  })
               }
 
               override fun onCreateInputView(): View {
@@ -276,14 +334,21 @@ jobs:
 
               override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
                   super.onStartInputView(info, restarting)
+                  val t = info?.inputType ?: 0
+                  val cls = t and InputType.TYPE_MASK_CLASS
+                  val v = t and InputType.TYPE_MASK_VARIATION
+                  isPw = (cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                          v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+                          (cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+                  VoiceActivity.pending?.let { currentInputConnection?.commitText("$it ", 1); VoiceActivity.pending = null }
                   if (::root.isInitialized) { loadPrefs(); render() }
               }
 
-              // ---------- بنیادی بٹن اور قطار ----------
+              // ---------- بنیادی بٹن ----------
               private fun btn(label: String, w: Float = 1f, bg: Int = cKey, fg: Int = cFg,
                               alts: String? = null, onClick: () -> Unit): Button = Button(this).apply {
-                  text = label; textSize = 18f; isAllCaps = false
-                  setTextColor(fg); setBackgroundColor(bg)
+                  text = label; textSize = 19f; isAllCaps = false
+                  setTextColor(fg); background = shape(bg)
                   minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
                   layoutParams = LinearLayout.LayoutParams(0, dp(kh), w).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                   setOnClickListener {
@@ -299,34 +364,36 @@ jobs:
                   views.forEach { addView(it) }
               }
 
-              // ---------- ان پٹ کے کام ----------
+              private fun chip(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
+                  text = t; textSize = 14f; isAllCaps = false; setTextColor(fg); background = shape(bg, cStroke, 16)
+                  minWidth = 0; minimumWidth = 0; setPadding(dp(12), 0, dp(12), 0)
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
+                  setOnClickListener { onClick() }
+              }
+
+              // ---------- ان پٹ ----------
               private fun put(t: String) { currentInputConnection?.commitText(t, 1) }
               private fun del() { currentInputConnection?.deleteSurroundingText(1, 0) }
               private fun enter() {
                   val ic = currentInputConnection ?: return
                   if (!ic.performEditorAction(currentInputEditorInfo?.imeOptions?.and(0xff) ?: 0)) put("\n")
               }
+              private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "en"; else -> "ur" }; shift = false; mode = 0; render() }
+              private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
 
               private fun altOf(c: Char): String? {
-                  if (lang == "en") {
-                      val a = enAlt[c] ?: return null
-                      return if (shift) a.uppercase() else a
-                  }
+                  if (lang == "en") { val a = enAlt[c] ?: return null; return if (shift) a.uppercase() else a }
                   return urAlt[c]
               }
 
-              // دیر تک دبانے پر متبادل حروف کی پٹی
               private fun showAlts(anchor: View, alts: String) {
                   popup?.dismiss()
-                  val lay = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      layoutDirection = View.LAYOUT_DIRECTION_LTR
-                  }
+                  val lay = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
                   val pw = PopupWindow(lay, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                   alts.forEach { ch ->
                       lay.addView(Button(this).apply {
                           text = "$ch"; textSize = 20f; isAllCaps = false
-                          setTextColor(cFg); setBackgroundColor(cKey)
+                          setTextColor(cFg); background = shape(cKey)
                           minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
                           setOnClickListener { put("$ch"); pw.dismiss() }
                       }, LinearLayout.LayoutParams(dp(44), dp(48)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
@@ -348,74 +415,171 @@ jobs:
                   }
               }
 
+              private fun startVoice() {
+                  if (lang == "sk") toast("سرائیکی کی آواز پہچان دستیاب نہیں، اردو استعمال ہو رہی ہے")
+                  startActivity(Intent(this, VoiceActivity::class.java)
+                      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      .putExtra("lang", if (lang == "en") "en-US" else "ur-PK"))
+              }
+
+              private fun openSettings() {
+                  startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+              }
+
               // ---------- ڈرائنگ ----------
               private fun render() {
                   popup?.dismiss()
                   root.removeAllViews()
                   root.setBackgroundColor(cBg)
-                  val tabs = listOf("اردو" to "ur", "سرائیکی" to "sk", "English" to "en")
-                  val bar = tabs.map { (name, code) ->
-                      val on = mode == 0 && lang == code
-                      btn(name, 1f, if (on) cAcc else cKey, if (on) cAccFg else cFg) {
-                          lang = code; shift = false; mode = 0; render()
-                      }
-                  } + btn("📿 فقرے", 1.2f, if (mode != 0) cSar else cKey, if (mode != 0) cAccFg else cFg) {
-                      mode = if (mode == 0) 1 else 0; render()
+                  if (expanded) { root.addView(header()); root.addView(toolbar()) }
+                  root.addView(strip())
+                  when (mode) {
+                      0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
+                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); else -> renderAi()
                   }
-                  root.addView(row(bar))
-                  when (mode) { 0 -> renderKeys(); 1 -> renderPhrases(); else -> renderSearch() }
               }
 
-              private fun renderKeys() {
-                  val digits = if (lang == "en") "1234567890" else urDigits
-                  root.addView(row(digits.map { c -> btn("$c") { put("$c") } }))
-                  if (lang == "en") {
-                      en.forEachIndexed { i, s ->
-                          val ks = s.map { c ->
-                              val ch = if (shift) c.uppercaseChar() else c
-                              btn("$ch", alts = altOf(c)) { put("$ch"); if (shift) { shift = false; render() } }
-                          }
-                          val views = if (i == 2)
-                              listOf(btn("⇧", 1.5f, if (shift) cAcc else cAlt, if (shift) cAccFg else cFg) { shift = !shift; render() }) + ks + backBtn(1.5f)
-                          else ks
-                          root.addView(row(views))
-                      }
-                      root.addView(row(".,?!'-@".map { c -> btn("$c", 1f, cAlt) { put("$c") } }))
-                  } else {
-                      ur.forEach { s -> root.addView(row(s.map { c -> btn("$c", alts = altOf(c)) { put("$c") } })) }
-                      if (lang == "sk") root.addView(row(sarExtra.map { c -> btn("$c", 1f, cKey, cSar) { put("$c") } }))
-                      root.addView(row(urExtra.map { c -> btn("$c", 1f, cAlt) { put("$c") } } + backBtn(1.6f)))
-                  }
-                  root.addView(row(listOf(
-                      btn("↵", 1.3f, cAlt) { enter() },
-                      btn("◀", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT) },
-                      btn(if (lang == "en") "space" else "سپیس", 5f, cAlt) { put(" ") },
-                      btn("▶", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT) }
-                  )))
+              private fun pill(t: String, on: Boolean, onClick: () -> Unit) = Button(this).apply {
+                  text = t; textSize = 13f; isAllCaps = false; minWidth = 0; minimumWidth = 0
+                  setPadding(dp(10), 0, dp(10), 0)
+                  setTextColor(if (on) cAccFg else cFg)
+                  background = shape(if (on) cAcc else cKey, if (on) cAcc else cStroke, 18)
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { setMargins(dp(2), 0, dp(2), 0) }
+                  setOnClickListener { onClick() }
               }
 
-              // ---------- محفوظ فقرے ----------
+              private fun header(): View = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                  layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  setPadding(dp(2), dp(2), dp(2), dp(4))
+                  addView(TextView(this@RahgirIME).apply {
+                      text = "R"; textSize = 20f; setTypeface(Typeface.SERIF, Typeface.BOLD_ITALIC)
+                      setTextColor(cGold); gravity = Gravity.CENTER; background = shape(cBar, cGold, 8)
+                  }, LinearLayout.LayoutParams(dp(36), dp(36)))
+                  val titles = LinearLayout(this@RahgirIME).apply {
+                      orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, dp(4), 0)
+                      addView(TextView(this@RahgirIME).apply {
+                          text = "RAHGEER KEYBOARD"; textSize = 12f; setTypeface(null, Typeface.BOLD)
+                          setTextColor(cGold); maxLines = 1
+                      })
+                      addView(TextView(this@RahgirIME).apply {
+                          text = "ہر زبان، ہر لفظ، ہر احساس۔"; textSize = 11f; setTextColor(cGold); maxLines = 1
+                      })
+                  }
+                  addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                  listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
+                      addView(pill(n, lang == c) { lang = c; shift = false; mode = 0; render() })
+                  }
+                  addView(pill(if (dark) "☀️" else "🌙", false) {
+                      prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render()
+                  })
+              }
+
+              private fun tool(icon: String, label: String, on: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                  layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f)
+                  if (on) background = shape(cKey, cGold, 8)
+                  addView(TextView(this@RahgirIME).apply { text = icon; textSize = 18f; gravity = Gravity.CENTER; setTextColor(cFg) })
+                  addView(TextView(this@RahgirIME).apply {
+                      text = label; textSize = 10f; gravity = Gravity.CENTER; maxLines = 1
+                      setTextColor(if (on) cGold else cFg)
+                  })
+                  setOnClickListener {
+                      if (vib) it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                      onClick()
+                  }
+              }
+
+              private fun toolbar(): View = row(listOf(
+                  tool("🌐", "زبان تبدیل") { cycleLang() },
+                  tool("✨", "AI مدد", mode == 6) { toggle(6) },
+                  tool("📝", "جملے", mode == 1 || mode == 2) { toggle(1) },
+                  tool("😊", "ایموجی", mode == 3) { toggle(3) },
+                  tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
+                  tool("🎤", "مائیک") { startVoice() },
+                  tool("⚙️", "سیٹنگز") { openSettings() }
+              )).apply { background = shape(cBar, cStroke, 12) }
+
               private fun mine(): MutableList<String> = (prefs.getStringSet("mine", emptySet()) ?: emptySet()).toMutableList()
               private fun saveMine(l: List<String>) = prefs.edit().putStringSet("mine", l.toSet()).apply()
               private fun allPhrases() = Phrases.categories.flatMap { it.second } + mine()
 
+              private fun strip(): View = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  setPadding(0, dp(3), 0, dp(1))
+                  addView(chip(if (expanded) "⌄" else "⌃") {
+                      expanded = !expanded; prefs.edit().putBoolean("expanded", expanded).apply(); render()
+                  })
+                  addView(HorizontalScrollView(this@RahgirIME).apply {
+                      isHorizontalScrollBarEnabled = false
+                      addView(LinearLayout(this@RahgirIME).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          (Phrases.quick + mine()).forEach { ph -> addView(chip(ph) { put(ph) }) }
+                      })
+                  }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+              }
+
+              // ---------- حروف ----------
+              private fun letter(c: Char): Button {
+                  val ch = if (shift) c.uppercaseChar() else c
+                  return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift) { shift = false; render() } }
+              }
+              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }
+
+              private fun renderKeys() {
+                  if (lang == "en") {
+                      root.addView(row(en[0].map { letter(it) } + backBtn(1.4f)))
+                      root.addView(row(en[1].map { letter(it) }))
+                      root.addView(row(listOf(btn("⇧", 1.4f, if (shift) cAcc else cAlt, if (shift) cAccFg else cFg) { shift = !shift; render() }) +
+                          en[2].map { letter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                  } else {
+                      root.addView(row(ur[0].map { uletter(it) } + backBtn(1.2f)))
+                      root.addView(row(ur[1].map { uletter(it) }))
+                      root.addView(row(ur[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                      root.addView(row(ur[3].map { uletter(it) }))
+                      if (lang == "sk") root.addView(row(sarExtra.map { c -> btn("$c", 1f, cKey, cSar) { put("$c") } }))
+                  }
+                  val comma = if (lang == "en") "," else "،"
+                  val dot = if (lang == "en") "." else "۔"
+                  root.addView(row(listOf(
+                      btn("123", 1.4f, cAlt) { mode = 5; render() },
+                      btn("😊", 1f, cAlt) { mode = 3; render() },
+                      btn(comma, 1f, cAlt) { put(comma) },
+                      btn("اردو / English / سرائیکی", 4.6f, cAlt) { put(" ") }.apply {
+                          textSize = 12f; setOnLongClickListener { cycleLang(); true }
+                      },
+                      btn(dot, 1f, cAlt) { put(dot) },
+                      btn("🎤", 1f, cAlt) { startVoice() },
+                      btn("⌨", 1f, cAlt) { requestHideSelf(0) }
+                  )))
+              }
+
+              private fun renderSym() {
+                  val digits = if (lang == "en") "1234567890" else urDigits
+                  root.addView(row(digits.map { c -> btn("$c") { put("$c") } }))
+                  listOf("@#$%&*-+()", "!?:;\"'/_=<>", "۔،؟٪؛٭«»ﷺﷲ").forEach { s ->
+                      root.addView(row(s.map { c -> btn("$c", 1f, cAlt) { put("$c") } }))
+                  }
+                  root.addView(row(listOf(
+                      btn("ABC", 1.6f, cAlt) { mode = 0; render() },
+                      btn(" ", 5f, cAlt) { put(" ") },
+                      backBtn(1.5f),
+                      btn("↵", 1.5f, cAcc, cAccFg) { enter() }
+                  )))
+              }
+
+              // ---------- مشترک پینل ----------
               private fun chipRow(names: List<String>, sel: Int, onPick: (Int) -> Unit) = HorizontalScrollView(this).apply {
+                  isHorizontalScrollBarEnabled = false
                   addView(LinearLayout(this@RahgirIME).apply {
                       orientation = LinearLayout.HORIZONTAL
-                      names.forEachIndexed { i, n ->
-                          addView(Button(this@RahgirIME).apply {
-                              text = n; isAllCaps = false; textSize = 15f
-                              setTextColor(if (i == sel) cAccFg else cFg)
-                              setBackgroundColor(if (i == sel) cAcc else cKey)
-                              setOnClickListener { onPick(i) }
-                          }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { setMargins(dp(2), dp(4), dp(2), dp(4)) })
-                      }
+                      names.forEachIndexed { i, n -> addView(chip(n, if (i == sel) cAcc else cKey, if (i == sel) cAccFg else cFg) { onPick(i) }) }
                   })
               }
 
-              private fun phraseBtn(t: String, bg: Int, fg: Int, onClick: () -> Unit) = Button(this).apply {
+              private fun phraseBtn(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
                   text = t; isAllCaps = false; textSize = 17f
-                  setTextColor(fg); setBackgroundColor(bg)
+                  setTextColor(fg); background = shape(bg)
                   layoutDirection = View.LAYOUT_DIRECTION_RTL
                   layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                       .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
@@ -427,10 +591,17 @@ jobs:
 
               private fun addList(list: LinearLayout) {
                   root.addView(ScrollView(this).apply { addView(list) },
-                      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
-                  root.addView(row(listOf(backBtn(1f), btn("↵", 1f, cAlt) { enter() })))
+                      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5 * kh - 14)))
+                  root.addView(row(listOf(btn("ABC", 1.4f, cAlt) { mode = 0; render() }, backBtn(1f),
+                      btn("↵", 1.4f, cAcc, cAccFg) { enter() })))
               }
 
+              private fun note(t: String) = TextView(this).apply {
+                  text = t; setTextColor(cFg); textSize = 14f; layoutDirection = View.LAYOUT_DIRECTION_RTL
+                  setPadding(dp(8), dp(6), dp(8), dp(6))
+              }
+
+              // ---------- فقرے ----------
               private fun renderPhrases() {
                   val cats = Phrases.categories + ("میرے فقرے" to mine())
                   if (cat >= cats.size) cat = 0
@@ -445,14 +616,13 @@ jobs:
                       if (t.isNotEmpty()) { saveMine(mine() + t); render() }
                   })
                   cats[cat].second.forEach { ph ->
-                      list.addView(phraseBtn(ph, cKey, cFg) { put(ph) }.apply {
+                      list.addView(phraseBtn(ph) { put(ph) }.apply {
                           if (isMine) setOnLongClickListener { saveMine(mine() - ph); render(); true }
                       })
                   }
                   addList(list)
               }
 
-              // تلاش: ٹیکسٹ باکس میں کرسر سے پہلے لکھا ہوا لفظ تلاش کی عبارت بنتا ہے
               private fun renderSearch() {
                   val cats = Phrases.categories + ("میرے فقرے" to mine())
                   root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, 0) { i ->
@@ -461,26 +631,101 @@ jobs:
                   val raw = currentInputConnection?.getTextBeforeCursor(30, 0)?.toString().orEmpty().takeLastWhile { it != '\n' }
                   val q = raw.trim()
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  list.addView(TextView(this).apply {
-                      text = if (q.isEmpty()) "پہلے ٹیکسٹ باکس میں کوئی لفظ لکھیں (مثلاً: مبارک)، پھر 🔍 تلاش دبائیں۔"
-                             else "\"$q\" کے نتائج (چننے پر یہ لفظ فقرے سے بدل جائے گا)"
-                      setTextColor(cFg); textSize = 14f; layoutDirection = View.LAYOUT_DIRECTION_RTL
-                      setPadding(dp(8), dp(6), dp(8), dp(6))
-                  })
+                  list.addView(note(if (q.isEmpty()) "پہلے ٹیکسٹ باکس میں کوئی لفظ لکھیں (مثلاً: مبارک)، پھر 🔍 تلاش دبائیں۔"
+                                    else "\"$q\" کے نتائج (چننے پر یہ لفظ فقرے سے بدل جائے گا)"))
                   if (q.isNotEmpty()) {
                       val found = allPhrases().filter { it.contains(q) }
-                      if (found.isEmpty()) list.addView(TextView(this).apply {
-                          text = "کوئی فقرہ نہیں ملا"; setTextColor(cFg); textSize = 15f
-                          layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(8), dp(6), dp(8), dp(6))
-                      })
+                      if (found.isEmpty()) list.addView(note("کوئی فقرہ نہیں ملا"))
                       found.forEach { ph ->
-                          list.addView(phraseBtn(ph, cKey, cFg) {
+                          list.addView(phraseBtn(ph) {
                               currentInputConnection?.deleteSurroundingText(raw.length, 0)
                               put(ph); mode = 0; render()
                           })
                       }
                   }
                   addList(list)
+              }
+
+              // ---------- ایموجی ----------
+              private fun renderEmoji() {
+                  root.addView(chipRow(emojiCats.map { it.first }, emojiSel) { i -> emojiSel = i; render() })
+                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+                  emojiCats[emojiSel].second.split(" ").chunked(8).forEach { r ->
+                      list.addView(row(r.map { e ->
+                          Button(this).apply {
+                              text = e; textSize = 24f; isAllCaps = false; setBackgroundColor(Color.TRANSPARENT)
+                              minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
+                              layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
+                              setOnClickListener { put(e) }
+                          }
+                      }))
+                  }
+                  addList(list)
+              }
+
+              // ---------- کلپ بورڈ ----------
+              private fun renderClip() {
+                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  list.addView(row(listOf(
+                      btn(if (ClipStore.on) "ریکارڈنگ: چالو ✓" else "ریکارڈنگ: بند", 1f, if (ClipStore.on) cAcc else cAlt, if (ClipStore.on) cAccFg else cFg) {
+                          ClipStore.on = !ClipStore.on; render()
+                      },
+                      btn("🗑 سب صاف کریں", 1f, cAlt) { ClipStore.items.clear(); render() }
+                  )))
+                  list.addView(note("یہاں صرف حالیہ کاپی کیا ہوا متن میموری میں رہتا ہے؛ کہیں بھیجا یا محفوظ نہیں ہوتا۔ پاس ورڈ خانوں میں ریکارڈ نہیں ہوتا۔ چپکانے کے لیے ٹیپ کریں، ہٹانے کے لیے دیر تک دبائیں۔"))
+                  if (ClipStore.items.isEmpty()) list.addView(note("ابھی کوئی کلپ نہیں۔ کہیں سے کچھ کاپی کریں۔"))
+                  ClipStore.items.toList().forEach { t ->
+                      list.addView(phraseBtn(if (t.length > 120) t.take(120) + "…" else t) { put(t) }.apply {
+                          setOnLongClickListener { ClipStore.items.remove(t); render(); true }
+                      })
+                  }
+                  addList(list)
+              }
+
+              // ---------- AI مدد ----------
+              private fun renderAi() {
+                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  val key = prefs.getString("ai_key", "").orEmpty()
+                  if (!prefs.getBoolean("ai_on", false) || key.isEmpty()) {
+                      list.addView(note("AI مدد ابھی بند ہے۔ اسے چلانے کے لیے ایپ کی ترتیبات میں اجازت دیں اور اپنی Anthropic API کلید لکھیں۔ اس کے بغیر کچھ بھی انٹرنیٹ پر نہیں جاتا۔"))
+                      list.addView(phraseBtn("⚙️ ترتیبات کھولیں", cAcc, cAccFg) { openSettings() })
+                  } else {
+                      list.addView(note("پہلے متن لکھیں یا چنیں، پھر نیچے سے کام چنیں۔ (متن Anthropic کو بھیجا جائے گا)"))
+                      listOf(
+                          "✍️ املا اور گرامر درست کریں" to "Correct spelling, grammar and punctuation. Keep the meaning and language.",
+                          "👔 رسمی انداز میں لکھیں" to "Rewrite in a polished, formal professional tone, in the same language.",
+                          "🌐 انگریزی میں ترجمہ" to "Translate into English.",
+                          "🌐 اردو میں ترجمہ" to "Translate into Urdu, using Urdu script.",
+                          "📰 خبر کی صورت میں" to "Rewrite as a concise, neutral news report paragraph in Urdu. Do not add facts that are not in the text.",
+                          "📏 مختصر کریں" to "Summarize briefly in the same language.",
+                          "➕ تفصیل بڑھائیں" to "Expand with more detail and better vocabulary, in the same language, without inventing facts."
+                      ).forEach { (n, ins) -> list.addView(phraseBtn(n) { runAi(key, ins) }) }
+                      list.addView(phraseBtn("↩ پہلی حالت میں لائیں", cAlt) {
+                          val a = aiBackup; val r = aiResult
+                          if (a != null && r != null) {
+                              currentInputConnection?.deleteSurroundingText(r.length, 0); put(a)
+                              aiBackup = null; aiResult = null
+                          } else toast("واپس لانے کو کچھ نہیں")
+                      })
+                  }
+                  addList(list)
+              }
+
+              private fun runAi(key: String, instruction: String) {
+                  val ic = currentInputConnection ?: return
+                  val sel = ic.getSelectedText(0)?.toString()
+                  val src = if (sel.isNullOrEmpty()) ic.getTextBeforeCursor(600, 0)?.toString().orEmpty() else sel
+                  val wasSel = !sel.isNullOrEmpty()
+                  if (src.isBlank()) { toast("پہلے ٹیکسٹ باکس میں کچھ لکھیں"); return }
+                  toast("AI کام کر رہا ہے…")
+                  AiHelper.run(key, instruction, src) { res, err ->
+                      val c = currentInputConnection
+                      if (res != null && c != null) {
+                          if (!wasSel) c.deleteSurroundingText(src.length, 0)
+                          c.commitText(res, 1)
+                          aiBackup = src; aiResult = res
+                      } else toast(err ?: "خرابی")
+                  }
               }
           }
           EOF
@@ -497,6 +742,9 @@ jobs:
           import android.view.Gravity
           import android.view.View
           import android.view.inputmethod.InputMethodManager
+          import android.text.Editable
+          import android.text.InputType
+          import android.text.TextWatcher
           import android.widget.Button
           import android.widget.EditText
           import android.widget.LinearLayout
@@ -540,7 +788,7 @@ jobs:
                   val prefs = getSharedPreferences("rahgir", MODE_PRIVATE)
                   col.addView(label("ترتیبات", 17f, true))
                   col.addView(Switch(this).apply {
-                      text = "ڈارک تھیم"; textSize = 17f; isChecked = prefs.getBoolean("dark", false)
+                      text = "ڈارک تھیم"; textSize = 17f; isChecked = prefs.getBoolean("dark", true)
                       setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("dark", v).apply() }
                   })
                   col.addView(Switch(this).apply {
@@ -550,7 +798,7 @@ jobs:
                   col.addView(label("کلیدوں کی اونچائی:", 14f))
                   col.addView(LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
-                      listOf("چھوٹی" to 40, "درمیانی" to 46, "بڑی" to 54).forEach { (n, v) ->
+                      listOf("چھوٹی" to 40, "درمیانی" to 44, "بڑی" to 50).forEach { (n, v) ->
                           addView(Button(this@MainActivity).apply {
                               text = n
                               setOnClickListener {
@@ -560,12 +808,111 @@ jobs:
                           }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                       }
                   })
+                  col.addView(label("AI مدد (اختیاری)", 17f, true))
+                  col.addView(label("چالو کرنے پر، AI بٹن دبانے کے وقت صرف وہی لکھا ہوا متن آپ کی اپنی API کلید سے Anthropic کو بھیجا جاتا ہے۔ عام ٹائپنگ آف لائن رہتی ہے اور کچھ نہیں بھیجا جاتا۔", 13f))
+                  col.addView(Switch(this).apply {
+                      text = "AI مدد کی اجازت"; textSize = 17f; isChecked = prefs.getBoolean("ai_on", false)
+                      setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("ai_on", v).apply() }
+                  })
+                  col.addView(EditText(this).apply {
+                      hint = "Anthropic API key"
+                      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                      setText(prefs.getString("ai_key", ""))
+                      addTextChangedListener(object : TextWatcher {
+                          override fun afterTextChanged(s: Editable?) { prefs.edit().putString("ai_key", s?.toString()?.trim()).apply() }
+                          override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                          override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                      })
+                  })
                   col.addView(label("پھر نیچے والے خانے میں ٹائپ کر کے آزمائیں:", 14f))
                   col.addView(EditText(this).apply {
                       hint = "یہاں آزمائیں · Test here"
                       textSize = 20f; minLines = 4; gravity = Gravity.TOP or Gravity.START
                   })
                   setContentView(ScrollView(this).apply { addView(col) })
+              }
+          }
+          EOF
+          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/VoiceActivity.kt)
+          cat > proj/app/src/main/java/com/rahgir/keyboard/VoiceActivity.kt <<'EOF'
+          package com.rahgir.keyboard
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.os.Bundle
+          import android.speech.RecognizerIntent
+          import android.widget.Toast
+
+          // آواز سے ٹائپنگ: Android کا اپنا آواز پہچاننے والا ڈائیلاگ کھلتا ہے، نتیجہ کی بورڈ میں لکھ دیا جاتا ہے۔
+          class VoiceActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, intent.getStringExtra("lang") ?: "ur-PK")
+                      putExtra(RecognizerIntent.EXTRA_PROMPT, "بولیے…")
+                  }
+                  try {
+                      startActivityForResult(i, 1)
+                  } catch (e: Exception) {
+                      Toast.makeText(this, "اس فون پر آواز پہچاننے کی سہولت نہیں ملی", Toast.LENGTH_LONG).show()
+                      finish()
+                  }
+              }
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (resultCode == RESULT_OK) {
+                      pending = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                  }
+                  finish()
+              }
+
+              companion object { @Volatile var pending: String? = null }
+          }
+          EOF
+          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/AiHelper.kt)
+          cat > proj/app/src/main/java/com/rahgir/keyboard/AiHelper.kt <<'EOF'
+          package com.rahgir.keyboard
+
+          import android.os.Handler
+          import android.os.Looper
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          // اختیاری AI مدد: صرف اسی وقت چلتی ہے جب صارف نے اجازت دی ہو اور بٹن دبائے۔
+          object AiHelper {
+              private val ui = Handler(Looper.getMainLooper())
+
+              fun run(key: String, instruction: String, text: String, cb: (String?, String?) -> Unit) {
+                  Thread {
+                      var res: String? = null
+                      var err: String? = null
+                      try {
+                          val body = JSONObject()
+                              .put("model", "claude-haiku-5-5")
+                              .put("max_tokens", 1000)
+                              .put("system", "You are a writing assistant inside a keyboard for Urdu, Saraiki and English users. " +
+                                  "Follow the instruction and reply with ONLY the resulting text: no explanations, no quotes. " +
+                                  "Keep the language and script of the input unless told to translate. Instruction: " + instruction)
+                              .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", text)))
+                          val c = URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection
+                          c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 40000; c.doOutput = true
+                          c.setRequestProperty("content-type", "application/json")
+                          c.setRequestProperty("x-api-key", key)
+                          c.setRequestProperty("anthropic-version", "2023-06-01")
+                          c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                          val code = c.responseCode
+                          val s = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
+                          if (code in 200..299) res = JSONObject(s).getJSONArray("content").getJSONObject(0).getString("text").trim()
+                          else err = if (code == 401) "API کلید درست نہیں" else "خرابی $code"
+                      } catch (e: Exception) {
+                          err = "انٹرنیٹ یا کلید کا مسئلہ"
+                      }
+                      ui.post { cb(res, err) }
+                  }.start()
               }
           }
           EOF
