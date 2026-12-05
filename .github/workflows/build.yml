@@ -5,6 +5,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/setup-java@v4
         with:
@@ -54,6 +56,21 @@ jobs:
                   versionCode = 1
                   versionName = "1.0"
               }
+              signingConfigs {
+                  create("rahgir") {
+                      val kp = System.getenv("KEYSTORE_PASS")
+                      val kf = file("rahgir.p12")
+                      if (!kp.isNullOrEmpty() && kf.exists()) {
+                          storeFile = kf; storePassword = kp; keyAlias = "rahgir"; keyPassword = kp; storeType = "PKCS12"
+                      }
+                  }
+              }
+              buildTypes {
+                  getByName("debug") {
+                      val kp = System.getenv("KEYSTORE_PASS")
+                      if (!kp.isNullOrEmpty() && file("rahgir.p12").exists()) signingConfig = signingConfigs.getByName("rahgir")
+                  }
+              }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
@@ -66,6 +83,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <queries>
                   <intent>
@@ -131,7 +149,6 @@ jobs:
 
           // ہر جوڑی = (زمرے کا نام، فقروں کی فہرست)۔ یہاں اپنے فقرے بھی بڑھا سکتے ہیں۔
           object Phrases {
-              // اوپر کی پٹی کے فوری فقرے
               val quick = listOf("السلام علیکم ورحمۃ اللہ وبرکاتہ", "اللہ آپ کو سلامت رکھے۔", "بہت خوب!", "جزاک اللہ خیراً")
 
               val categories: List<Pair<String, List<String>>> = listOf(
@@ -139,74 +156,359 @@ jobs:
                       "اِنَّا لِلّٰهِ وَاِنَّـآ اِلَيْهِ رٰجِعُوْنَ",
                       "اللہ تعالیٰ مرحوم کی مغفرت فرمائے اور جنت الفردوس میں اعلیٰ مقام عطا کرے، آمین",
                       "اللہ پاک آپ کو اور تمام اہلِ خانہ کو صبرِ جمیل عطا فرمائے، آمین",
-                      "نہایت افسوس کے ساتھ اطلاع دی جاتی ہے کہ مرحوم کی نمازِ جنازہ آج بعد نمازِ ظہر ادا کی جائے گی۔"
+                      "نہایت افسوس کے ساتھ اطلاع دی جاتی ہے کہ مرحوم کی نمازِ جنازہ آج بعد نمازِ ظہر ادا کی جائے گی۔",
+                      "اس غم کی گھڑی میں ہم آپ کے ساتھ ہیں",
+                      "مرحوم کے انتقال کی خبر سن کر دلی صدمہ ہوا",
+                      "اللہ مرحوم کی قبر کو نور سے بھر دے، آمین",
+                      "اللہ تعالیٰ مرحوم کے درجات بلند فرمائے، آمین",
+                      "ہم اس دکھ میں برابر کے شریک ہیں",
+                      "دعا ہے کہ اللہ پاک مرحوم کو جنت میں اعلیٰ مقام نصیب فرمائے",
+                      "مرحوم نہایت نیک اور ملنسار انسان تھے",
+                      "اللہ آپ کے غم کو کم کرے اور آپ کو حوصلہ دے، آمین",
+                      "موت برحق ہے، اللہ ہمیں صبر کی توفیق دے",
+                      "مرحوم کی دینی اور سماجی خدمات ہمیشہ یاد رکھی جائیں گی",
+                      "اللہ تعالیٰ پس ماندگان کو صبر و ہمت عطا فرمائے",
+                      "دکھ کی اس گھڑی میں ہماری دعائیں آپ کے ساتھ ہیں",
+                      "ہر جان کو موت کا ذائقہ چکھنا ہے",
+                      "اللہ مرحوم کے گناہ معاف فرمائے اور اپنی رحمت کے سائے میں رکھے",
+                      "مرحوم کے ایصالِ ثواب کے لیے فاتحہ خوانی کل بعد نمازِ عصر ہو گی",
+                      "قل خوانی کا اہتمام کل صبح دس بجے کیا جائے گا",
+                      "براہِ کرم مرحوم کے لیے سورۃ فاتحہ اور درود شریف کا ایصالِ ثواب کیجیے",
+                      "یہ ہم سب کا مشترکہ نقصان ہے",
+                      "اللہ آپ کو اس عظیم صدمے سے نکلنے کی ہمت دے",
+                      "مرحوم کی کمی ہمیشہ محسوس ہوتی رہے گی",
+                      "دلی تعزیت اور اظہارِ افسوس",
+                      "اللہ مرحوم کو اپنے جوارِ رحمت میں جگہ دے، آمین",
+                      "اس مشکل وقت میں ہم سے جو خدمت ہو سکے، ضرور بتائیے گا",
+                      "اللہ ان کی لغزشوں کو معاف کرے اور قبر کو جنت کا باغ بنا دے",
+                      "خبر سن کر بے حد افسوس ہوا، اللہ ان پر رحم فرمائے",
+                      "اِنَّا لِلّٰهِ وَاِنَّـآ اِلَيْهِ رٰجِعُوْنَ، اللہ مرحوم کو بخش دے",
+                      "اللہ پاک مرحوم کی نیکیاں قبول فرمائے، آمین"
                   ),
                   "اسلامی سلام و دعا" to listOf(
                       "السلام علیکم ورحمۃ اللہ وبرکاتہ",
                       "وعلیکم السلام ورحمۃ اللہ وبرکاتہ",
+                      "السلام علیکم",
+                      "وعلیکم السلام",
                       "بسم اللہ الرحمن الرحیم",
-                      "جزاک اللہ خیراً",
-                      "اللہ آپ کو اپنی حفظ و امان میں رکھے، آمین",
                       "ان شاء اللہ",
                       "ماشاء اللہ",
-                      "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ"
+                      "سبحان اللہ",
+                      "الحمد للہ",
+                      "اللہ اکبر",
+                      "جزاک اللہ خیراً",
+                      "بارک اللہ فیک",
+                      "فی امان اللہ",
+                      "اللہ حافظ",
+                      "اللہ آپ کو اپنی حفظ و امان میں رکھے، آمین",
+                      "اللہ آپ کی دعائیں قبول فرمائے، آمین",
+                      "اللہ آپ کو صحت و تندرستی عطا فرمائے، آمین",
+                      "اللہ ہم سب کو ہدایت دے، آمین",
+                      "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+                      "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+                      "أَسْتَغْفِرُ اللَّهَ",
+                      "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",
+                      "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ",
+                      "رَبِّ زِدْنِي عِلْمًا",
+                      "رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ",
+                      "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ",
+                      "درود شریف پڑھتے رہیے",
+                      "رمضان مبارک، اللہ ہمیں روزوں کی توفیق دے",
+                      "تقبل اللہ منا ومنکم",
+                      "اللہ ہمیں نیک اعمال کی توفیق دے، آمین",
+                      "رب کریم آپ کو ہر پریشانی سے محفوظ رکھے، آمین"
                   ),
                   "تعریف" to listOf(
                       "ماشاء اللہ بہت خوب",
                       "بہت عمدہ کارکردگی، اللہ آپ کو مزید کامیابیاں دے",
                       "آپ کی محنت قابلِ تحسین ہے",
-                      "اللہ آپ کے علم و عمل میں برکت دے"
+                      "اللہ آپ کے علم و عمل میں برکت دے",
+                      "لاجواب! کیا بات ہے",
+                      "آپ نے کمال کر دیا",
+                      "بہت شاندار کام",
+                      "آپ کا انداز بہت پسند آیا",
+                      "آپ کی تحریر دل کو چھو گئی",
+                      "بہت خوبصورت الفاظ",
+                      "ماشاء اللہ آپ بہت باصلاحیت ہیں",
+                      "آپ پر ہمیں فخر ہے",
+                      "اللہ آپ کی صلاحیتوں میں اضافہ فرمائے",
+                      "بہترین سوچ اور بہترین پیشکش",
+                      "آپ کا اخلاق قابلِ رشک ہے",
+                      "سبحان اللہ، کیا خوب لکھا ہے",
+                      "آپ جیسے لوگ معاشرے کا سرمایہ ہیں",
+                      "آپ کی ایمانداری اور لگن مثالی ہے",
+                      "بے مثال کام، مبارک ہو",
+                      "آپ کی رہنمائی کا بہت شکریہ",
+                      "آپ ہمیشہ دوسروں کے لیے مثال ہیں",
+                      "اللہ آپ کو ہمیشہ شاد و آباد رکھے",
+                      "کیا کہنے، لاجواب انتخاب",
+                      "بہت دلچسپ اور معلوماتی",
+                      "آپ کی بات میں بہت وزن ہے",
+                      "آپ کی آواز میں بہت تاثیر ہے",
+                      "ہر لحاظ سے قابلِ ستائش",
+                      "آپ کی کوششیں رنگ لائیں گی ان شاء اللہ",
+                      "بہت اعلیٰ معیار",
+                      "بہت خوب، اسی طرح آگے بڑھتے رہیے"
                   ),
                   "مبارکباد" to listOf(
                       "عید مبارک! تقبل اللہ منا ومنکم",
                       "جمعہ مبارک",
                       "شادی کی بہت بہت مبارک ہو، اللہ آپ دونوں کو خوش رکھے",
                       "سالگرہ مبارک ہو، اللہ آپ کو لمبی اور صحت مند زندگی دے",
-                      "کامیابی پر دلی مبارکباد"
+                      "کامیابی پر دلی مبارکباد",
+                      "نئے گھر کی بہت مبارک ہو",
+                      "نئی نوکری مبارک ہو",
+                      "ترقی کی دلی مبارکباد",
+                      "امتحان میں شاندار کامیابی مبارک ہو",
+                      "اللہ نے بیٹے کی نعمت عطا فرمائی، بہت مبارک",
+                      "اللہ نے بیٹی کی رحمت سے نوازا، بہت مبارک",
+                      "نیا سال مبارک ہو",
+                      "عید الاضحیٰ مبارک",
+                      "ربیع الاول مبارک",
+                      "یومِ آزادی مبارک، پاکستان زندہ باد",
+                      "یومِ پاکستان مبارک",
+                      "آپ کو دلی مبارکباد اور نیک خواہشات",
+                      "اللہ آپ کی ہر خوشی میں اضافہ کرے",
+                      "منگنی کی بہت مبارک ہو",
+                      "نکاح کی مبارکباد، اللہ برکت دے",
+                      "حج کی سعادت مبارک ہو",
+                      "عمرے کی سعادت مبارک، اللہ قبول فرمائے",
+                      "ڈگری مکمل ہونے پر مبارک ہو",
+                      "کاروبار کے آغاز پر مبارک ہو",
+                      "نئی گاڑی مبارک ہو",
+                      "جیت کی بہت بہت مبارک ہو",
+                      "آپ کی کامیابی ہماری خوشی ہے",
+                      "بارک اللہ لک وبارک علیک وجمع بینکما فی خیر",
+                      "ہر دن آپ کے لیے خوشیاں لائے",
+                      "اللہ آپ کو ہمیشہ کامیاب رکھے"
                   ),
                   "روزمرہ" to listOf(
                       "کیا حال ہے؟",
+                      "میں ٹھیک ہوں، آپ سنائیں",
                       "میں ابھی مصروف ہوں، تھوڑی دیر بعد بات کرتا ہوں۔",
                       "ٹھیک ہے، شکریہ۔",
-                      "براہِ کرم مجھے کال کر لیں۔"
+                      "براہِ کرم مجھے کال کر لیں۔",
+                      "آپ کہاں ہیں؟",
+                      "میں راستے میں ہوں",
+                      "میں دس منٹ میں پہنچ رہا ہوں",
+                      "معذرت، دیر ہو گئی",
+                      "کوئی بات نہیں",
+                      "کھانا کھایا؟",
+                      "گھر میں سب خیریت ہے؟",
+                      "آج کا کیا پروگرام ہے؟",
+                      "ملاقات کب ہو سکتی ہے؟",
+                      "مجھے یاد دلا دیجیے گا",
+                      "جی بالکل",
+                      "ابھی دیکھتا ہوں",
+                      "میں آپ کو بعد میں بتاتا ہوں",
+                      "مہربانی ہو گی اگر آپ بتا دیں",
+                      "فکر نہ کریں، سب ٹھیک ہو جائے گا",
+                      "اللہ خیر کرے",
+                      "آپ کا انتظار ہے",
+                      "شب بخیر، اللہ حافظ",
+                      "صبح بخیر! اللہ آپ کا دن اچھا گزارے",
+                      "خدا حافظ، پھر ملیں گے",
+                      "سمجھ نہیں آیا، دوبارہ بتائیے",
+                      "ذرا رکیے، میں آتا ہوں",
+                      "مجھے معاف کر دیجیے",
+                      "آپ کا بہت شکریہ، مہربانی",
+                      "کل ملتے ہیں ان شاء اللہ",
+                      "اپنا خیال رکھیے گا"
                   ),
                   "پیشہ ورانہ" to listOf(
                       "محترم جناب، السلام علیکم! امید ہے آپ خیریت سے ہوں گے۔",
                       "آپ کے قیمتی وقت کا بہت شکریہ۔",
                       "براہِ کرم اس معاملے پر جلد غور فرمائیں۔",
-                      "میں آپ کے جواب کا منتظر رہوں گا۔"
+                      "میں آپ کے جواب کا منتظر رہوں گا۔",
+                      "آپ کی ای میل موصول ہوئی، شکریہ۔",
+                      "میں اس بارے میں جلد آپ کو آگاہ کر دوں گا۔",
+                      "میٹنگ کا وقت صبح گیارہ بجے مقرر کیا گیا ہے۔",
+                      "براہِ کرم مطلوبہ دستاویزات ارسال کیجیے۔",
+                      "رپورٹ کل تک جمع کرا دی جائے گی۔",
+                      "آپ کی رائے ہمارے لیے اہم ہے۔",
+                      "تاخیر کے لیے معذرت خواہ ہوں۔",
+                      "ہم آپ کے تعاون کے شکر گزار ہیں۔",
+                      "اجلاس کا ایجنڈا ساتھ منسلک ہے۔",
+                      "براہِ کرم تصدیق کر دیجیے۔",
+                      "اس سلسلے میں مزید رہنمائی درکار ہے۔",
+                      "کام مکمل ہوتے ہی اطلاع دی جائے گی۔",
+                      "آپ کی ہدایات کے مطابق عمل کر لیا گیا ہے۔",
+                      "میں اس کام کی ذمہ داری لیتا ہوں۔",
+                      "ہماری ٹیم اس پر کام کر رہی ہے۔",
+                      "آخری تاریخ سے پہلے کام مکمل کر لیا جائے گا۔",
+                      "براہِ کرم اپنی دستیابی سے آگاہ کیجیے۔",
+                      "آپ کا تعاون قابلِ قدر ہے۔",
+                      "نیک تمناؤں کے ساتھ۔",
+                      "والسلام",
+                      "آپ کا مخلص",
+                      "اس معاملے میں آپ کی مدد درکار ہے۔",
+                      "آج کی میٹنگ ملتوی کر دی گئی ہے۔",
+                      "نئی تاریخ سے جلد آگاہ کیا جائے گا۔",
+                      "آپ کی تجویز پر غور کیا جا رہا ہے۔",
+                      "شکریہ، رابطے میں رہیے گا۔"
                   ),
                   "صحافت" to listOf(
                       "ذرائع کے مطابق",
                       "پولیس حکام نے بتایا کہ",
                       "عینی شاہدین کے مطابق",
                       "مزید تفصیلات کا انتظار ہے۔",
-                      "اس حوالے سے مؤقف معلوم کرنے کی کوشش کی گئی، مگر رابطہ نہ ہو سکا۔"
+                      "اس حوالے سے مؤقف معلوم کرنے کی کوشش کی گئی، مگر رابطہ نہ ہو سکا۔",
+                      "سرکاری اعلامیے کے مطابق",
+                      "ترجمان نے کہا کہ",
+                      "تفصیلات کے مطابق",
+                      "ابتدائی رپورٹس کے مطابق",
+                      "حکام کا کہنا ہے کہ",
+                      "تحقیقات جاری ہیں",
+                      "واقعے کی اطلاع ملتے ہی",
+                      "ریسکیو ٹیمیں موقع پر پہنچ گئیں",
+                      "زخمیوں کو قریبی اسپتال منتقل کر دیا گیا",
+                      "پولیس نے مقدمہ درج کر لیا",
+                      "عدالت نے سماعت ملتوی کر دی",
+                      "اجلاس میں اہم فیصلے کیے گئے",
+                      "متعلقہ حکام نے نوٹس لیتے ہوئے رپورٹ طلب کر لی",
+                      "محکمہ موسمیات کے مطابق",
+                      "آئندہ چوبیس گھنٹوں میں بارش کا امکان ہے",
+                      "مقامی انتظامیہ نے عوام سے احتیاط کی اپیل کی",
+                      "نتائج کا اعلان کر دیا گیا",
+                      "شہریوں نے احتجاج کیا",
+                      "ٹریفک کی روانی متاثر رہی",
+                      "مزید اپ ڈیٹس کے لیے ہمارے ساتھ رہیں",
+                      "بریکنگ نیوز:",
+                      "خصوصی رپورٹ:",
+                      "راہگیر نیوز سے وابستہ رہیں",
+                      "رپورٹ:",
+                      "اپ ڈیٹ:",
+                      "تفصیلات سامنے آنا باقی ہیں"
                   ),
                   "سرکاری درخواست" to listOf(
                       "بخدمت جناب محترم صاحب،",
+                      "السلام علیکم!",
                       "گزارش ہے کہ میری درخواست پر ہمدردانہ غور فرمایا جائے۔",
+                      "عرض ہے کہ",
                       "میں آپ کا نہایت مشکور رہوں گا۔",
-                      "آپ کا تابع دار"
+                      "آپ کا تابع دار",
+                      "آپ کا مخلص",
+                      "موضوع: درخواست برائے رخصت",
+                      "موضوع: درخواست برائے تبادلہ",
+                      "موضوع: درخواست برائے ملازمت",
+                      "موضوع: درخواست برائے مالی امداد",
+                      "موضوع: شکایت",
+                      "موضوع: درخواست برائے سرٹیفکیٹ کا اجرا",
+                      "مؤدبانہ گزارش ہے کہ",
+                      "نہایت ادب سے عرض ہے کہ میں آپ کے ادارے میں ملازم ہوں۔",
+                      "میں بیمار ہوں، لہٰذا دو دن کی رخصت عنایت فرمائی جائے۔",
+                      "میں آپ کا شکر گزار رہوں گا۔",
+                      "مجھے امید ہے کہ آپ میری درخواست منظور فرمائیں گے۔",
+                      "براہِ کرم میری مشکل کو مدنظر رکھتے ہوئے",
+                      "تاریخ:",
+                      "دستخط:",
+                      "نام:",
+                      "شناختی کارڈ نمبر:",
+                      "موبائل نمبر:",
+                      "پتہ:",
+                      "منسلکات:",
+                      "اس سلسلے میں ضروری کارروائی کی جائے۔",
+                      "اس کے لیے میں ہمیشہ دعا گو رہوں گا۔",
+                      "مجھے بروقت انصاف فراہم کیا جائے۔",
+                      "اس مسئلے کے فوری حل کی درخواست ہے۔",
+                      "بصد احترام"
                   ),
                   "کاروبار" to listOf(
                       "آپ کا آرڈر موصول ہو گیا ہے، جلد ڈیلیور کر دیا جائے گا۔",
                       "قیمت اور دیگر تفصیلات کے لیے رابطہ کریں۔",
                       "ادائیگی موصول ہو گئی ہے، شکریہ۔",
-                      "ہمارے ساتھ کاروبار کرنے کا شکریہ۔"
+                      "ہمارے ساتھ کاروبار کرنے کا شکریہ۔",
+                      "یہ چیز دستیاب ہے",
+                      "یہ چیز فی الحال دستیاب نہیں",
+                      "ڈیلیوری دو سے تین دن میں ہو گی",
+                      "ڈیلیوری چارجز الگ ہوں گے",
+                      "کیش آن ڈیلیوری کی سہولت موجود ہے",
+                      "براہِ کرم اپنا مکمل پتہ بھیجیے",
+                      "براہِ کرم اپنا نام اور فون نمبر بھیجیں",
+                      "آپ کا آرڈر بھیج دیا گیا ہے",
+                      "ٹریکنگ نمبر ارسال کیا جا رہا ہے",
+                      "قیمت میں کوئی رعایت ممکن نہیں",
+                      "بڑی مقدار پر خصوصی رعایت دی جائے گی",
+                      "معیار کی مکمل ضمانت ہے",
+                      "ایزی پیسہ یا جاز کیش کے ذریعے ادائیگی کریں",
+                      "بینک اکاؤنٹ کی تفصیل یہ ہے:",
+                      "رسید ساتھ بھیج دی گئی ہے",
+                      "واپسی یا تبدیلی سات دن کے اندر ممکن ہے",
+                      "شکایت کی صورت میں ہم سے رابطہ کیجیے",
+                      "آپ کی رائے ہمارے لیے قیمتی ہے",
+                      "نئی مصنوعات جلد آ رہی ہیں",
+                      "ہمارا دفتر صبح نو بجے سے شام پانچ بجے تک کھلا ہے",
+                      "آرڈر کی تصدیق کے لیے شکریہ",
+                      "آپ کا مال تیار ہے، آ کر لے جائیں",
+                      "حساب کتاب کی تفصیل بھیج دی گئی ہے",
+                      "بقایا رقم جلد ادا کر دی جائے گی",
+                      "ہمارا کاروباری نمبر محفوظ کر لیں",
+                      "مزید معلومات کے لیے پیج کو فالو کریں",
+                      "آپ کے اعتماد کا شکریہ"
                   ),
                   "سوشل میڈیا" to listOf(
                       "جمعہ مبارک! اللہ ہم سب کو ہدایت دے 🤲",
                       "آپ کی رائے کا انتظار ہے، کمنٹ ضرور کریں۔",
                       "پسند آئے تو شیئر ضرور کریں۔",
-                      "زندگی کا ہر لمحہ قیمتی ہے ✨"
+                      "زندگی کا ہر لمحہ قیمتی ہے ✨",
+                      "چینل کو سبسکرائب کریں اور بیل آئیکن دبائیں 🔔",
+                      "ہمیں فالو کرنا نہ بھولیں",
+                      "مزید خبروں کے لیے ہمارے ساتھ رہیں",
+                      "تازہ ترین اپ ڈیٹس کے لیے پیج لائک کریں",
+                      "آج کی بات 🌹",
+                      "خوش رہیں، آباد رہیں",
+                      "مسکراہٹ بانٹیں، خوشیاں بڑھائیں 😊",
+                      "اچھی سوچ، اچھی زندگی",
+                      "وقت کی قدر کیجیے",
+                      "صبح بخیر ☀️ اللہ آپ کا دن خوشگوار بنائے",
+                      "شب بخیر 🌙",
+                      "ہمارے ساتھ جڑے رہیں",
+                      "آپ کی حمایت ہماری طاقت ہے",
+                      "اس پوسٹ کو اپنے دوستوں تک پہنچائیں",
+                      "اپنی رائے کمنٹ میں لکھیں",
+                      "آپ سب کی محبتوں کا بہت شکریہ",
+                      "پاکستان زندہ باد 🇵🇰",
+                      "سچے پاکستانی بنیے 🇵🇰",
+                      "محنت کا کوئی نعم البدل نہیں",
+                      "سچ بولیں، سچ لکھیں",
+                      "آج کی تصویر",
+                      "آج کا موضوع",
+                      "مکمل ویڈیو دیکھنے کے لیے لنک پر کلک کریں",
+                      "نیا ویڈیو آ گیا ہے، ضرور دیکھیں 🎥",
+                      "براہِ راست نشریات جاری ہے",
+                      "اس خبر پر آپ کیا کہتے ہیں؟"
                   ),
                   "سرائیکی" to listOf(
                       "سلام ادا، کیویں ہیں؟",
                       "جی آیاں نوں",
                       "ڈاڈھا شکریہ",
                       "رب راکھا",
-                      "شالا سدا خوش رہو"
+                      "شالا سدا خوش رہو",
+                      "میں ٹھیک ہاں، تساں سناؤ",
+                      "کتھاں ویندے پئے ہو؟",
+                      "روٹی کھادی ہئی؟",
+                      "میڈا ناں ... ہے",
+                      "تیڈا ناں کیا ہے؟",
+                      "میکوں سمجھ نہیں آئی",
+                      "ذرا ہولی ہولی بولو",
+                      "خیر نال گھر پہنچو",
+                      "اللہ سائیں سکھ ڈیوے",
+                      "میڈی طرفوں مبارک ہووے",
+                      "ہُݨ ملدے ہاں",
+                      "کوئی گال نہیں",
+                      "ایہ کم کل کریسوں",
+                      "تساں دا بہوں شکریہ",
+                      "میڈے نال چلو",
+                      "ایتھے بہو",
+                      "چاء پیو گے؟",
+                      "کیا حال اے؟",
+                      "اللہ سائیں تہاکوں سلامت رکھے",
+                      "خوش رہو، آباد رہو",
+                      "ہُݨے آندا ہاں",
+                      "ڈاڈھی خوشی تھئی",
+                      "میڈا سلام ڈیوی",
+                      "رات کوں گالھ کریسوں",
+                      "رب سائیں خیر کرے"
                   )
               )
           }
@@ -302,6 +604,7 @@ jobs:
           import android.view.ViewGroup
           import android.view.inputmethod.EditorInfo
           import android.widget.Button
+          import android.widget.FrameLayout
           import android.widget.HorizontalScrollView
           import android.widget.ImageView
           import android.widget.LinearLayout
@@ -311,29 +614,35 @@ jobs:
           import android.widget.Toast
           import java.io.File
 
-          // کلپ بورڈ ہسٹری: صرف آپ کے فون میں رہتی ہے، کہیں بھیجی نہیں جاتی
+          // کلپ بورڈ ہسٹری: 50 خانے، سرکلر۔ نئی کاپی اگلے خانے میں جاتی ہے؛ بھر جائیں تو سب سے پرانا خانہ بدل جاتا ہے۔
+          // صرف آپ کے فون میں رہتی ہے، کہیں بھیجی نہیں جاتی
           object ClipStore {
-              val items = ArrayList<String>()
+              const val SLOTS = 50
+              val slots = arrayOfNulls<String>(SLOTS)
+              var next = 0
+              var last = -1
               var on = true
+
               fun load(p: SharedPreferences) {
                   on = p.getBoolean("clip_on", true)
-                  items.clear()
-                  try {
-                      val a = org.json.JSONArray(p.getString("clips", "[]"))
-                      for (i in 0 until a.length()) items.add(a.getString(i))
-                  } catch (e: Exception) {}
+                  next = p.getInt("clip_next", 0)
+                  last = p.getInt("clip_last", -1)
+                  val parts = p.getString("clips2", "")?.split("\u0001") ?: emptyList()
+                  for (i in 0 until SLOTS) slots[i] = parts.getOrNull(i)?.takeIf { it.isNotEmpty() }
               }
               private fun save(p: SharedPreferences) {
-                  p.edit().putString("clips", org.json.JSONArray(items).toString()).putBoolean("clip_on", on).apply()
+                  p.edit().putString("clips2", slots.joinToString("\u0001") { it ?: "" })
+                      .putInt("clip_next", next).putInt("clip_last", last).putBoolean("clip_on", on).apply()
               }
               fun add(p: SharedPreferences, t: String) {
-                  items.remove(t); items.add(0, t)
-                  while (items.size > 30) items.removeAt(items.size - 1)
+                  if (!on || t.isBlank() || slots.any { it == t }) return
+                  slots[next] = t; last = next; next = (next + 1) % SLOTS
                   save(p)
               }
-              fun remove(p: SharedPreferences, t: String) { items.remove(t); save(p) }
-              fun clear(p: SharedPreferences) { items.clear(); save(p) }
+              fun removeAt(p: SharedPreferences, i: Int) { slots[i] = null; save(p) }
+              fun clear(p: SharedPreferences) { slots.fill(null); next = 0; last = -1; save(p) }
               fun setOn(p: SharedPreferences, v: Boolean) { on = v; save(p) }
+              fun count() = slots.count { it != null }
           }
 
           class RahgirIME : InputMethodService() {
@@ -350,6 +659,8 @@ jobs:
               private var accent = 0
               private var nast = true
               private var sugBox: LinearLayout? = null
+              private var sugScroll: View? = null
+              private var titlesWrap: View? = null
               private val sugRun = Runnable { fillSuggestions() }
               private val nastaliq: Typeface? by lazy {
                   try { Typeface.createFromAsset(assets, "NotoNastaliqUrdu.ttf") } catch (e: Exception) { null }
@@ -432,6 +743,12 @@ jobs:
               private fun p(s: String) = Color.parseColor(s)
               private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
               private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+              private fun hasUrdu(t: String) = t.any { it.code in 0x0600..0x06FF }
+              private fun nq(tv: TextView, size: Float): TextView {
+                  val f = if (nast) nastaliq else null
+                  if (f != null) { tv.typeface = f; tv.textSize = size; tv.includeFontPadding = false }
+                  return tv
+              }
               private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
               private fun feedback(v: View) {
                   if (vib) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -481,7 +798,7 @@ jobs:
                   try {
                       val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                       val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
-                      if (!t.isNullOrEmpty() && t.length < 5000 && ClipStore.items.firstOrNull() != t) ClipStore.add(prefs, t)
+                      if (!t.isNullOrEmpty() && t.length < 100000) ClipStore.add(prefs, t)
                   } catch (e: Exception) {}
               }
 
@@ -530,8 +847,9 @@ jobs:
               private fun chip(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
                   text = t; textSize = 14f; isAllCaps = false; setTextColor(fg); background = shape(bg, cStroke, 16)
                   minWidth = 0; minimumWidth = 0; setPadding(dp(12), 0, dp(12), 0)
-                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
                   setOnClickListener { onClick() }
+                  if (hasUrdu(t)) nq(this, 14f)
               }
 
               // ---------- ان پٹ ----------
@@ -570,8 +888,10 @@ jobs:
                   box.removeAllViews()
                   val pre = if (mode == 0) currentPrefix() else ""
                   val sug = suggestionsFor(pre)
-                  if (sug.isNotEmpty()) sug.forEach { w -> box.addView(chip(w) { pickWord(pre, w) }) }
-                  else (Phrases.quick + mine()).forEach { ph -> box.addView(chip(ph) { put(ph) }) }
+                  sug.forEach { w -> box.addView(chip(w) { pickWord(pre, w) }) }
+                  val show = sug.isNotEmpty()
+                  sugScroll?.visibility = if (show) View.VISIBLE else View.GONE
+                  titlesWrap?.visibility = if (show) View.INVISIBLE else View.VISIBLE
               }
               // چنے ہوئے متن کو بھی مٹاتا ہے (سب چنیں / کاپی کے بعد)
               private fun del() {
@@ -628,7 +948,7 @@ jobs:
                   val pw = PopupWindow(lay, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                   alts.forEach { ch ->
                       lay.addView(Button(this).apply {
-                          text = "$ch"; textSize = 20f; isAllCaps = false
+                          text = "$ch"; textSize = 20f; isAllCaps = false; if (lang != "en") nq(this, 18f)
                           setTextColor(cFg); background = shape(cKey)
                           minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
                           setOnClickListener { put("$ch"); pw.dismiss() }
@@ -705,7 +1025,7 @@ jobs:
                   if (sel.isNullOrEmpty()) { toast("پہلے متن چنیں (سب چنیں دبائیں)"); return }
                   val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                   cm.setPrimaryClip(ClipData.newPlainText("rahgir", sel))
-                  if (ClipStore.on && !isPw && ClipStore.items.firstOrNull() != sel) ClipStore.add(prefs, sel)
+                  if (!isPw) ClipStore.add(prefs, sel)
                   if (cut) ic.commitText("", 1)
                   toast(if (cut) "کٹ ہو گیا" else "کاپی ہو گیا")
                   render()
@@ -737,34 +1057,20 @@ jobs:
                   root.setBackgroundColor(cBg)
                   val extra = if (one == 0) 0 else (resources.displayMetrics.widthPixels * 0.2f).toInt()
                   root.setPadding(dp(4) + (if (one == 2) extra else 0), dp(4), dp(4) + (if (one == 1) extra else 0), dp(4))
-                  if (!expanded) {
-                      // سمٹی ہوئی حالت: لوگو + بدلتا ہوا نام + فوری فقرے ایک ہی پٹی میں
-                      root.addView(LinearLayout(this).apply {
-                          orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                          layoutDirection = View.LAYOUT_DIRECTION_LTR
-                          addView(logo())
-                          addView(titlesView(), LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT))
-                          addView(chipsScroll(), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                      })
-                  } else {
-                      root.addView(LinearLayout(this).apply {
-                          orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                          layoutDirection = View.LAYOUT_DIRECTION_LTR
-                          addView(logo())
-                          addView(titlesView(), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                          listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
-                              addView(pill(n, lang == c) { lang = c; shift = false; page = 0; mode = 0; render() })
-                          }
-                          addView(pill(if (dark) "☀️" else "🌙", false) {
-                              prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render()
-                          })
-                      })
-                      root.addView(toolbar())
-                      root.addView(LinearLayout(this).apply {
-                          layoutDirection = View.LAYOUT_DIRECTION_LTR
-                          addView(chipsScroll(), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                      })
-                  }
+                  // اوپر کی پٹی: لوگو + (بدلتا نام یا لفظ تجاویز) + اردو / English / سرائیکی کے تین بٹن
+                  root.addView(LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                      layoutDirection = View.LAYOUT_DIRECTION_LTR
+                      addView(logo())
+                      addView(FrameLayout(this@RahgirIME).apply {
+                          addView(titlesView(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+                          addView(chipsScroll(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+                      }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                      listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
+                          addView(pill(n, lang == c) { lang = c; shift = false; caps = false; page = 0; mode = 0; render() })
+                      }
+                  })
+                  if (expanded) root.addView(toolbar())
                   when (mode) {
                       0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
                       3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); else -> renderAi()
@@ -778,6 +1084,7 @@ jobs:
                   background = shape(if (on) cAcc else cKey, if (on) cAcc else cStroke, 18)
                   layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { setMargins(dp(2), 0, dp(2), 0) }
                   setOnClickListener { onClick() }
+                  if (hasUrdu(t)) nq(this, 13f)
               }
 
               // اپنی تصویر ہو تو وہ دکھتی ہے، اور ہر چوتھی تبدیلی پر راہگیر کا لوگو آ جاتا ہے
@@ -832,30 +1139,39 @@ jobs:
                   }
               }
 
-              // نام اور اس کے نیچے کی سطر ساتھ ساتھ بائیں طرف سرک کر بدلتے ہیں
-              private fun titlesView(): View = LinearLayout(this).apply {
-                  orientation = LinearLayout.VERTICAL
-                  val tv = TextView(this@RahgirIME).apply {
-                      text = titleTexts[titleIdx]; textSize = 12f; setTypeface(null, Typeface.BOLD)
-                      setTextColor(cGold); maxLines = 1
+              // نام اور اس کے نیچے کی سطر ساتھ ساتھ بائیں سرکتے ہیں، اور لوگو کے پیچھے سے گزرتے ہیں (ڈبے سے باہر نہیں دِکھتے)
+              private fun titlesView(): View {
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      val tv = TextView(this@RahgirIME).apply {
+                          text = titleTexts[titleIdx]; textSize = 12f; setTypeface(null, Typeface.BOLD)
+                          setTextColor(cGold); maxLines = 1
+                      }
+                      titleView = tv
+                      val sb = LinearLayout(this@RahgirIME).apply {
+                          orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                          layoutDirection = View.LAYOUT_DIRECTION_LTR
+                      }
+                      subBox = sb
+                      addView(tv)
+                      addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(24)))
                   }
-                  titleView = tv
-                  val sb = LinearLayout(this@RahgirIME).apply {
-                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                      layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  titleCol = col
+                  val wrap = FrameLayout(this).apply {
+                      clipChildren = true
+                      addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                   }
-                  subBox = sb
-                  titleCol = this
-                  addView(tv)
-                  addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(24)))
+                  titlesWrap = wrap
                   fillSub()
                   h.postDelayed(titleTick, 3000)
+                  return wrap
               }
 
               private fun chipsScroll(): View = HorizontalScrollView(this).apply {
                   isHorizontalScrollBarEnabled = false
                   val box = LinearLayout(this@RahgirIME).apply { orientation = LinearLayout.HORIZONTAL }
                   sugBox = box
+                  sugScroll = this
                   addView(box)
                   fillSuggestions()
               }
@@ -868,6 +1184,7 @@ jobs:
                   addView(TextView(this@RahgirIME).apply {
                       text = label; textSize = 10f; gravity = Gravity.CENTER; maxLines = 1
                       setTextColor(if (on) cGold else cFg)
+                      if (hasUrdu(label)) nq(this, 10f)
                   })
                   setOnClickListener {
                       feedback(it)
@@ -882,6 +1199,7 @@ jobs:
                   tool("😊", "ایموجی", mode == 3) { toggle(3) },
                   tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
                   tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
+                  tool(if (dark) "☀️" else "🌙", "تھیم") { prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render() },
                   tool("⚙️", "سیٹنگز") { openSettings() }
               )).apply { background = shape(cBar, cStroke, 12) }
 
@@ -894,7 +1212,7 @@ jobs:
                   val ch = if (shift) c.uppercaseChar() else c
                   return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift && !caps) { shift = false; render() } }
               }
-              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }
+              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { nq(it, 17f) }
 
               private fun renderKeys() {
                   if (lang == "en") {
@@ -910,6 +1228,7 @@ jobs:
                           root.addView(row(listOf(pg) + ur[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
                           if (lang == "sk") root.addView(row(sarExtra.map { c ->
                               btn("$c", 1f, cKey, cSar) { put("$c") }.apply {
+                                  nq(this, 15f)
                                   layoutParams = LinearLayout.LayoutParams(0, dp(kh * 3 / 4), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
                               }
                           }))
@@ -1067,11 +1386,13 @@ jobs:
                       },
                       btn("🗑 سب صاف کریں", 1f, cAlt) { ClipStore.clear(prefs); render() }
                   )))
-                  list.addView(note("جو کاپی کریں خود بخود 1، 2، 3… کی ترتیب سے یہاں آتا ہے (1 سب سے تازہ)۔ ٹیپ: چپکائیں، دیر تک دبائیں: ہٹائیں۔ فہرست صرف آپ کے فون میں رہتی ہے۔"))
-                  if (ClipStore.items.isEmpty()) list.addView(note("ابھی کچھ نہیں۔ کہیں سے کچھ کاپی کریں۔"))
-                  ClipStore.items.toList().forEachIndexed { i, t ->
-                      list.addView(phraseBtn("${i + 1}.  " + (if (t.length > 120) t.take(120) + "…" else t)) { put(t) }.apply {
-                          setOnLongClickListener { ClipStore.remove(prefs, t); render(); true }
+                  list.addView(note("ہر نئی کاپی اگلے نمبر پر خود بخود جڑتی ہے: پہلی کاپی نمبر 1، دوسری نمبر 2… پچاس بھر جائیں تو سب سے پرانے نمبر کی جگہ نئی آتی ہے (★ = سب سے تازہ)۔ ٹیپ: چپکائیں، دیر تک دبائیں: ہٹائیں۔ فہرست صرف آپ کے فون میں رہتی ہے۔"))
+                  if (ClipStore.count() == 0) list.addView(note("ابھی کچھ نہیں۔ کہیں سے کچھ کاپی کریں۔"))
+                  for (i in 0 until ClipStore.SLOTS) {
+                      val t = ClipStore.slots[i] ?: continue
+                      val star = if (i == ClipStore.last) " ★" else ""
+                      list.addView(phraseBtn("${i + 1}.  " + (if (t.length > 120) t.take(120) + "…" else t) + star) { put(t) }.apply {
+                          setOnLongClickListener { ClipStore.removeAt(prefs, i); render(); true }
                       })
                   }
                   fun small(l: String, w: Float, onClick: () -> Unit) = btn(l, w, cAlt) { onClick() }.apply { textSize = 14f }
@@ -1137,7 +1458,17 @@ jobs:
           package com.rahgir.keyboard
 
           import android.app.Activity
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
           import android.content.Intent
+          import android.content.IntentFilter
+          import android.content.pm.PackageInstaller
+          import android.net.Uri
+          import android.os.Build
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
           import android.graphics.Bitmap
           import android.graphics.BitmapFactory
           import java.io.File
@@ -1183,6 +1514,32 @@ jobs:
 
                   col.addView(label("RAHGEER KEYBOARD", 26f, true))
                   col.addView(label("ہر زبان، ہر لفظ، ہر احساس۔\nاردو · English · سرائیکی", 16f))
+                  val updLabel = label("ورژن چیک ہو رہا ہے…", 14f)
+                  val updBtn = Button(this).apply {
+                      text = "اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں"; visibility = View.GONE
+                      setOnClickListener { installUpdate() }
+                  }
+                  col.addView(label("اپ ڈیٹ", 17f, true))
+                  col.addView(updLabel)
+                  col.addView(updBtn)
+                  col.addView(Button(this).apply { text = "نیا ورژن دیکھیں"; setOnClickListener { checkUpdate(updLabel, updBtn) } })
+                  col.addView(label("اگر انسٹال میں پرانے ورژن سے ٹکراؤ (conflict) کی خرابی آئے تو پرانی ایپ ایک بار ہٹا کر انسٹال کریں؛ اس کے بعد اپ ڈیٹ اسی ایپ سے ہوتے رہیں گے۔", 12f))
+                  installRcv = object : BroadcastReceiver() {
+                      override fun onReceive(c: Context, i: Intent) {
+                          when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
+                              PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                                  @Suppress("DEPRECATION") val a = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                                  if (a != null) { a.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(a) }
+                              }
+                              PackageInstaller.STATUS_SUCCESS -> say("اپ ڈیٹ مکمل ہو گیا")
+                              else -> say("انسٹال نہیں ہو سکا: " + (i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""))
+                          }
+                      }
+                  }
+                  if (Build.VERSION.SDK_INT >= 33) registerReceiver(installRcv, IntentFilter(INSTALL_ACTION), Context.RECEIVER_NOT_EXPORTED)
+                  else registerReceiver(installRcv, IntentFilter(INSTALL_ACTION))
+                  checkUpdate(updLabel, updBtn)
+
                   col.addView(label("پہلی بار استعمال کے لیے دو قدم:", 17f, true))
                   col.addView(button("۱۔ کی بورڈ چالو کریں") {
                       startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -1250,7 +1607,9 @@ jobs:
                   choice("نمایاں رنگ (انٹر کی اور فعال بٹن):", "accent", listOf("سبز", "نیلا", "جامنی", "سرخ"))
                   choice("ایک ہاتھ کا موڈ (کی بورڈ کے ⌨ بٹن کو دیر تک دبا کر بھی بدلتا ہے):", "one", listOf("عام", "بایاں", "دایاں"))
                   toggle("کلید دبانے کی آواز", "snd", false)
-                  toggle("فقروں میں نستعلیق فونٹ (اگر دستیاب ہو)", "nast", true)
+                  toggle("کی بورڈ میں نستعلیق فونٹ", "nast", true)
+                  val hasFont = try { assets.open("NotoNastaliqUrdu.ttf").close(); true } catch (e: Exception) { false }
+                  col.addView(label(if (hasFont) "نستعلیق فونٹ: موجود ہے ✓" else "نستعلیق فونٹ: موجود نہیں (بلڈ کے وقت ڈاؤن لوڈ نہ ہو سکا)", 13f))
                   col.addView(label("ذاتی لغت", 17f, true))
                   toggle("لفظ سیکھنا (آپ کے لکھے الفاظ تجاویز میں آئیں)", "learn", true)
                   col.addView(Button(this).apply {
@@ -1306,6 +1665,80 @@ jobs:
                   } catch (e: Exception) {
                       Toast.makeText(this, "تصویر نہیں لگ سکی", Toast.LENGTH_SHORT).show()
                   }
+              }
+
+              private var installRcv: BroadcastReceiver? = null
+              private var updUrl: String? = null
+              private val repo = "rahgeersaifullah-alt/rahgir-keyboard"
+              private val INSTALL_ACTION = "com.rahgir.keyboard.INSTALL_RESULT"
+
+              private fun say(t: String) = runOnUiThread { Toast.makeText(this, t, Toast.LENGTH_LONG).show() }
+
+              override fun onDestroy() {
+                  try { installRcv?.let { unregisterReceiver(it) } } catch (e: Exception) {}
+                  super.onDestroy()
+              }
+
+              private fun installedCode(): Int {
+                  val pi = packageManager.getPackageInfo(packageName, 0)
+                  @Suppress("DEPRECATION")
+                  return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode
+              }
+
+              // GitHub کی تازہ ریلیز دیکھتا ہے
+              private fun checkUpdate(status: TextView, btn: Button) {
+                  status.text = "ورژن چیک ہو رہا ہے…"
+                  Thread {
+                      var msg = ""
+                      var url: String? = null
+                      try {
+                          val c = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
+                          c.setRequestProperty("Accept", "application/vnd.github+json")
+                          c.setRequestProperty("User-Agent", "RahgirKeyboard")
+                          c.connectTimeout = 15000; c.readTimeout = 20000
+                          if (c.responseCode != 200) throw Exception("code " + c.responseCode)
+                          val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                          val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
+                          val assets = j.getJSONArray("assets")
+                          for (i in 0 until assets.length()) {
+                              val a = assets.getJSONObject(i)
+                              if (a.getString("name").endsWith(".apk")) { url = a.getString("browser_download_url"); break }
+                          }
+                          val mine = installedCode()
+                          if (url != null && remote > mine) msg = "نیا ورژن موجود ہے (آپ کا: $mine، نیا: $remote)"
+                          else { msg = "آپ کے پاس تازہ ترین ورژن ہے (ورژن $mine)"; url = null }
+                      } catch (e: Exception) {
+                          msg = "ورژن چیک نہیں ہو سکا (انٹرنیٹ نہیں یا ابھی کوئی ریلیز نہیں)"; url = null
+                      }
+                      runOnUiThread { status.text = msg; updUrl = url; btn.visibility = if (url != null) View.VISIBLE else View.GONE }
+                  }.start()
+              }
+
+              // APK ڈاؤن لوڈ کر کے سسٹم انسٹالر کے حوالے کرتا ہے
+              private fun installUpdate() {
+                  val url = updUrl ?: return
+                  if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                      say("پہلے اس ایپ کو انسٹال کی اجازت دیں، پھر واپس آ کر دوبارہ دبائیں")
+                      startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                      return
+                  }
+                  say("ڈاؤن لوڈ ہو رہا ہے…")
+                  Thread {
+                      try {
+                          val inst = packageManager.packageInstaller
+                          val id = inst.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+                          val s = inst.openSession(id)
+                          val c = URL(url).openConnection() as HttpURLConnection
+                          c.connectTimeout = 20000; c.readTimeout = 60000
+                          c.inputStream.use { ins -> s.openWrite("rahgir.apk", 0, -1).use { out -> ins.copyTo(out); s.fsync(out) } }
+                          val pi = PendingIntent.getBroadcast(this, id, Intent(INSTALL_ACTION).setPackage(packageName),
+                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                          s.commit(pi.intentSender)
+                          s.close()
+                      } catch (e: Exception) {
+                          say("ڈاؤن لوڈ یا انسٹال شروع نہ ہو سکا")
+                      }
+                  }.start()
               }
           }
           EOF
@@ -1513,11 +1946,30 @@ jobs:
       - name: Download Urdu Nastaliq font (optional)
         run: |
           mkdir -p proj/app/src/main/assets
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o proj/app/src/main/assets/NotoNastaliqUrdu.ttf || { echo "font download failed; continuing without it"; rm -f proj/app/src/main/assets/NotoNastaliqUrdu.ttf; }
+          F=proj/app/src/main/assets/NotoNastaliqUrdu.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o $F || curl -fsSL "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o $F || { echo "font download failed; continuing without it"; rm -f $F; }
+      - name: Set version
+        env:
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          sed -i "s/versionCode = 1/versionCode = $RUN_NUM/; s/versionName = \"1.0\"/versionName = \"1.$RUN_NUM\"/" proj/app/build.gradle.kts
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > proj/app/rahgir.p12; echo "release key ready"; else echo "no key secret - using debug signing"; fi
       - name: Build APK
         working-directory: proj
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: rahgir-keyboard-apk
           path: proj/app/build/outputs/apk/debug/*.apk
+      - name: Publish release (for in-app updates)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Rahgeer Keyboard ${{ github.run_number }}
+          files: proj/app/build/outputs/apk/debug/*.apk
