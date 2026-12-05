@@ -99,7 +99,7 @@ jobs:
           mkdir -p proj/$(dirname app/src/main/res/values/strings.xml)
           cat > proj/app/src/main/res/values/strings.xml <<'EOF'
           <resources>
-              <string name="app_name">راہگیر کی بورڈ</string>
+              <string name="app_name">RAHGEER KEYBOARD</string>
           </resources>
           EOF
           mkdir -p proj/$(dirname app/src/main/res/drawable/ic_launcher.xml)
@@ -116,39 +116,74 @@ jobs:
           cat > proj/app/src/main/java/com/rahgir/keyboard/Phrases.kt <<'EOF'
           package com.rahgir.keyboard
 
-          // مقررہ فقرے: ہر جوڑی = (زمرے کا نام، فقروں کی فہرست). یہاں اپنے فقرے بھی بڑھا سکتے ہیں۔
+          // ہر جوڑی = (زمرے کا نام، فقروں کی فہرست)۔ یہاں اپنے فقرے بھی بڑھا سکتے ہیں۔
           object Phrases {
               val categories: List<Pair<String, List<String>>> = listOf(
-                  "سلام و دعا" to listOf(
-                      "السلام علیکم ورحمۃ اللہ وبرکاتہ",
-                      "وعلیکم السلام ورحمۃ اللہ وبرکاتہ",
-                      "بسم اللہ الرحمن الرحیم",
-                      "ان شاء اللہ",
-                      "ماشاء اللہ",
-                      "سبحان اللہ",
-                      "الحمد للہ",
-                      "جزاک اللہ خیراً",
-                      "بارک اللہ فیک",
-                      "اللہ حافظ"
-                  ),
                   "تعزیت" to listOf(
                       "اِنَّا لِلّٰهِ وَاِنَّـآ اِلَيْهِ رٰجِعُوْنَ",
                       "اللہ تعالیٰ مرحوم کی مغفرت فرمائے اور جنت الفردوس میں اعلیٰ مقام عطا کرے، آمین",
                       "اللہ پاک آپ کو اور تمام اہلِ خانہ کو صبرِ جمیل عطا فرمائے، آمین",
-                      "اس غم کی گھڑی میں ہم آپ کے ساتھ ہیں"
+                      "نہایت افسوس کے ساتھ اطلاع دی جاتی ہے کہ مرحوم کی نمازِ جنازہ آج بعد نمازِ ظہر ادا کی جائے گی۔"
+                  ),
+                  "اسلامی سلام و دعا" to listOf(
+                      "السلام علیکم ورحمۃ اللہ وبرکاتہ",
+                      "وعلیکم السلام ورحمۃ اللہ وبرکاتہ",
+                      "بسم اللہ الرحمن الرحیم",
+                      "جزاک اللہ خیراً",
+                      "اللہ آپ کو اپنی حفظ و امان میں رکھے، آمین",
+                      "ان شاء اللہ",
+                      "ماشاء اللہ",
+                      "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ"
+                  ),
+                  "تعریف" to listOf(
+                      "ماشاء اللہ بہت خوب",
+                      "بہت عمدہ کارکردگی، اللہ آپ کو مزید کامیابیاں دے",
+                      "آپ کی محنت قابلِ تحسین ہے",
+                      "اللہ آپ کے علم و عمل میں برکت دے"
                   ),
                   "مبارکباد" to listOf(
                       "عید مبارک! تقبل اللہ منا ومنکم",
                       "جمعہ مبارک",
                       "شادی کی بہت بہت مبارک ہو، اللہ آپ دونوں کو خوش رکھے",
-                      "اللہ آپ کو ہر خوشی اور کامیابی نصیب فرمائے",
-                      "سالگرہ مبارک ہو، اللہ آپ کو لمبی اور صحت مند زندگی دے"
+                      "سالگرہ مبارک ہو، اللہ آپ کو لمبی اور صحت مند زندگی دے",
+                      "کامیابی پر دلی مبارکباد"
                   ),
-                  "تعریف" to listOf(
-                      "ماشاء اللہ بہت خوب",
-                      "بہت عمدہ کارکردگی، اللہ آپ کو مزید کامیابیاں دے",
-                      "آپ کا بہت بہت شکریہ",
-                      "اللہ آپ کے علم و عمل میں برکت دے"
+                  "روزمرہ" to listOf(
+                      "کیا حال ہے؟",
+                      "میں ابھی مصروف ہوں، تھوڑی دیر بعد بات کرتا ہوں۔",
+                      "ٹھیک ہے، شکریہ۔",
+                      "براہِ کرم مجھے کال کر لیں۔"
+                  ),
+                  "پیشہ ورانہ" to listOf(
+                      "محترم جناب، السلام علیکم! امید ہے آپ خیریت سے ہوں گے۔",
+                      "آپ کے قیمتی وقت کا بہت شکریہ۔",
+                      "براہِ کرم اس معاملے پر جلد غور فرمائیں۔",
+                      "میں آپ کے جواب کا منتظر رہوں گا۔"
+                  ),
+                  "صحافت" to listOf(
+                      "ذرائع کے مطابق",
+                      "پولیس حکام نے بتایا کہ",
+                      "عینی شاہدین کے مطابق",
+                      "مزید تفصیلات کا انتظار ہے۔",
+                      "اس حوالے سے مؤقف معلوم کرنے کی کوشش کی گئی، مگر رابطہ نہ ہو سکا۔"
+                  ),
+                  "سرکاری درخواست" to listOf(
+                      "بخدمت جناب محترم صاحب،",
+                      "گزارش ہے کہ میری درخواست پر ہمدردانہ غور فرمایا جائے۔",
+                      "میں آپ کا نہایت مشکور رہوں گا۔",
+                      "آپ کا تابع دار"
+                  ),
+                  "کاروبار" to listOf(
+                      "آپ کا آرڈر موصول ہو گیا ہے، جلد ڈیلیور کر دیا جائے گا۔",
+                      "قیمت اور دیگر تفصیلات کے لیے رابطہ کریں۔",
+                      "ادائیگی موصول ہو گئی ہے، شکریہ۔",
+                      "ہمارے ساتھ کاروبار کرنے کا شکریہ۔"
+                  ),
+                  "سوشل میڈیا" to listOf(
+                      "جمعہ مبارک! اللہ ہم سب کو ہدایت دے 🤲",
+                      "آپ کی رائے کا انتظار ہے، کمنٹ ضرور کریں۔",
+                      "پسند آئے تو شیئر ضرور کریں۔",
+                      "زندگی کا ہر لمحہ قیمتی ہے ✨"
                   ),
                   "سرائیکی" to listOf(
                       "سلام ادا، کیویں ہیں؟",
@@ -165,13 +200,22 @@ jobs:
           package com.rahgir.keyboard
 
           import android.graphics.Color
+          import android.graphics.drawable.ColorDrawable
           import android.inputmethodservice.InputMethodService
           import android.os.Handler
           import android.os.Looper
+          import android.view.HapticFeedbackConstants
+          import android.view.KeyEvent
           import android.view.MotionEvent
           import android.view.View
           import android.view.ViewGroup
-          import android.widget.*
+          import android.view.inputmethod.EditorInfo
+          import android.widget.Button
+          import android.widget.HorizontalScrollView
+          import android.widget.LinearLayout
+          import android.widget.PopupWindow
+          import android.widget.ScrollView
+          import android.widget.TextView
 
           class RahgirIME : InputMethodService() {
 
@@ -179,35 +223,74 @@ jobs:
               private val h = Handler(Looper.getMainLooper())
               private var lang = "ur"          // ur | sk | en
               private var shift = false
-              private var phrasesOpen = false
+              private var mode = 0             // 0 حروف، 1 فقرے، 2 تلاش
               private var cat = 0
+              private var popup: PopupWindow? = null
+              private val prefs by lazy { getSharedPreferences("rahgir", MODE_PRIVATE) }
+
+              private var dark = false
+              private var kh = 46
+              private var vib = true
+              private var cBg = 0; private var cKey = 0; private var cAlt = 0; private var cFg = 0
+              private var cAcc = 0; private var cAccFg = 0; private var cSar = 0
 
               private val ur = listOf("قوعرتےءیہپ", "اسدفگحجکل", "زشچطبنمںھ", "ٹڈڑثذضظغخص")
               private val urExtra = "آۓۃ۔،؟٪"
               private val sarExtra = "ٻڄڳݙڱݨ"
               private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
               private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
+              private val urAlt = mapOf(
+                  'ا' to "آأإ", 'ی' to "يئۓ", 'ے' to "ۓ", 'ہ' to "ۃۂھ", 'و' to "ؤ", 'ک' to "ك",
+                  'ن' to "ں", 'ر' to "ڑ", 'ت' to "ٹۃ", 'د' to "ڈ", 'ز' to "ژ", 'گ' to "ڳ", 'ب' to "ٻ", 'ج' to "ڄ"
+              )
+              private val enAlt = mapOf(
+                  'a' to "àáâä", 'e' to "èéêë", 'i' to "ìíî", 'o' to "òóôö", 'u' to "ùúûü",
+                  's' to "ß", 'c' to "ç", 'n' to "ñ"
+              )
+
+              private fun p(s: String) = Color.parseColor(s)
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+              private fun loadPrefs() {
+                  dark = prefs.getBoolean("dark", false)
+                  kh = prefs.getInt("kh", 46)
+                  vib = prefs.getBoolean("vib", true)
+                  cBg = p(if (dark) "#0F1822" else "#DDE6EC")
+                  cKey = p(if (dark) "#25384A" else "#FFFFFF")
+                  cAlt = p(if (dark) "#1B2C3B" else "#C9D6DF")
+                  cFg = p(if (dark) "#E8EEF3" else "#17243A")
+                  cAcc = p(if (dark) "#46B3BA" else "#0F5C63")
+                  cAccFg = p(if (dark) "#06222A" else "#FFFFFF")
+                  cSar = p(if (dark) "#F0A15C" else "#B4540A")
+              }
 
               override fun onCreateInputView(): View {
+                  loadPrefs()
                   root = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setBackgroundColor(Color.parseColor("#DDE6EC"))
                       setPadding(dp(4), dp(4), dp(4), dp(4))
                   }
                   render()
                   return root
               }
 
-              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+              override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+                  super.onStartInputView(info, restarting)
+                  if (::root.isInitialized) { loadPrefs(); render() }
+              }
 
               // ---------- بنیادی بٹن اور قطار ----------
-              private fun btn(label: String, w: Float = 1f, bg: String = "#FFFFFF", fg: String = "#17243A",
-                              onClick: () -> Unit): Button = Button(this).apply {
+              private fun btn(label: String, w: Float = 1f, bg: Int = cKey, fg: Int = cFg,
+                              alts: String? = null, onClick: () -> Unit): Button = Button(this).apply {
                   text = label; textSize = 18f; isAllCaps = false
-                  setTextColor(Color.parseColor(fg)); setBackgroundColor(Color.parseColor(bg))
+                  setTextColor(fg); setBackgroundColor(bg)
                   minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
-                  layoutParams = LinearLayout.LayoutParams(0, dp(46), w).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
-                  setOnClickListener { onClick() }
+                  layoutParams = LinearLayout.LayoutParams(0, dp(kh), w).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                  setOnClickListener {
+                      if (vib) it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                      onClick()
+                  }
+                  if (alts != null) setOnLongClickListener { showAlts(it, alts); true }
               }
 
               private fun row(views: List<View>) = LinearLayout(this).apply {
@@ -224,7 +307,37 @@ jobs:
                   if (!ic.performEditorAction(currentInputEditorInfo?.imeOptions?.and(0xff) ?: 0)) put("\n")
               }
 
-              private fun backBtn(w: Float) = btn("⌫", w, "#C9D6DF") {}.apply {
+              private fun altOf(c: Char): String? {
+                  if (lang == "en") {
+                      val a = enAlt[c] ?: return null
+                      return if (shift) a.uppercase() else a
+                  }
+                  return urAlt[c]
+              }
+
+              // دیر تک دبانے پر متبادل حروف کی پٹی
+              private fun showAlts(anchor: View, alts: String) {
+                  popup?.dismiss()
+                  val lay = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  }
+                  val pw = PopupWindow(lay, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                  alts.forEach { ch ->
+                      lay.addView(Button(this).apply {
+                          text = "$ch"; textSize = 20f; isAllCaps = false
+                          setTextColor(cFg); setBackgroundColor(cKey)
+                          minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
+                          setOnClickListener { put("$ch"); pw.dismiss() }
+                      }, LinearLayout.LayoutParams(dp(44), dp(48)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+                  }
+                  pw.setBackgroundDrawable(ColorDrawable(cAlt))
+                  pw.isOutsideTouchable = true
+                  pw.showAsDropDown(anchor, 0, -(anchor.height + dp(56)))
+                  popup = pw
+              }
+
+              private fun backBtn(w: Float) = btn("⌫", w, cAlt) {}.apply {
                   val rep = object : Runnable { override fun run() { del(); h.postDelayed(this, 60) } }
                   setOnTouchListener { _, e ->
                       when (e.action) {
@@ -237,18 +350,20 @@ jobs:
 
               // ---------- ڈرائنگ ----------
               private fun render() {
+                  popup?.dismiss()
                   root.removeAllViews()
+                  root.setBackgroundColor(cBg)
                   val tabs = listOf("اردو" to "ur", "سرائیکی" to "sk", "English" to "en")
                   val bar = tabs.map { (name, code) ->
-                      val on = !phrasesOpen && lang == code
-                      btn(name, 1f, if (on) "#0F5C63" else "#F7FAFC", if (on) "#FFFFFF" else "#17243A") {
-                          lang = code; shift = false; phrasesOpen = false; render()
+                      val on = mode == 0 && lang == code
+                      btn(name, 1f, if (on) cAcc else cKey, if (on) cAccFg else cFg) {
+                          lang = code; shift = false; mode = 0; render()
                       }
-                  } + btn("📿 فقرے", 1.2f, if (phrasesOpen) "#B4540A" else "#F7FAFC", if (phrasesOpen) "#FFFFFF" else "#17243A") {
-                      phrasesOpen = !phrasesOpen; render()
+                  } + btn("📿 فقرے", 1.2f, if (mode != 0) cSar else cKey, if (mode != 0) cAccFg else cFg) {
+                      mode = if (mode == 0) 1 else 0; render()
                   }
                   root.addView(row(bar))
-                  if (phrasesOpen) renderPhrases() else renderKeys()
+                  when (mode) { 0 -> renderKeys(); 1 -> renderPhrases(); else -> renderSearch() }
               }
 
               private fun renderKeys() {
@@ -257,71 +372,115 @@ jobs:
                   if (lang == "en") {
                       en.forEachIndexed { i, s ->
                           val ks = s.map { c ->
-                              val ch = if (shift) c.uppercase() else c.toString()
-                              btn(ch) { put(ch); if (shift) { shift = false; render() } }
+                              val ch = if (shift) c.uppercaseChar() else c
+                              btn("$ch", alts = altOf(c)) { put("$ch"); if (shift) { shift = false; render() } }
                           }
                           val views = if (i == 2)
-                              listOf(btn("⇧", 1.5f, if (shift) "#0F5C63" else "#C9D6DF", if (shift) "#FFFFFF" else "#17243A") { shift = !shift; render() }) + ks + backBtn(1.5f)
+                              listOf(btn("⇧", 1.5f, if (shift) cAcc else cAlt, if (shift) cAccFg else cFg) { shift = !shift; render() }) + ks + backBtn(1.5f)
                           else ks
                           root.addView(row(views))
                       }
-                      root.addView(row(".,?!'-@".map { c -> btn("$c", 1f, "#C9D6DF") { put("$c") } }))
+                      root.addView(row(".,?!'-@".map { c -> btn("$c", 1f, cAlt) { put("$c") } }))
                   } else {
-                      ur.forEach { s -> root.addView(row(s.map { c -> btn("$c") { put("$c") } })) }
-                      if (lang == "sk") root.addView(row(sarExtra.map { c -> btn("$c", 1f, "#FFFFFF", "#B4540A") { put("$c") } }))
-                      root.addView(row(urExtra.map { c -> btn("$c", 1f, "#C9D6DF") { put("$c") } } + backBtn(1.6f)))
+                      ur.forEach { s -> root.addView(row(s.map { c -> btn("$c", alts = altOf(c)) { put("$c") } })) }
+                      if (lang == "sk") root.addView(row(sarExtra.map { c -> btn("$c", 1f, cKey, cSar) { put("$c") } }))
+                      root.addView(row(urExtra.map { c -> btn("$c", 1f, cAlt) { put("$c") } } + backBtn(1.6f)))
                   }
                   root.addView(row(listOf(
-                      btn("↵", 1.5f, "#C9D6DF") { enter() },
-                      btn(if (lang == "en") "space" else "سپیس", 6f, "#C9D6DF") { put(" ") }
+                      btn("↵", 1.3f, cAlt) { enter() },
+                      btn("◀", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT) },
+                      btn(if (lang == "en") "space" else "سپیس", 5f, cAlt) { put(" ") },
+                      btn("▶", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT) }
                   )))
               }
 
               // ---------- محفوظ فقرے ----------
-              private val prefs by lazy { getSharedPreferences("rahgir", MODE_PRIVATE) }
               private fun mine(): MutableList<String> = (prefs.getStringSet("mine", emptySet()) ?: emptySet()).toMutableList()
               private fun saveMine(l: List<String>) = prefs.edit().putStringSet("mine", l.toSet()).apply()
+              private fun allPhrases() = Phrases.categories.flatMap { it.second } + mine()
+
+              private fun chipRow(names: List<String>, sel: Int, onPick: (Int) -> Unit) = HorizontalScrollView(this).apply {
+                  addView(LinearLayout(this@RahgirIME).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      names.forEachIndexed { i, n ->
+                          addView(Button(this@RahgirIME).apply {
+                              text = n; isAllCaps = false; textSize = 15f
+                              setTextColor(if (i == sel) cAccFg else cFg)
+                              setBackgroundColor(if (i == sel) cAcc else cKey)
+                              setOnClickListener { onPick(i) }
+                          }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { setMargins(dp(2), dp(4), dp(2), dp(4)) })
+                      }
+                  })
+              }
+
+              private fun phraseBtn(t: String, bg: Int, fg: Int, onClick: () -> Unit) = Button(this).apply {
+                  text = t; isAllCaps = false; textSize = 17f
+                  setTextColor(fg); setBackgroundColor(bg)
+                  layoutDirection = View.LAYOUT_DIRECTION_RTL
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                      .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
+                  setOnClickListener {
+                      if (vib) it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                      onClick()
+                  }
+              }
+
+              private fun addList(list: LinearLayout) {
+                  root.addView(ScrollView(this).apply { addView(list) },
+                      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
+                  root.addView(row(listOf(backBtn(1f), btn("↵", 1f, cAlt) { enter() })))
+              }
 
               private fun renderPhrases() {
                   val cats = Phrases.categories + ("میرے فقرے" to mine())
                   if (cat >= cats.size) cat = 0
-                  val chips = HorizontalScrollView(this)
-                  chips.addView(LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      cats.forEachIndexed { i, (name, _) ->
-                          addView(Button(this@RahgirIME).apply {
-                              text = name; isAllCaps = false; textSize = 15f
-                              setTextColor(Color.parseColor(if (i == cat) "#FFFFFF" else "#17243A"))
-                              setBackgroundColor(Color.parseColor(if (i == cat) "#0F5C63" else "#F7FAFC"))
-                              setOnClickListener { cat = i; render() }
-                          }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { setMargins(dp(2), dp(4), dp(2), dp(4)) })
-                      }
+                  root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, cat + 1) { i ->
+                      if (i == 0) mode = 2 else { cat = i - 1; mode = 1 }
+                      render()
                   })
-                  root.addView(chips)
-
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   val isMine = cat == cats.size - 1
-                  if (isMine) list.addView(phraseBtn("➕ جو لکھا ہے اسے محفوظ کریں", "#B4540A", "#FFFFFF") {
+                  if (isMine) list.addView(phraseBtn("➕ جو لکھا ہے اسے محفوظ کریں", cSar, cAccFg) {
                       val t = currentInputConnection?.getTextBeforeCursor(300, 0)?.toString()?.trim().orEmpty()
                       if (t.isNotEmpty()) { saveMine(mine() + t); render() }
                   })
-                  cats[cat].second.forEach { p ->
-                      list.addView(phraseBtn(p, "#FFFFFF", "#17243A") { put(p) }.apply {
-                          if (isMine) setOnLongClickListener { saveMine(mine() - p); render(); true }
+                  cats[cat].second.forEach { ph ->
+                      list.addView(phraseBtn(ph, cKey, cFg) { put(ph) }.apply {
+                          if (isMine) setOnLongClickListener { saveMine(mine() - ph); render(); true }
                       })
                   }
-                  root.addView(ScrollView(this).apply { addView(list) },
-                      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
-                  root.addView(row(listOf(backBtn(1f), btn("↵", 1f, "#C9D6DF") { enter() })))
+                  addList(list)
               }
 
-              private fun phraseBtn(t: String, bg: String, fg: String, onClick: () -> Unit) = Button(this).apply {
-                  text = t; isAllCaps = false; textSize = 17f
-                  setTextColor(Color.parseColor(fg)); setBackgroundColor(Color.parseColor(bg))
-                  layoutDirection = View.LAYOUT_DIRECTION_RTL
-                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                      .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
-                  setOnClickListener { onClick() }
+              // تلاش: ٹیکسٹ باکس میں کرسر سے پہلے لکھا ہوا لفظ تلاش کی عبارت بنتا ہے
+              private fun renderSearch() {
+                  val cats = Phrases.categories + ("میرے فقرے" to mine())
+                  root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, 0) { i ->
+                      if (i != 0) { cat = i - 1; mode = 1; render() }
+                  })
+                  val raw = currentInputConnection?.getTextBeforeCursor(30, 0)?.toString().orEmpty().takeLastWhile { it != '\n' }
+                  val q = raw.trim()
+                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  list.addView(TextView(this).apply {
+                      text = if (q.isEmpty()) "پہلے ٹیکسٹ باکس میں کوئی لفظ لکھیں (مثلاً: مبارک)، پھر 🔍 تلاش دبائیں۔"
+                             else "\"$q\" کے نتائج (چننے پر یہ لفظ فقرے سے بدل جائے گا)"
+                      setTextColor(cFg); textSize = 14f; layoutDirection = View.LAYOUT_DIRECTION_RTL
+                      setPadding(dp(8), dp(6), dp(8), dp(6))
+                  })
+                  if (q.isNotEmpty()) {
+                      val found = allPhrases().filter { it.contains(q) }
+                      if (found.isEmpty()) list.addView(TextView(this).apply {
+                          text = "کوئی فقرہ نہیں ملا"; setTextColor(cFg); textSize = 15f
+                          layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(8), dp(6), dp(8), dp(6))
+                      })
+                      found.forEach { ph ->
+                          list.addView(phraseBtn(ph, cKey, cFg) {
+                              currentInputConnection?.deleteSurroundingText(raw.length, 0)
+                              put(ph); mode = 0; render()
+                          })
+                      }
+                  }
+                  addList(list)
               }
           }
           EOF
@@ -342,6 +501,8 @@ jobs:
           import android.widget.EditText
           import android.widget.LinearLayout
           import android.widget.ScrollView
+          import android.widget.Switch
+          import android.widget.Toast
           import android.widget.TextView
 
           class MainActivity : Activity() {
@@ -366,8 +527,8 @@ jobs:
                       setOnClickListener { onClick() }
                   }
 
-                  col.addView(label("راہگیر کی بورڈ", 28f, true))
-                  col.addView(label("اردو · سرائیکی · English\nاور ایک بٹن میں محفوظ دعائیہ و تعزیتی فقرے", 16f))
+                  col.addView(label("RAHGEER KEYBOARD", 26f, true))
+                  col.addView(label("ہر زبان، ہر لفظ، ہر احساس۔\nاردو · English · سرائیکی", 16f))
                   col.addView(label("پہلی بار استعمال کے لیے دو قدم:", 17f, true))
                   col.addView(button("۱۔ کی بورڈ چالو کریں") {
                       startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -375,6 +536,29 @@ jobs:
                   col.addView(label("کھلنے والی فہرست میں \"راہگیر کی بورڈ\" کا بٹن آن کریں۔", 14f))
                   col.addView(button("۲۔ کی بورڈ منتخب کریں") {
                       (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+                  })
+                  val prefs = getSharedPreferences("rahgir", MODE_PRIVATE)
+                  col.addView(label("ترتیبات", 17f, true))
+                  col.addView(Switch(this).apply {
+                      text = "ڈارک تھیم"; textSize = 17f; isChecked = prefs.getBoolean("dark", false)
+                      setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("dark", v).apply() }
+                  })
+                  col.addView(Switch(this).apply {
+                      text = "کلید دبانے پر وائبریشن"; textSize = 17f; isChecked = prefs.getBoolean("vib", true)
+                      setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("vib", v).apply() }
+                  })
+                  col.addView(label("کلیدوں کی اونچائی:", 14f))
+                  col.addView(LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      listOf("چھوٹی" to 40, "درمیانی" to 46, "بڑی" to 54).forEach { (n, v) ->
+                          addView(Button(this@MainActivity).apply {
+                              text = n
+                              setOnClickListener {
+                                  prefs.edit().putInt("kh", v).apply()
+                                  Toast.makeText(this@MainActivity, "محفوظ ہو گیا", Toast.LENGTH_SHORT).show()
+                              }
+                          }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                      }
                   })
                   col.addView(label("پھر نیچے والے خانے میں ٹائپ کر کے آزمائیں:", 14f))
                   col.addView(EditText(this).apply {
