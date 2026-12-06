@@ -253,6 +253,39 @@ jobs:
                       "وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ",
                       "اے اللہ! ہمیں دنیا اور آخرت کی بھلائی عطا فرما، آمین"
                   ),
+                  "عیادت" to listOf(
+                      "لَا بَأْسَ طَهُورٌ إِنْ شَاءَ اللَّهُ (حدیثِ نبوی ﷺ)",
+                      "أَسْأَلُ اللَّهَ الْعَظِيمَ رَبَّ الْعَرْشِ الْعَظِيمِ أَنْ يَشْفِيَكَ",
+                      "اللہ آپ کو جلد شفائے کاملہ عطا فرمائے، آمین",
+                      "آپ کی طبیعت کیسی ہے؟",
+                      "سن کر بہت فکر ہوئی، اللہ آپ کو صحت دے",
+                      "آپ جلد صحت یاب ہو جائیں، ہم سب دعا گو ہیں",
+                      "اللہ تعالیٰ آپ کی بیماری کو گناہوں کا کفارہ اور درجات کی بلندی بنائے، آمین",
+                      "ہم آپ کی عیادت کے لیے حاضر ہونا چاہتے ہیں، کون سا وقت مناسب رہے گا؟",
+                      "کسی چیز کی ضرورت ہو تو بلا جھجک بتائیے گا",
+                      "دوا وقت پر لیجیے اور آرام کیجیے",
+                      "فکر نہ کریں، اللہ بہتر کرے گا",
+                      "اللہ آپ کو ہر تکلیف اور پریشانی سے محفوظ رکھے",
+                      "آپ کے لیے خاص دعاؤں کا اہتمام کیا ہے",
+                      "ڈاکٹر نے کیا کہا؟ اب کیسا محسوس ہو رہا ہے؟",
+                      "اللہ آپ کو پہلے سے بڑھ کر تندرستی دے",
+                      "آپ ہمارے لیے بہت عزیز ہیں، اپنا خیال رکھیے گا",
+                      "اللہ ہمارے سب مریضوں کو شفا دے، آمین",
+                      "صحت اللہ کی بڑی نعمت ہے، اللہ آپ کو جلد لوٹا دے",
+                      "ہمت رکھیں، یہ وقت بھی گزر جائے گا",
+                      "ہم آپ کے ساتھ ہیں، خود کو تنہا مت سمجھیے گا",
+                      "آپریشن کامیاب ہو، اللہ آسانی فرمائے، آمین",
+                      "اللہ شفا دینے والا ہے، اسی پر بھروسا رکھیے",
+                      "ہسپتال سے کب چھٹی ملے گی؟",
+                      "کھانے پینے میں احتیاط رکھیے گا",
+                      "اللہ آپ کے اہلِ خانہ کو بھی صبر اور ہمت دے",
+                      "آپ کی جلد صحت یابی کے لیے دعا گو ہوں",
+                      "اللَّهُمَّ اشْفِهِ شِفَاءً لَا يُغَادِرُ سَقَمًا",
+                      "اللَّهُمَّ رَبَّ النَّاسِ أَذْهِبِ الْبَأْسَ وَاشْفِ أَنْتَ الشَّافِي لَا شِفَاءَ إِلَّا شِفَاؤُكَ",
+                      "بیمار کی عیادت کرنا سنتِ نبوی ﷺ ہے",
+                      "اللہ آپ کو مکمل صحت اور عافیت عطا فرمائے، آمین",
+                      "جلد ملاقات ہو گی ان شاء اللہ، اپنی صحت کا خیال رکھیے"
+                  ),
                   "اقوالِ زریں" to listOf(
                       "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا (قرآنِ مجید)",
                       "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ (قرآنِ مجید)",
@@ -989,6 +1022,9 @@ jobs:
               private var emojiSel = 1
               private var snd = false
               private var vibStyle = 0
+              private var hints = true
+              private var honor = true
+              private var sq = ""
               private var autoFix = true
               private var autoCap = true
               private var dblSpace = true
@@ -1102,9 +1138,13 @@ jobs:
               private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
               private fun fitTitle(tv: TextView, availPx: Int) {
                   if (availPx <= 0) return
+                  val raw = tv.text.toString().replace("\n", " ")
+                  tv.text = raw; tv.maxLines = 1
                   var sz = 12f
                   tv.textSize = sz
-                  while (sz > 7f && tv.paint.measureText(tv.text.toString()) > availPx - dp(2)) { sz -= 0.5f; tv.textSize = sz }
+                  while (sz > 8f && tv.paint.measureText(raw) > availPx - dp(2)) { sz -= 0.5f; tv.textSize = sz }
+                  // پھر بھی نہ سمائے تو دو سطروں میں: RAHGEER / KEYBOARD
+                  if (tv.paint.measureText(raw) > availPx - dp(2)) { tv.text = raw.replaceFirst(" ", "\n"); tv.maxLines = 2; tv.textSize = 9f }
               }
               private fun hasUrdu(t: String) = t.any { it.code in 0x0600..0x06FF }
               private fun nq(tv: TextView, size: Float): TextView {
@@ -1161,6 +1201,8 @@ jobs:
                   kh = prefs.getInt("kh", 44)
                   vib = prefs.getBoolean("vib", true)
                   vibStyle = prefs.getInt("vibStyle", 0)
+                  hints = prefs.getBoolean("hints", true)
+                  honor = prefs.getBoolean("honor", true)
                   autoFix = prefs.getBoolean("autoFix", true)
                   autoCap = prefs.getBoolean("autoCap", true)
                   dblSpace = prefs.getBoolean("dblSpace", true)
@@ -1260,6 +1302,13 @@ jobs:
                               alts: String? = null, onClick: () -> Unit): Button = Button(this).apply {
                   text = label; textSize = 19f; isAllCaps = false
                   setTextColor(fg); background = keyShape(bg)
+                  if (hints && alts != null && alts.isNotEmpty()) {
+                      val hc = if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)
+                      val sp = android.text.SpannableString(hc + "\n" + label)
+                      sp.setSpan(android.text.style.RelativeSizeSpan(0.5f), 0, hc.length, 0)
+                      sp.setSpan(android.text.style.ForegroundColorSpan(cGold), 0, hc.length, 0)
+                      text = sp
+                  }
                   minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
                   layoutParams = LinearLayout.LayoutParams(0, dp(kh), w).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                   setOnClickListener {
@@ -1291,7 +1340,13 @@ jobs:
               }
 
               // ---------- ان پٹ ----------
-              private fun put(t: String) { currentInputConnection?.commitText(t, 1); refreshSug() }
+              private fun searching() = mode == 2 || (mode == 3 && emojiSel == emojiCats.size + 1)
+              private fun norm(s: String) = s.filter { !isMark(it) }
+
+              private fun put(t: String) {
+                  if (searching()) { sq += t; render(); return }
+                  currentInputConnection?.commitText(t, 1); refreshSug()
+              }
               private fun refreshSug() { h.removeCallbacks(sugRun); h.postDelayed(sugRun, 40) }
 
               // لکھے جا رہے لفظ کو ذاتی لغت میں یاد رکھتا ہے (پاس ورڈ خانوں میں نہیں)
@@ -1352,13 +1407,17 @@ jobs:
               }
               // چنے ہوئے متن کو بھی مٹاتا ہے (سب چنیں / کاپی کے بعد)
               private fun del() {
+                  if (searching()) { sq = sq.dropLast(1); render(); return }
                   val ic = currentInputConnection ?: return
                   if (!ic.getSelectedText(0).isNullOrEmpty()) ic.commitText("", 1)
                   else if (!ic.deleteSurroundingTextInCodePoints(1, 0)) ic.deleteSurroundingText(1, 0)
                   refreshSug()
               }
               // نئی سطر: ہمیشہ نیچے کی سطر بناتا ہے (بھیجنا نہیں)
-              private fun enter() { learnWord(); put("\n") }
+              private fun enter() {
+                  if (searching()) { if (mode == 2) mode = 1 else emojiSel = 1; sq = ""; render(); return }
+                  learnWord(); put("\n")
+              }
 
               // ایپ کا اپنا عمل (بھیجیں / تلاش / جائیں…) الگ بٹن سے
               private fun actionCode(): Int {
@@ -1750,6 +1809,15 @@ jobs:
                   } else {
                       val pg = btn("⇆", 1.2f, if (page == 1) cAcc else cAlt, if (page == 1) cAccFg else cFg) { page = 1 - page; render() }
                       if (page == 0) {
+                          if (honor) {
+                              val signs = listOf("\uFDFA" to "صلی اللہ علیہ وسلم", "\u0611" to "علیہ السلام", "\u0613" to "رضی اللہ تعالیٰ عنہ",
+                                  "\u0612" to "رحمۃ اللہ علیہ", "\uFDFB" to "جل جلالہ", "\uFDF2" to "اللہ")
+                              root.addView(row(signs.map { (sg, full) ->
+                                  smallBtn(if (isMark(sg[0])) "\u0640" + sg else sg, 1f, 32, cAlt, cGold, 17f) { put(sg) }.apply {
+                                      setOnLongClickListener { put(full); true }
+                                  }
+                              } + smallBtn("اعراب", 1.5f, 32, cAlt, cFg, 12f) { marksTab = 0; mode = 7; render() }))
+                          }
                           root.addView(row(ur[0].map { uletter(it) } + backBtn(1.2f)))
                           root.addView(row(ur[1].map { uletter(it) }))
                           root.addView(row(listOf(pg) + ur[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
@@ -1823,6 +1891,7 @@ jobs:
 
               // سپیس: خود درستی، لفظ یاد رکھنا، اور دو بار سپیس پر نقطہ
               private fun spaceTap() {
+                  if (searching()) { sq += " "; render(); return }
                   val ic = currentInputConnection ?: return
                   val now = System.currentTimeMillis()
                   val b = ic.getTextBeforeCursor(3, 0)?.toString().orEmpty()
@@ -1949,7 +2018,7 @@ jobs:
                   val ic = currentInputConnection ?: return
                   val all = ic.getTextBeforeCursor(50000, 0)?.toString().orEmpty() + ic.getTextAfterCursor(50000, 0)?.toString().orEmpty()
                   val words = all.split(Regex("\\s+")).count { it.isNotEmpty() }
-                  badge?.let { it.text = if (words > 999) "999+" else words.toString(); it.visibility = if (words > 0) View.VISIBLE else View.GONE }
+                  badge?.visibility = View.GONE
                   statusCounts?.text = "الفاظ: " + words + " · حروف: " + all.length
               }
 
@@ -2099,7 +2168,7 @@ jobs:
                   val cats = Phrases.categories + ("میرے فقرے" to mine())
                   if (cat >= cats.size) cat = 0
                   root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, cat + 1) { i ->
-                      if (i == 0) mode = 2 else { cat = i - 1; mode = 1 }
+                      if (i == 0) { mode = 2; sq = "" } else { cat = i - 1; mode = 1 }
                       render()
                   })
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -2123,27 +2192,32 @@ jobs:
                   addList(list)
               }
 
+              private fun searchBar(onClose: () -> Unit) {
+                  root.addView(row(listOf(
+                      TextView(this).apply {
+                          text = "🔍  " + (if (sq.isEmpty()) "یہاں لکھیں…" else sq)
+                          textSize = 15f; setTextColor(if (sq.isEmpty()) cGold else cFg); layoutDirection = View.LAYOUT_DIRECTION_RTL
+                          gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(10), 0); maxLines = 1
+                          background = shape(cBar, cAcc, 10)
+                          layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                      },
+                      smallBtn("✕ بند", 0.32f, 38, cAlt, cFg, 12f) { onClose() }
+                  )))
+              }
+
+              // تلاش: اوپر خانہ، اس کے نیچے نتائج، پھر وہی کی بورڈ۔ حروف اسی خانے میں لکھے جاتے ہیں۔
               private fun renderSearch() {
-                  val cats = Phrases.categories + ("میرے فقرے" to mine())
-                  root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, 0) { i ->
-                      if (i != 0) { cat = i - 1; mode = 1; render() }
-                  })
-                  val raw = currentInputConnection?.getTextBeforeCursor(30, 0)?.toString().orEmpty().takeLastWhile { it != '\n' }
-                  val q = raw.trim()
+                  searchBar { mode = 1; sq = ""; render() }
+                  val q = norm(sq.trim())
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  list.addView(note(if (q.isEmpty()) "پہلے ٹیکسٹ باکس میں کوئی لفظ لکھیں (مثلاً: مبارک)، پھر 🔍 تلاش دبائیں۔"
-                                    else "\"$q\" کے نتائج (چننے پر یہ لفظ فقرے سے بدل جائے گا)"))
-                  if (q.isNotEmpty()) {
-                      val found = allPhrases().filter { it.contains(q) }
-                      if (found.isEmpty()) list.addView(note("کوئی فقرہ نہیں ملا"))
-                      found.forEach { ph ->
-                          list.addView(phraseBtn(ph) {
-                              currentInputConnection?.deleteSurroundingText(raw.length, 0)
-                              put(ph); mode = 0; render()
-                          })
-                      }
+                  if (q.isEmpty()) list.addView(note("نیچے کی بورڈ سے لکھیں؛ جو جملہ مل جائے گا وہ یہاں آ جائے گا۔"))
+                  else {
+                      val found = allPhrases().filter { norm(it).contains(q, ignoreCase = true) }.take(40)
+                      if (found.isEmpty()) list.addView(note("کوئی جملہ نہیں ملا"))
+                      found.forEach { ph -> list.addView(phraseBtn(ph) { mode = 0; sq = ""; put(ph); render() }) }
                   }
-                  addList(list)
+                  root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(78)))
+                  renderKeys()
               }
 
               // ---------- ایموجی ----------
@@ -2160,39 +2234,59 @@ jobs:
                   }
               }
 
-              private fun renderEmoji() {
-                  val cats = listOf("🕘" to recentEmoji()) + emojiCats
-                  if (emojiSel > cats.size) emojiSel = 1
-                  val searching = emojiSel == cats.size
-                  root.addView(chipRow(cats.map { it.first } + "🔍 تلاش", emojiSel) { i -> emojiSel = i; render() })
-                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-                  var items: List<String> = if (searching) emptyList() else cats[emojiSel].second
-                  var q = ""
-                  if (searching) {
-                      q = (currentInputConnection?.getTextBeforeCursor(30, 0)?.toString().orEmpty()).takeLastWhile { it.isLetter() }.lowercase()
-                      if (q.isEmpty()) list.addView(note("پہلے ٹیکسٹ باکس میں لفظ لکھیں (مثلاً: دل، smile، دعا)، پھر 🔍 تلاش دبائیں۔"))
-                      else {
-                          items = emojiKw.filter { it.second.contains(q) }.map { it.first }.take(48)
-                          if (items.isEmpty()) list.addView(note("کوئی ایموجی نہیں ملا"))
-                      }
-                  } else if (items.isEmpty()) list.addView(note("ابھی کوئی حالیہ ایموجی نہیں۔ کوئی ایموجی استعمال کریں تو یہاں آ جائے گا۔"))
+              private fun emojiRows(list: LinearLayout, items: List<String>, onPick: (String) -> Unit) {
                   items.chunked(8).forEach { r ->
                       list.addView(row(r.map { e ->
                           Button(this).apply {
                               text = e; textSize = 24f; isAllCaps = false; setBackgroundColor(Color.TRANSPARENT)
                               minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
                               layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
-                              setOnClickListener {
-                                  if (searching && q.isNotEmpty()) currentInputConnection?.deleteSurroundingText(q.length, 0)
-                                  put(e); addRecent(e)
-                              }
+                              setOnClickListener { onPick(e) }
                           }
                       }))
                   }
+              }
+
+              private fun renderEmoji() {
+                  val cats = listOf("🕘" to recentEmoji()) + emojiCats
+                  if (emojiSel > cats.size) emojiSel = 1
+                  if (emojiSel == cats.size) {
+                      // تلاش: خانہ + نتائج + کی بورڈ
+                      searchBar { emojiSel = 1; sq = ""; render() }
+                      val q = norm(sq.trim()).lowercase()
+                      val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+                      val items = if (q.isEmpty()) emptyList() else emojiKw.filter { it.second.contains(q) }.map { it.first }.take(48)
+                      if (q.isEmpty()) list.addView(note("نیچے کی بورڈ سے لکھیں (مثلاً: دل، smile، دعا)۔"))
+                      else if (items.isEmpty()) list.addView(note("کوئی ایموجی نہیں ملا"))
+                      emojiRows(list, items) { e -> emojiSel = 1; sq = ""; put(e); addRecent(e); render() }
+                      root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(78)))
+                      renderKeys()
+                      return
+                  }
+                  root.addView(chipRow(cats.map { it.first } + "🔍 تلاش", emojiSel) { i -> emojiSel = i; sq = ""; render() })
+                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+                  val items = cats[emojiSel].second
+                  if (items.isEmpty()) list.addView(note("ابھی کوئی حالیہ ایموجی نہیں۔ کوئی ایموجی استعمال کریں تو یہاں آ جائے گا۔"))
+                  emojiRows(list, items) { e -> put(e); addRecent(e) }
                   addList(list)
               }
 
               // ---------- کلپ بورڈ ----------
+              private fun clipTile(num: Int, idx: Int): Button {
+                  val t = ClipStore.slots[idx] ?: ""
+                  val prev = t.replace("\n", " ").let { if (it.length > 44) it.take(44) + "…" else it }
+                  return Button(this).apply {
+                      text = "$num\n$prev"; textSize = 11f; isAllCaps = false; setTextColor(cFg); background = shape(cKey)
+                      minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0; setPadding(dp(5), dp(3), dp(5), dp(3))
+                      gravity = Gravity.START or Gravity.TOP; maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
+                      layoutDirection = View.LAYOUT_DIRECTION_RTL
+                      if (nast) nastaliq?.let { typeface = it }
+                      layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                      setOnClickListener { feedback(it); put(t) }
+                      setOnLongClickListener { ClipStore.removeAt(prefs, idx); render(); true }
+                  }
+              }
+
               private fun renderClip() {
                   captureClip()
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -2202,14 +2296,16 @@ jobs:
                       },
                       btn("🗑 سب صاف کریں", 1f, cAlt) { ClipStore.clear(prefs); render() }
                   )))
-                  list.addView(note("ہر نئی کاپی اگلے نمبر پر خود بخود جڑتی ہے: پہلی کاپی نمبر 1، دوسری نمبر 2… پچاس بھر جائیں تو سب سے پرانے نمبر کی جگہ نئی آتی ہے (★ = سب سے تازہ)۔ ٹیپ: چپکائیں، دیر تک دبائیں: ہٹائیں۔ فہرست صرف آپ کے فون میں رہتی ہے۔"))
+                  list.addView(note("تازہ ترین کاپی سب سے پہلے (نمبر 1)، پرانی نیچے۔ ایک قطار میں تین خانے۔ ٹیپ: چپکائیں، دیر تک دبائیں: ہٹائیں۔ پچاس بھر جائیں تو سب سے پرانی خود ہٹ کر نئی کے لیے جگہ بن جاتی ہے۔ فہرست صرف آپ کے فون میں رہتی ہے۔"))
                   if (ClipStore.count() == 0) list.addView(note("ابھی کچھ نہیں۔ کہیں سے کچھ کاپی کریں۔"))
-                  for (i in 0 until ClipStore.SLOTS) {
-                      val t = ClipStore.slots[i] ?: continue
-                      val star = if (i == ClipStore.last) " ★" else ""
-                      list.addView(phraseBtn("${i + 1}.  " + (if (t.length > 120) t.take(120) + "…" else t) + star) { put(t) }.apply {
-                          setOnLongClickListener { ClipStore.removeAt(prefs, i); render(); true }
-                      })
+                  val order = ArrayList<Int>()
+                  if (ClipStore.last >= 0) for (n in 0 until ClipStore.SLOTS) {
+                      val idx = ((ClipStore.last - n) % ClipStore.SLOTS + ClipStore.SLOTS) % ClipStore.SLOTS
+                      if (ClipStore.slots[idx] != null) order.add(idx)
+                  }
+                  order.withIndex().toList().chunked(3).forEach { rowItems ->
+                      list.addView(row(rowItems.map { (n, idx) -> clipTile(n + 1, idx) } +
+                          List(3 - rowItems.size) { View(this).apply { layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f) } }))
                   }
                   fun small(l: String, w: Float, onClick: () -> Unit) = btn(l, w, cAlt) { onClick() }.apply { textSize = 14f }
                   addList(list, listOf(
@@ -2527,6 +2623,8 @@ jobs:
                         "In Pakistan the Hijri date is often one day after the Saudi calculation; choose −1 if it looks ahead. Gregorian date and time come from the phone clock, which syncs with the network."),
                       "hijriOff", listOf("−2", "−1", "0", "+1", "+2"), listOf(-2, -1, 0, 1, 2), 0)
                   switchRow(l, t("لکھے الفاظ کی گنتی دکھائیں", "Show word counter"), t("پوری تحریر کے کل الفاظ اور حروف۔", "Total words and characters of the whole text."), "cnt", true)
+                  switchRow(l, t("حروف کے اوپر متبادل حروف کا اشارہ", "Show small variant letter on keys"), t("کسی حرف کو دیر تک دبانے پر آنے والا پہلا متبادل حرف چابی کے اوپر چھوٹا دکھتا ہے۔", "The first long-press variant is shown small above each key."), "hints", true)
+                  switchRow(l, t("اسلامی علامات کی پٹی (اردو/سرائیکی)", "Honorific signs row (Urdu/Saraiki)"), t("ﷺ ؑ ؓ ؒ ﷻ ﷲ اور اعراب کا بٹن چابیوں کے اوپر۔ علامت کو دیر تک دبائیں تو مکمل کلمہ لکھا جاتا ہے۔", "ﷺ ؑ ؓ ؒ ﷻ ﷲ and the harakat button above the keys. Long-press a sign to type the full phrase."), "honor", true)
                   switchRow(l, t("نستعلیق فونٹ", "Nastaliq font"), t("حروف اور فقروں میں اردو نستعلیق۔", "Urdu Nastaliq on keys and phrases."), "nast", true)
                   val hasFont = try { assets.open("NotoNastaliqUrdu.ttf").close(); true } catch (e: Exception) { false }
                   sub(l, if (hasFont) t("فونٹ: موجود ہے ✓", "Font: installed ✓") else t("فونٹ: موجود نہیں (بلڈ کے وقت ڈاؤن لوڈ نہ ہو سکا)", "Font: not installed (download failed at build time)"))
