@@ -83,6 +83,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.VIBRATE" />
               <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <queries>
@@ -719,7 +720,14 @@ jobs:
           import android.speech.SpeechRecognizer
           import android.view.inputmethod.ExtractedTextRequest
           import android.content.Intent
+          import android.media.AudioAttributes
+          import android.media.AudioFormat
           import android.media.AudioManager
+          import android.media.AudioTrack
+          import android.os.Build
+          import android.os.VibrationEffect
+          import android.os.Vibrator
+          import java.util.Calendar
           import android.graphics.Bitmap
           import android.graphics.BitmapFactory
           import android.graphics.Color
@@ -789,13 +797,27 @@ jobs:
               private var cat = 0
               private var emojiSel = 1
               private var snd = false
+              private var vibLvl = 1               // 0 بند، 1 ہلکی، 2 درمیانی، 3 تیز
+              private var sndType = 0              // 0 بند، 1 نرم، 2 درمیانی، 3 ٹِک
+              private var sndVol = 1
+              private var flash = true
+              private var kr = 10
+              private var kg = 0
+              private var kb = 1
+              private var cnt = true
+              private var clk = true
+              private var countBadge: TextView? = null
+              private var statusCounts: TextView? = null
+              private var statusClock: TextView? = null
+              private var calY = 0
+              private var calM = 0
               private var one = 0                 // ایک ہاتھ کا موڈ: 0 بند، 1 بایاں، 2 دایاں
               private var accent = 0
               private var nast = true
               private var sugBox: LinearLayout? = null
               private var sugScroll: View? = null
               private var titlesWrap: View? = null
-              private val sugRun = Runnable { fillSuggestions() }
+              private val sugRun = Runnable { fillSuggestions(); updateCount() }
               private val nastaliq: Typeface? by lazy {
                   try { Typeface.createFromAsset(assets, "NotoNastaliqUrdu.ttf") } catch (e: Exception) { null }
               }
@@ -889,17 +911,72 @@ jobs:
                   if (f != null) { tv.typeface = f; tv.textSize = size; tv.includeFontPadding = false }
                   return tv
               }
-              private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
-              private fun feedback(v: View) {
-                  if (vib) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                  if (snd) audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+              private val vibrator: Vibrator? by lazy { try { getSystemService(VIBRATOR_SERVICE) as Vibrator } catch (e: Exception) { null } }
+              private var clickTrack: AudioTrack? = null
+              private var clickKey = ""
+
+              // اپنی چھوٹی سی ٹِک کی آواز بناتا ہے (فون کی "ٹچ ساؤنڈ" سیٹنگ پر منحصر نہیں)
+              private fun ensureClick() {
+                  val key = "$sndType-$sndVol"
+                  if (clickKey == key) return
+                  clickKey = key
+                  try { clickTrack?.release() } catch (e: Exception) {}
+                  clickTrack = null
+                  if (sndType == 0) return
+                  try {
+                      val freq = when (sndType) { 1 -> 700; 2 -> 1600; else -> 2600 }
+                      val ms = when (sndType) { 1 -> 22; 2 -> 14; else -> 8 }
+                      val vol = when (sndVol) { 0 -> 0.25f; 1 -> 0.55f; else -> 1f }
+                      val sr = 22050
+                      val n = sr * ms / 1000
+                      val buf = ShortArray(n) { i ->
+                          (Math.sin(2.0 * Math.PI * freq * i / sr) * Math.exp(-i.toDouble() / (n / 3.0)) * vol * 30000).toInt().toShort()
+                      }
+                      val t = AudioTrack.Builder()
+                          .setAudioAttributes(AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                          .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                              .setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                          .setBufferSizeInBytes(n * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
+                      t.write(buf, 0, n)
+                      clickTrack = t
+                  } catch (e: Exception) { clickTrack = null }
               }
+
+              private fun playClick() {
+                  if (sndType == 0) return
+                  ensureClick()
+                  val t = clickTrack ?: return
+                  try { t.stop(); t.reloadStaticData(); t.play() } catch (e: Exception) {}
+              }
+
+              private fun buzz() {
+                  if (vibLvl == 0) return
+                  val v = vibrator ?: return
+                  val ms = when (vibLvl) { 1 -> 8L; 2 -> 16L; else -> 30L }
+                  val amp = when (vibLvl) { 1 -> 70; 2 -> 140; else -> 255 }
+                  try {
+                      if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, amp)) else v.vibrate(ms)
+                  } catch (e: Exception) {}
+              }
+
+              private fun feedback(v: View) { buzz(); playClick() }
 
               private fun loadPrefs() {
                   dark = prefs.getBoolean("dark", true)
                   kh = prefs.getInt("kh", 44)
                   vib = prefs.getBoolean("vib", true)
                   snd = prefs.getBoolean("snd", false)
+                  vibLvl = if (prefs.contains("vibLvl")) prefs.getInt("vibLvl", 1) else if (vib) 1 else 0
+                  sndType = prefs.getInt("sndType", if (snd) 2 else 0)
+                  sndVol = prefs.getInt("sndVol", 1)
+                  flash = prefs.getBoolean("flash", true)
+                  kr = listOf(4, 10, 18)[prefs.getInt("krI", 1).coerceIn(0, 2)]
+                  kg = prefs.getInt("kgI", 0)
+                  kb = prefs.getInt("kbI", 1).coerceIn(0, 2)
+                  cnt = prefs.getBoolean("cnt", true)
+                  clk = prefs.getBoolean("clk", true)
                   one = prefs.getInt("one", 0)
                   accent = prefs.getInt("accent", 0)
                   nast = prefs.getBoolean("nast", true)
@@ -928,6 +1005,7 @@ jobs:
               }
 
               override fun onDestroy() {
+                  try { clickTrack?.release() } catch (e: Exception) {}
                   sr?.destroy()
                   super.onDestroy()
               }
@@ -965,10 +1043,25 @@ jobs:
               }
 
               // ---------- بنیادی بٹن ----------
+              private fun blend(a: Int, b: Int, t: Float): Int = Color.rgb(
+                  (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+                  (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+                  (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt())
+
+              // کلید کی شکل: کنارے، سادہ یا گریڈینٹ، لکیر (ایپ کی ترتیبات سے)
+              private fun keyShape(c: Int): GradientDrawable {
+                  val g = GradientDrawable()
+                  if (kg == 1) { g.setColors(intArrayOf(blend(c, Color.WHITE, 0.16f), c)); g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM) }
+                  else g.setColor(c)
+                  g.cornerRadius = dp(kr).toFloat()
+                  if (kb > 0) g.setStroke(dp(kb), cStroke)
+                  return g
+              }
+
               private fun btn(label: String, w: Float = 1f, bg: Int = cKey, fg: Int = cFg,
                               alts: String? = null, onClick: () -> Unit): Button = Button(this).apply {
                   text = label; textSize = 19f; isAllCaps = false
-                  setTextColor(fg); background = shape(bg)
+                  setTextColor(fg); background = keyShape(bg)
                   minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
                   layoutParams = LinearLayout.LayoutParams(0, dp(kh), w).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                   setOnClickListener {
@@ -976,6 +1069,13 @@ jobs:
                       onClick()
                   }
                   if (alts != null) setOnLongClickListener { showAlts(it, alts); true }
+                  if (flash) setOnTouchListener { v, e ->
+                      when (e.action) {
+                          MotionEvent.ACTION_DOWN -> { v.background = keyShape(cAcc); (v as Button).setTextColor(cAccFg) }
+                          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.background = keyShape(bg); (v as Button).setTextColor(fg) }
+                      }
+                      false
+                  }
               }
 
               private fun row(views: List<View>) = LinearLayout(this).apply {
@@ -1122,8 +1222,14 @@ jobs:
                   val rep = object : Runnable { override fun run() { del(); h.postDelayed(this, 60) } }
                   setOnTouchListener { _, e ->
                       when (e.action) {
-                          MotionEvent.ACTION_DOWN -> { del(); h.postDelayed(rep, 400) }
-                          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> h.removeCallbacks(rep)
+                          MotionEvent.ACTION_DOWN -> {
+                              feedback(this); del(); h.postDelayed(rep, 400)
+                              if (flash) { background = keyShape(cAcc); setTextColor(cAccFg) }
+                          }
+                          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                              h.removeCallbacks(rep)
+                              if (flash) { background = keyShape(cAlt); setTextColor(cFg) }
+                          }
                       }
                       true
                   }
@@ -1229,9 +1335,10 @@ jobs:
                       }
                   })
                   if (expanded) root.addView(toolbar())
+                  if (expanded && (clk || cnt)) root.addView(statusRow())
                   when (mode) {
                       0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
-                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); else -> renderAi()
+                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); else -> renderAi()
                   }
               }
 
@@ -1253,16 +1360,30 @@ jobs:
               }
 
               // لوگو پر ٹیپ کرنے سے اوپر کے سارے اختیارات کھلتے اور بند ہوتے ہیں
-              private fun logo(): View = ImageView(this).apply {
-                  userBmp = try { BitmapFactory.decodeFile(File(filesDir, "user_logo.jpg").path) } catch (e: Exception) { null }
-                  logoView = this
-                  scaleType = ImageView.ScaleType.CENTER_CROP
-                  background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.WHITE); setStroke(dp(2), cGold) }
-                  clipToOutline = true
-                  contentDescription = "راہگیر"
-                  layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { setMargins(dp(2), dp(2), dp(6), dp(2)) }
-                  setOnClickListener { feedback(it); expanded = !expanded; render() }
-                  setLogoImage()
+              private fun logo(): View {
+                  val img = ImageView(this).apply {
+                      userBmp = try { BitmapFactory.decodeFile(File(filesDir, "user_logo.jpg").path) } catch (e: Exception) { null }
+                      logoView = this
+                      scaleType = ImageView.ScaleType.CENTER_CROP
+                      background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.WHITE); setStroke(dp(2), cGold) }
+                      clipToOutline = true
+                      contentDescription = "راہگیر"
+                      setOnClickListener { feedback(it); expanded = !expanded; render() }
+                      setLogoImage()
+                  }
+                  // لوگو کے کونے پر چھوٹا نشان: اب تک لکھے گئے کل الفاظ
+                  val badge = TextView(this).apply {
+                      textSize = 9f; setTypeface(null, Typeface.BOLD); setTextColor(Color.BLACK); gravity = Gravity.CENTER
+                      background = GradientDrawable().apply { setShape(GradientDrawable.RECTANGLE); cornerRadius = dp(8).toFloat(); setColor(cGold) }
+                      setPadding(dp(3), 0, dp(3), 0); minWidth = dp(16); minHeight = dp(16); visibility = View.GONE
+                  }
+                  countBadge = badge
+                  h.post { updateCount() }
+                  return FrameLayout(this).apply {
+                      addView(img, FrameLayout.LayoutParams(dp(38), dp(38)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+                      addView(badge, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END))
+                      layoutParams = LinearLayout.LayoutParams(dp(46), dp(42)).apply { setMargins(0, 0, dp(2), 0) }
+                  }
               }
 
               // سوشل میڈیا کے رنگوں والے سادہ بلبلے (سرکاری لوگو نہیں)
@@ -1477,6 +1598,115 @@ jobs:
                   addList(list)
               }
 
+              // ---------- گھڑی، تاریخ، گنتی ----------
+              private val monthsUr = listOf("جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر")
+              private val daysUr = listOf("اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ")
+              private val hijriUr = listOf("محرم", "صفر", "ربیع الاول", "ربیع الثانی", "جمادی الاول", "جمادی الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذیقعد", "ذوالحجہ")
+
+              private fun clockText(): String =
+                  android.text.format.DateFormat.format(if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "hh:mm a", Calendar.getInstance()).toString()
+
+              private fun dateText(): String {
+                  val c = Calendar.getInstance()
+                  return daysUr[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH) + " " + monthsUr[c.get(Calendar.MONTH)]
+              }
+
+              // اسلامی تاریخ (حسابی اندازہ؛ چاند دیکھنے پر ایک دن کا فرق ہو سکتا ہے)
+              private fun hijriText(c: Calendar): String = try {
+                  val hc = android.icu.util.IslamicCalendar()
+                  hc.timeInMillis = c.timeInMillis
+                  hc.get(android.icu.util.Calendar.DAY_OF_MONTH).toString() + " " + hijriUr[hc.get(android.icu.util.Calendar.MONTH)] +
+                      " " + hc.get(android.icu.util.Calendar.YEAR) + "ھ"
+              } catch (e: Exception) { "" }
+
+              private val clockRun = object : Runnable {
+                  override fun run() {
+                      val b = statusClock ?: return
+                      if (!b.isAttachedToWindow) return
+                      updateStatus()
+                      h.postDelayed(this, 15000)
+                  }
+              }
+
+              private fun updateStatus() { statusClock?.text = "🕐 " + clockText() + " · " + dateText() }
+
+              // پوری تحریر کے کل الفاظ اور حروف (کرسر سے پہلے اور بعد کا سارا متن)
+              private fun updateCount() {
+                  val badge = countBadge
+                  if (!cnt || isPw) { badge?.visibility = View.GONE; statusCounts?.text = ""; return }
+                  val ic = currentInputConnection ?: return
+                  val all = ic.getTextBeforeCursor(50000, 0)?.toString().orEmpty() + ic.getTextAfterCursor(50000, 0)?.toString().orEmpty()
+                  val words = all.split(Regex("\\s+")).count { it.isNotEmpty() }
+                  badge?.let { it.text = if (words > 999) "999+" else words.toString(); it.visibility = if (words > 0) View.VISIBLE else View.GONE }
+                  statusCounts?.text = "الفاظ: " + words + " · حروف: " + all.length
+              }
+
+              private fun statusRow(): View = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                  layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  setPadding(dp(6), dp(2), dp(6), dp(2))
+                  val a = TextView(this@RahgirIME).apply { textSize = 11f; setTextColor(cFg); maxLines = 1; if (!cnt) visibility = View.INVISIBLE }
+                  val b = TextView(this@RahgirIME).apply {
+                      textSize = 11f; setTextColor(cGold); maxLines = 1; gravity = Gravity.END
+                      if (!clk) visibility = View.INVISIBLE
+                      setOnClickListener { feedback(it); calY = 0; mode = 8; render() }
+                  }
+                  statusCounts = a; statusClock = b
+                  addView(a, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                  addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                  updateStatus(); updateCount()
+                  h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
+              }
+
+              // ---------- کیلنڈر ----------
+              private fun calToday() { val c = Calendar.getInstance(); calY = c.get(Calendar.YEAR); calM = c.get(Calendar.MONTH) }
+
+              private fun smallBtn(label: String, w: Float, hDp: Int, bg: Int, fg: Int, size: Float, onClick: () -> Unit) = Button(this).apply {
+                  text = label; textSize = size; isAllCaps = false; setTextColor(fg); background = keyShape(bg)
+                  minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0)
+                  layoutParams = LinearLayout.LayoutParams(0, dp(hDp), w).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
+                  setOnClickListener { feedback(it); onClick() }
+              }
+
+              private fun renderCalendar() {
+                  if (calY == 0) calToday()
+                  val now = Calendar.getInstance()
+                  val first = Calendar.getInstance().apply { set(calY, calM, 1, 12, 0, 0) }
+                  val offset = first.get(Calendar.DAY_OF_WEEK) - 1
+                  val days = first.getActualMaximum(Calendar.DAY_OF_MONTH)
+                  val isThisMonth = now.get(Calendar.YEAR) == calY && now.get(Calendar.MONTH) == calM
+                  val title = monthsUr[calM] + " " + calY + (if (isThisMonth) "\n" + hijriText(now) else "")
+                  root.addView(row(listOf(
+                      smallBtn("ABC", 0.9f, 38, cAlt, cFg, 12f) { mode = 0; render() },
+                      smallBtn("◀", 0.8f, 38, cAlt, cFg, 16f) { calM--; if (calM < 0) { calM = 11; calY-- }; render() },
+                      smallBtn(title, 2.6f, 38, cKey, cGold, 12f) { calToday(); render() },
+                      smallBtn("▶", 0.8f, 38, cAlt, cFg, 16f) { calM++; if (calM > 11) { calM = 0; calY++ }; render() },
+                      smallBtn("آج", 0.9f, 38, cAcc, cAccFg, 12f) { calToday(); render() }
+                  )))
+                  root.addView(row(daysUr.map { d ->
+                      TextView(this).apply {
+                          text = d; textSize = 9f; gravity = Gravity.CENTER; setTextColor(cGold); maxLines = 1
+                          layoutParams = LinearLayout.LayoutParams(0, dp(16), 1f)
+                      }
+                  }))
+                  val weeks = (offset + days + 6) / 7
+                  for (w in 0 until weeks) {
+                      root.addView(row((0 until 7).map { d ->
+                          val day = w * 7 + d - offset + 1
+                          if (day in 1..days) {
+                              val isToday = isThisMonth && day == now.get(Calendar.DAY_OF_MONTH)
+                              smallBtn(day.toString(), 1f, 28, if (isToday) cAcc else cKey, if (isToday) cAccFg else cFg, 13f) {
+                                  val c = Calendar.getInstance().apply { set(calY, calM, day, 12, 0, 0) }
+                                  put(daysUr[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + day + " " + monthsUr[calM] + " " + calY)
+                                  mode = 0; render()
+                              }
+                          } else {
+                              TextView(this).apply { layoutParams = LinearLayout.LayoutParams(0, dp(28), 1f) }
+                          }
+                      }))
+                  }
+              }
+
               // ---------- مشترک پینل ----------
               private fun chipRow(names: List<String>, sel: Int, onPick: (Int) -> Unit) = HorizontalScrollView(this).apply {
                   isHorizontalScrollBarEnabled = false
@@ -1673,6 +1903,8 @@ jobs:
           import android.content.pm.PackageInstaller
           import android.net.Uri
           import android.os.Build
+          import android.os.VibrationEffect
+          import android.os.Vibrator
           import org.json.JSONObject
           import java.net.HttpURLConnection
           import java.net.URL
@@ -1761,10 +1993,6 @@ jobs:
                       text = "ڈارک تھیم"; textSize = 17f; isChecked = prefs.getBoolean("dark", true)
                       setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("dark", v).apply() }
                   })
-                  col.addView(Switch(this).apply {
-                      text = "کلید دبانے پر وائبریشن"; textSize = 17f; isChecked = prefs.getBoolean("vib", true)
-                      setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("vib", v).apply() }
-                  })
                   col.addView(label("کلیدوں کی اونچائی:", 14f))
                   col.addView(LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
@@ -1778,7 +2006,7 @@ jobs:
                           }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                       }
                   })
-                  fun choice(title: String, key: String, names: List<String>) {
+                  fun choice(title: String, key: String, names: List<String>, onPick: ((Int) -> Unit)? = null) {
                       col.addView(label(title, 14f))
                       col.addView(LinearLayout(this).apply {
                           orientation = LinearLayout.HORIZONTAL
@@ -1786,7 +2014,7 @@ jobs:
                               addView(Button(this@MainActivity).apply {
                                   text = n
                                   setOnClickListener {
-                                      prefs.edit().putInt(key, i).apply()
+                                      prefs.edit().putInt(key, i).apply(); onPick?.invoke(i)
                                       Toast.makeText(this@MainActivity, "محفوظ ہو گیا", Toast.LENGTH_SHORT).show()
                                   }
                               }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -1813,7 +2041,15 @@ jobs:
                   col.addView(label("انداز اور آرام", 17f, true))
                   choice("نمایاں رنگ (انٹر کی اور فعال بٹن):", "accent", listOf("سبز", "نیلا", "جامنی", "سرخ"))
                   choice("ایک ہاتھ کا موڈ (کی بورڈ کے ⌨ بٹن کو دیر تک دبا کر بھی بدلتا ہے):", "one", listOf("عام", "بایاں", "دایاں"))
-                  toggle("کلید دبانے کی آواز", "snd", false)
+                  choice("وائبریشن کی شدت (چن کر محسوس کریں):", "vibLvl", listOf("بند", "ہلکی", "درمیانی", "تیز")) { testVib(it) }
+                  choice("کلید کی آواز:", "sndType", listOf("بند", "نرم", "درمیانی", "ٹِک"))
+                  choice("آواز کی بلندی:", "sndVol", listOf("کم", "درمیانی", "زیادہ"))
+                  toggle("کلید دبانے پر رنگ کی جھلک", "flash", true)
+                  choice("کلید کے کنارے:", "krI", listOf("چوکور", "گول", "بہت گول"))
+                  choice("کلید کا انداز:", "kgI", listOf("سادہ", "گریڈینٹ"))
+                  choice("کلید کی لکیر:", "kbI", listOf("بغیر", "پتلی", "موٹی"))
+                  toggle("ٹائپ کیے الفاظ کی گنتی دکھائیں", "cnt", true)
+                  toggle("گھڑی اور تاریخ دکھائیں (کیلنڈر کے لیے اس پر ٹیپ کریں)", "clk", true)
                   toggle("کی بورڈ میں نستعلیق فونٹ", "nast", true)
                   val hasFont = try { assets.open("NotoNastaliqUrdu.ttf").close(); true } catch (e: Exception) { false }
                   col.addView(label(if (hasFont) "نستعلیق فونٹ: موجود ہے ✓" else "نستعلیق فونٹ: موجود نہیں (بلڈ کے وقت ڈاؤن لوڈ نہ ہو سکا)", 13f))
@@ -1946,6 +2182,16 @@ jobs:
                           say("ڈاؤن لوڈ یا انسٹال شروع نہ ہو سکا")
                       }
                   }.start()
+              }
+
+              private fun testVib(level: Int) {
+                  if (level == 0) return
+                  try {
+                      val v = getSystemService(VIBRATOR_SERVICE) as Vibrator
+                      val ms = when (level) { 1 -> 25L; 2 -> 50L; else -> 90L }
+                      val amp = when (level) { 1 -> 70; 2 -> 140; else -> 255 }
+                      if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, amp)) else v.vibrate(ms)
+                  } catch (e: Exception) {}
               }
           }
           EOF
