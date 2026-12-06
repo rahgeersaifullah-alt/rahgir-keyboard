@@ -638,6 +638,25 @@ jobs:
                   "نیک" to listOf("تمناؤں", "خواہشات"), "مبارک" to listOf("ہو", "باد")
               )
 
+              // سرائیکی الفاظ (بنیادی فہرست؛ سرائیکی بولنے والے سے جانچ لیں)
+              val sk: List<String> = ("کیویں کتھاں کݙاں کیڑھا کیڑھی ڈاڈھا ڈاڈھی میڈا میڈی میڈے تیڈا تیڈی تیڈے ساݙا ساݙی ساݙے ہُݨ ایتھے اوتھے کوں نال توں تساں اساں ہاں ناہیں کائنی چنگا چنگی روٹی پانی گھر ڈیکھو ویندا ویندی آندا آندی بیٹھو کھادا پیتا سئیں ادا بھینڑ پُتر دھی مہربانی شکریہ سلام رب راکھا خوش ہووے تھیوے گال گالھ کرینداں کریسوں ڈیوے ڈتا آ ونڄ ڈیکھ سنڑ بہوں سکھ خیر نصیب دعا بیمار ٹھیک ملدے ملسوں پچھوں اڳوں اج کل رات صبح").split(" ").filter { it.isNotEmpty() }.distinct()
+
+              // خود درستی: عام غلط املا → درست املا (سپیس دبانے پر)
+              val fixEn: Map<String, String> = mapOf(
+                  "teh" to "the", "adn" to "and", "recieve" to "receive", "wich" to "which", "thier" to "their",
+                  "becuase" to "because", "definately" to "definitely", "seperate" to "separate", "occured" to "occurred",
+                  "untill" to "until", "tommorow" to "tomorrow", "tomorow" to "tomorrow", "wierd" to "weird", "freind" to "friend",
+                  "beleive" to "believe", "alot" to "a lot", "im" to "I'm", "dont" to "don't", "cant" to "can't", "wont" to "won't",
+                  "didnt" to "didn't", "doesnt" to "doesn't", "isnt" to "isn't", "ive" to "I've", "youre" to "you're",
+                  "thats" to "that's", "whats" to "what's", "i" to "I", "thankyou" to "thank you", "goverment" to "government"
+              )
+              val fixUr: Map<String, String> = mapOf(
+                  "انشااللہ" to "ان شاء اللہ", "انشاءاللہ" to "ان شاء اللہ", "انشاللہ" to "ان شاء اللہ",
+                  "ماشااللہ" to "ماشاء اللہ", "ماشاءاللہ" to "ماشاء اللہ", "ماشاللہ" to "ماشاء اللہ",
+                  "سبحاناللہ" to "سبحان اللہ", "الحمدللہ" to "الحمد للہ", "جزاکاللہ" to "جزاک اللہ",
+                  "السلامعلیکم" to "السلام علیکم", "شکریا" to "شکریہ", "نہی" to "نہیں", "حافض" to "حافظ", "مبارکہو" to "مبارک ہو"
+              )
+
               val en: List<String> = ("the and you your hello thanks thank please good morning evening night today tomorrow yesterday message call number work home office meeting time news report welcome congratulations regards sorry okay yes what when where why how with from have will would could should about because before after again always never people friend family important urgent send received payment order price contact available tonight weekend monday tuesday wednesday thursday friday saturday sunday happy birthday wishes best luck love miss soon later right now just really actually probably maybe tell know think need want going coming looking waiting hope see let help")
                   .split(" ").filter { it.isNotEmpty() }.distinct()
           }
@@ -705,6 +724,93 @@ jobs:
               }
               fun clear(p: SharedPreferences) { load(p); loadPairs(p); map.clear(); pairs.clear(); save(p); savePairs(p) }
           }
+
+
+          // ایموجی تلاش کے الفاظ (اردو اور انگریزی)
+          object EmojiKw {
+              val data = """😀|smile grin happy khush muskurahat ہنسی مسکراہٹ خوش
+          😂|laugh lol funny ہنسی قہقہہ
+          🤣|rofl laugh hansi ہنسی
+          😊|blush smile خوش مسکراہٹ
+          😍|love heart eyes pyar پیار محبت عشق
+          🥰|love hearts pyar محبت
+          😘|kiss pyar بوسہ
+          😎|cool glasses
+          😢|cry sad udaas رونا اداس
+          😭|cry sob sad رونا
+          😡|angry gussa غصہ
+          😴|sleep neend نیند
+          🤔|think soch سوچ
+          😷|mask sick bimar بیمار ماسک
+          🙏|pray dua thanks please دعا شکریہ
+          🤲|dua pray hands دعا
+          👍|thumbs up like ok اچھا
+          👎|thumbs down dislike
+          👏|clap taliyan تالی
+          🙌|celebrate hooray
+          🤝|handshake deal ہاتھ ملانا
+          💪|strong muscle taqat طاقت
+          ✌️|peace victory
+          👋|wave hello bye hi سلام
+          ❤️|heart love dil pyar دل پیار
+          💔|broken heart gham دل ٹوٹا غم
+          💕|hearts love
+          🎉|party congratulations mubarak مبارک
+          🎂|birthday cake salgirah سالگرہ
+          🎁|gift tohfa تحفہ
+          🌹|rose flower gulab گلاب پھول
+          🌙|moon chand چاند
+          ⭐|star sitara ستارہ
+          ☀️|sun dhoop سورج دھوپ
+          🌧️|rain barish بارش
+          🔥|fire aag آگ
+          💧|water paani پانی
+          🕌|mosque masjid مسجد
+          📿|tasbeeh beads تسبیح
+          🕋|kaaba makkah کعبہ
+          ☪️|islam crescent اسلام
+          🤍|white heart
+          📞|phone call فون
+          📱|mobile phone موبائل
+          💻|laptop computer
+          📷|camera photo تصویر
+          📰|news newspaper خبر اخبار
+          🏠|home house ghar گھر
+          🚗|car gaari گاڑی
+          ✈️|plane flight jahaz جہاز
+          ☕|tea chai coffee چائے
+          🍽️|food eat khana کھانا
+          🍛|food biryani curry
+          🍎|apple fruit phal پھل
+          🍉|watermelon tarbooz تربوز
+          🥭|mango aam آم
+          ⚽|football soccer
+          🏏|cricket
+          🏆|trophy winner
+          🇵🇰|pakistan flag پاکستان جھنڈا
+          ✅|done yes correct ٹھیک
+          ❌|no wrong cross غلط
+          ⚠️|warning
+          🔔|bell notification
+          💡|idea light خیال
+          📌|pin
+          🕐|clock time وقت
+          📅|calendar date تاریخ
+          💰|money paisa پیسہ
+          🎤|mic microphone
+          🎧|headphones
+          🐶|dog kutta کتا
+          🐱|cat billi بلی
+          🐴|horse ghora گھوڑا
+          🐪|camel unt اونٹ
+          🌳|tree darakht درخت
+          🌈|rainbow
+          🤗|hug gale لگنا
+          🥺|please pleading
+          😳|shock shy
+          😱|scared shock
+          🥳|party celebrate"""
+          }
           EOF
           mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/Haptics.kt)
           cat > proj/app/src/main/java/com/rahgir/keyboard/Haptics.kt <<'EOF'
@@ -739,6 +845,54 @@ jobs:
                           }
                       }
                   } catch (e: Exception) {}
+              }
+          }
+          EOF
+          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/Calc.kt)
+          cat > proj/app/src/main/java/com/rahgir/keyboard/Calc.kt <<'EOF'
+          package com.rahgir.keyboard
+
+          import java.math.BigDecimal
+          import java.math.RoundingMode
+
+          // سادہ کیلکولیٹر: + − × ÷ % اور قوسین
+          object Calc {
+              private class P(val s: String) {
+                  var i = 0
+                  fun peek(): Char = if (i < s.length) s[i] else '\u0000'
+                  fun parse(): Double { val v = expr(); if (i != s.length) throw Exception("x"); return v }
+                  fun expr(): Double {
+                      var v = term()
+                      while (peek() == '+' || peek() == '-') { val o = s[i++]; val r = term(); v = if (o == '+') v + r else v - r }
+                      return v
+                  }
+                  fun term(): Double {
+                      var v = atom()
+                      while (peek() == '*' || peek() == '/') { val o = s[i++]; val r = atom(); v = if (o == '*') v * r else v / r }
+                      return v
+                  }
+                  fun atom(): Double {
+                      if (peek() == '(') { i++; val v = expr(); if (peek() == ')') i++; return v }
+                      if (peek() == '-') { i++; return -atom() }
+                      if (peek() == '+') { i++; return atom() }
+                      val st = i
+                      while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
+                      if (st == i) throw Exception("n")
+                      var v = s.substring(st, i).toDouble()
+                      while (peek() == '%') { i++; v /= 100.0 }
+                      return v
+                  }
+              }
+
+              // نتیجہ متن کی صورت میں؛ غلط عبارت یا صفر سے تقسیم پر null
+              fun eval(raw: String): String? {
+                  val s = raw.replace('×', '*').replace('÷', '/').replace('−', '-').replace(" ", "")
+                  if (s.isEmpty()) return null
+                  return try {
+                      val v = P(s).parse()
+                      if (v.isNaN() || v.isInfinite() || Math.abs(v) > 1e15) null
+                      else BigDecimal(v).setScale(10, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+                  } catch (e: Exception) { null }
               }
           }
           EOF
@@ -835,6 +989,13 @@ jobs:
               private var emojiSel = 1
               private var snd = false
               private var vibStyle = 0
+              private var autoFix = true
+              private var autoCap = true
+              private var dblSpace = true
+              private var hijriOff = 0
+              private var calcExpr = ""
+              private var lastSpaceAt = 0L
+              private var statusDate: TextView? = null
               private var bgBmp: Bitmap? = null
               private var bgStamp = 0L
               private var vibLvl = 1               // 0 بند، 1 ہلکی، 2 درمیانی، 3 تیز
@@ -857,7 +1018,7 @@ jobs:
               private var sugBox: LinearLayout? = null
               private var sugScroll: View? = null
               private var titlesWrap: View? = null
-              private val sugRun = Runnable { fillSuggestions(); updateCount() }
+              private val sugRun = Runnable { fillSuggestions(); updateCount(); autoCapCheck() }
               private val nastaliq: Typeface? by lazy {
                   try { Typeface.createFromAsset(assets, "NotoNastaliqUrdu.ttf") } catch (e: Exception) { null }
               }
@@ -1000,6 +1161,10 @@ jobs:
                   kh = prefs.getInt("kh", 44)
                   vib = prefs.getBoolean("vib", true)
                   vibStyle = prefs.getInt("vibStyle", 0)
+                  autoFix = prefs.getBoolean("autoFix", true)
+                  autoCap = prefs.getBoolean("autoCap", true)
+                  dblSpace = prefs.getBoolean("dblSpace", true)
+                  hijriOff = prefs.getInt("hijriOff", 0)
                   snd = prefs.getBoolean("snd", false)
                   vibLvl = if (prefs.contains("vibLvl")) prefs.getInt("vibLvl", 1) else if (vib) 1 else 0
                   sndType = prefs.getInt("sndType", if (snd) 2 else 0)
@@ -1147,7 +1312,7 @@ jobs:
                   if (prefix.isEmpty() || isPw) return emptyList()
                   val en = lang == "en"
                   val mineW = Dict.suggest(prefs, prefix, en)
-                  val built = (if (en) Words.en else Words.ur).filter { it.length > prefix.length && it.startsWith(prefix, en) }
+                  val built = (if (en) Words.en else if (lang == "sk") Words.sk + Words.ur else Words.ur).filter { it.length > prefix.length && it.startsWith(prefix, en) }
                   return (mineW + built).distinct().take(6)
               }
 
@@ -1231,6 +1396,23 @@ jobs:
               private fun altOf(c: Char): String? {
                   if (lang == "en") { val a = enAlt[c] ?: return null; return if (shift) a.uppercase() else a }
                   return urAlt[c]
+              }
+
+              private fun showMenu(anchor: View, items: List<Pair<String, () -> Unit>>) {
+                  popup?.dismiss()
+                  val lay = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+                  val pw = PopupWindow(lay, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                  items.forEach { (n, f) ->
+                      lay.addView(Button(this).apply {
+                          text = n; textSize = 13f; isAllCaps = false; setTextColor(cFg); background = shape(cKey)
+                          minWidth = 0; minimumWidth = 0; setPadding(dp(10), 0, dp(10), 0)
+                          setOnClickListener { pw.dismiss(); f() }
+                      }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+                  }
+                  pw.setBackgroundDrawable(ColorDrawable(cAlt))
+                  pw.isOutsideTouchable = true
+                  pw.showAsDropDown(anchor, 0, -(anchor.height + dp(52)))
+                  popup = pw
               }
 
               private fun showAlts(anchor: View, alts: String) {
@@ -1382,7 +1564,7 @@ jobs:
                   if (expanded && (clk || cnt)) root.addView(statusRow())
                   when (mode) {
                       0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
-                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); else -> renderAi()
+                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); else -> renderAi()
                   }
               }
 
@@ -1502,7 +1684,7 @@ jobs:
 
               private fun tool(icon: String, label: String, on: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
                   orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                  layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f)
+                  layoutParams = LinearLayout.LayoutParams(dp(54), dp(50))
                   if (on) background = shape(cKey, cGold, 8)
                   addView(TextView(this@RahgirIME).apply { text = icon; textSize = 18f; gravity = Gravity.CENTER; setTextColor(cFg) })
                   addView(TextView(this@RahgirIME).apply {
@@ -1516,19 +1698,40 @@ jobs:
                   }
               }
 
-              private fun toolbar(): View = row(listOf(
-                  tool("🌐", "زبان تبدیل") { cycleLang() },
-                  tool("✨", "AI مدد", mode == 6) { toggle(6) },
-                  tool("📝", "جملے", mode == 1 || mode == 2) { toggle(1) },
-                  tool("😊", "ایموجی", mode == 3) { toggle(3) },
-                  tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
-                  tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
-                  tool(if (dark) "☀️" else "🌙", "تھیم") { prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render() },
-                  tool("⚙️", "سیٹنگز") { openSettings() }
-              )).apply { background = shape(cBar, cStroke, 12) }
+              private fun ctrlKey(code: Int, withShift: Boolean) {
+                  val ic = currentInputConnection ?: return
+                  val now = android.os.SystemClock.uptimeMillis()
+                  val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or (if (withShift) KeyEvent.META_SHIFT_ON else 0)
+                  ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
+                  ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
+              }
 
-              private fun mine(): MutableList<String> = (prefs.getStringSet("mine", emptySet()) ?: emptySet()).toMutableList()
-              private fun saveMine(l: List<String>) = prefs.edit().putStringSet("mine", l.toSet()).apply()
+              // بٹنوں کی پٹی دائیں بائیں سرکتی ہے
+              private fun toolbar(): View = HorizontalScrollView(this).apply {
+                  isHorizontalScrollBarEnabled = false
+                  background = shape(cBar, cStroke, 12)
+                  addView(row(listOf(
+                      tool("🌐", "زبان تبدیل") { cycleLang() },
+                      tool("✨", "AI مدد", mode == 6) { toggle(6) },
+                      tool("📝", "جملے", mode == 1 || mode == 2) { toggle(1) },
+                      tool("😊", "ایموجی", mode == 3) { toggle(3) },
+                      tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
+                      tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
+                      tool("📅", "کیلنڈر", mode == 8) { calY = 0; toggle(8) },
+                      tool("🧮", "کیلکولیٹر", mode == 9) { toggle(9) },
+                      tool("↶", "واپس") { ctrlKey(KeyEvent.KEYCODE_Z, false) },
+                      tool("↷", "آگے") { ctrlKey(KeyEvent.KEYCODE_Z, true) },
+                      tool(if (dark) "☀️" else "🌙", "تھیم") { prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render() },
+                      tool("⚙️", "سیٹنگز") { openSettings() }
+                  )))
+              }
+
+              private fun mine(): MutableList<String> {
+                  val s = prefs.getString("mine2", null)
+                  if (s != null) return s.split("\u0001").filter { it.isNotEmpty() }.toMutableList()
+                  return (prefs.getStringSet("mine", emptySet()) ?: emptySet()).toMutableList()
+              }
+              private fun saveMine(l: List<String>) = prefs.edit().putString("mine2", l.joinToString("\u0001")).apply()
               private fun allPhrases() = Phrases.categories.flatMap { it.second } + mine()
 
               // ---------- حروف ----------
@@ -1571,7 +1774,7 @@ jobs:
                       btn("123", 1.4f, cAlt) { mode = 5; render() },
                       btn("😊", 1f, cAlt) { mode = 3; render() },
                       btn(comma, 1f, cAlt) { put(comma) },
-                      btn("اردو / English / سرائیکی", 4.6f, cAlt) { learnWord(); put(" ") }.apply {
+                      btn("اردو / English / سرائیکی", 4.6f, cAlt) { spaceTap() }.apply {
                           textSize = 12f; setOnLongClickListener { cycleLang(); true }
                       },
                       btn(dot, 1f, cAlt) { put(dot) },
@@ -1604,6 +1807,44 @@ jobs:
                       backBtn(1.5f),
                       btn("↵", 1.5f, cAcc, cAccFg) { enter() }
                   )))
+              }
+
+              private fun applyFix() {
+                  val ic = currentInputConnection ?: return
+                  val b = ic.getTextBeforeCursor(40, 0)?.toString() ?: return
+                  val w = b.takeLastWhile { it.isLetter() }
+                  if (w.isEmpty()) return
+                  val en = lang == "en"
+                  val fx = (if (en) Words.fixEn[w.lowercase()] else Words.fixUr[w]) ?: return
+                  val out = if (en && w != "i" && w[0].isUpperCase()) fx.replaceFirstChar { it.uppercase() } else fx
+                  ic.deleteSurroundingText(w.length, 0)
+                  ic.commitText(out, 1)
+              }
+
+              // سپیس: خود درستی، لفظ یاد رکھنا، اور دو بار سپیس پر نقطہ
+              private fun spaceTap() {
+                  val ic = currentInputConnection ?: return
+                  val now = System.currentTimeMillis()
+                  val b = ic.getTextBeforeCursor(3, 0)?.toString().orEmpty()
+                  if (dblSpace && !isPw && now - lastSpaceAt < 450 && b.length >= 2 && b.last() == ' ' && b[b.length - 2].isLetterOrDigit()) {
+                      ic.deleteSurroundingText(1, 0)
+                      put(if (lang == "en") ". " else "۔ ")
+                      lastSpaceAt = 0L
+                      return
+                  }
+                  if (autoFix && !isPw) applyFix()
+                  learnWord()
+                  put(" ")
+                  lastSpaceAt = now
+              }
+
+              // انگریزی میں جملے کے شروع پر خود بڑا حرف
+              private fun autoCapCheck() {
+                  if (!autoCap || lang != "en" || mode != 0 || isPw || caps || shift) return
+                  val b = currentInputConnection?.getTextBeforeCursor(5, 0)?.toString() ?: return
+                  val t = b.trimEnd()
+                  val atStart = b.isEmpty() || b.endsWith("\n") || (b.endsWith(" ") && t.isNotEmpty() && (t.last() == '.' || t.last() == '!' || t.last() == '?'))
+                  if (atStart) { shift = true; render() }
               }
 
               private fun delWord() {
@@ -1655,13 +1896,37 @@ jobs:
                   return daysUr[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH) + " " + monthsUr[c.get(Calendar.MONTH)]
               }
 
-              // اسلامی تاریخ (حسابی اندازہ؛ چاند دیکھنے پر ایک دن کا فرق ہو سکتا ہے)
+              // اسلامی تاریخ (ام القریٰ حساب + آپ کا چنا ہوا فرق؛ پاکستان میں چاند کی رویت سے ایک دن کا فرق ہو سکتا ہے)
               private fun hijriText(c: Calendar): String = try {
                   val hc = android.icu.util.IslamicCalendar()
+                  try { hc.calculationType = android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA } catch (e: Exception) {}
                   hc.timeInMillis = c.timeInMillis
+                  if (hijriOff != 0) hc.add(android.icu.util.Calendar.DATE, hijriOff)
                   hc.get(android.icu.util.Calendar.DAY_OF_MONTH).toString() + " " + hijriUr[hc.get(android.icu.util.Calendar.MONTH)] +
                       " " + hc.get(android.icu.util.Calendar.YEAR) + "ھ"
               } catch (e: Exception) { "" }
+
+              // بکرمی (دیسی) تاریخ: تخمینی، مہینے کا آغاز ایک دن آگے پیچھے ہو سکتا ہے
+              private val bikramiMonths = listOf("چیت", "ویساکھ", "جیٹھ", "ہاڑ", "ساون", "بھادوں", "اسوج", "کتک", "منگھر", "پوہ", "ماگھ", "پھاگن")
+              private val bikramiStart = listOf(2 to 14, 3 to 14, 4 to 15, 5 to 15, 6 to 16, 7 to 16, 8 to 16, 9 to 16, 10 to 15, 11 to 15, 0 to 14, 1 to 13)
+              private fun bikramiText(c: Calendar): String = try {
+                  val y = c.get(Calendar.YEAR)
+                  var bestMs = Long.MIN_VALUE
+                  var bi = 0
+                  for (yy in (y - 1)..y) for ((i, st) in bikramiStart.withIndex()) {
+                      val s = Calendar.getInstance().apply { set(yy, st.first, st.second, 0, 0, 0) }
+                      if (s.timeInMillis <= c.timeInMillis && s.timeInMillis > bestMs) { bestMs = s.timeInMillis; bi = i }
+                  }
+                  val days = ((c.timeInMillis - bestMs) / 86400000L).toInt() + 1
+                  val afterNewYear = c.get(Calendar.MONTH) > 2 || (c.get(Calendar.MONTH) == 2 && c.get(Calendar.DAY_OF_MONTH) >= 14)
+                  days.toString() + " " + bikramiMonths[bi] + " " + (if (afterNewYear) y + 57 else y + 56) + " بکرمی"
+              } catch (e: Exception) { "" }
+
+              private fun fullDates(): String {
+                  val c = Calendar.getInstance()
+                  return c.get(Calendar.DAY_OF_MONTH).toString() + " " + monthsUr[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR) +
+                      " عیسوی · " + hijriText(c) + " · " + bikramiText(c)
+              }
 
               private val clockRun = object : Runnable {
                   override fun run() {
@@ -1672,7 +1937,10 @@ jobs:
                   }
               }
 
-              private fun updateStatus() { statusClock?.text = "🕐 " + clockText() + " · " + dateText() }
+              private fun updateStatus() {
+                  statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
+                  statusDate?.text = fullDates()
+              }
 
               // پوری تحریر کے کل الفاظ اور حروف (کرسر سے پہلے اور بعد کا سارا متن)
               private fun updateCount() {
@@ -1686,18 +1954,30 @@ jobs:
               }
 
               private fun statusRow(): View = LinearLayout(this).apply {
-                  orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                  layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  orientation = LinearLayout.VERTICAL
                   setPadding(dp(6), dp(2), dp(6), dp(2))
+                  val top = LinearLayout(this@RahgirIME).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                      layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  }
+                  val open = View.OnClickListener { feedback(it); calY = 0; mode = 8; render() }
                   val a = TextView(this@RahgirIME).apply { textSize = 11f; setTextColor(cFg); maxLines = 1; if (!cnt) visibility = View.INVISIBLE }
                   val b = TextView(this@RahgirIME).apply {
                       textSize = 11f; setTextColor(cGold); maxLines = 1; gravity = Gravity.END
                       if (!clk) visibility = View.INVISIBLE
-                      setOnClickListener { feedback(it); calY = 0; mode = 8; render() }
+                      setOnClickListener(open)
                   }
-                  statusCounts = a; statusClock = b
-                  addView(a, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                  addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                  val d = TextView(this@RahgirIME).apply {
+                      textSize = 10f; setTextColor(cGold); maxLines = 2; gravity = Gravity.CENTER
+                      layoutDirection = View.LAYOUT_DIRECTION_RTL
+                      if (!clk) visibility = View.GONE
+                      setOnClickListener(open)
+                  }
+                  statusCounts = a; statusClock = b; statusDate = d
+                  top.addView(a, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                  top.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                  addView(top)
+                  addView(d, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                   updateStatus(); updateCount()
                   h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
               }
@@ -1719,11 +1999,11 @@ jobs:
                   val offset = first.get(Calendar.DAY_OF_WEEK) - 1
                   val days = first.getActualMaximum(Calendar.DAY_OF_MONTH)
                   val isThisMonth = now.get(Calendar.YEAR) == calY && now.get(Calendar.MONTH) == calM
-                  val title = monthsUr[calM] + " " + calY + (if (isThisMonth) "\n" + hijriText(now) else "")
+                  val title = monthsUr[calM] + " " + calY + (if (isThisMonth) "\n" + hijriText(now) + "\n" + bikramiText(now) else "")
                   root.addView(row(listOf(
                       smallBtn("ABC", 0.9f, 38, cAlt, cFg, 12f) { mode = 0; render() },
                       smallBtn("◀", 0.8f, 38, cAlt, cFg, 16f) { calM--; if (calM < 0) { calM = 11; calY-- }; render() },
-                      smallBtn(title, 2.6f, 38, cKey, cGold, 12f) { calToday(); render() },
+                      smallBtn(title, 2.6f, if (isThisMonth) 52 else 38, cKey, cGold, 11f) { calToday(); render() },
                       smallBtn("▶", 0.8f, 38, cAlt, cFg, 16f) { calM++; if (calM > 11) { calM = 0; calY++ }; render() },
                       smallBtn("آج", 0.9f, 38, cAcc, cAccFg, 12f) { calToday(); render() }
                   )))
@@ -1749,6 +2029,34 @@ jobs:
                           }
                       }))
                   }
+              }
+
+              // ---------- کیلکولیٹر ----------
+              private fun renderCalc() {
+                  val result = Calc.eval(calcExpr)
+                  root.addView(row(listOf(
+                      smallBtn("ABC", 0.9f, 44, cAlt, cFg, 12f) { mode = 0; render() },
+                      TextView(this).apply {
+                          text = (if (calcExpr.isEmpty()) "0" else calcExpr) + "\n= " + (result ?: "—")
+                          textSize = 15f; setTextColor(cGold); gravity = Gravity.CENTER_VERTICAL or Gravity.END; maxLines = 2
+                          setPadding(dp(8), 0, dp(8), 0); background = shape(cBar, cStroke, 8)
+                          layoutParams = LinearLayout.LayoutParams(0, dp(44), 4f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
+                      }
+                  )))
+                  fun key(l: String, bg: Int = cKey, fg: Int = cFg, act: () -> Unit) = smallBtn(l, 1f, 36, bg, fg, 17f, act)
+                  fun add(c: String) = key(c) { calcExpr += c; render() }
+                  fun op(c: String) = key(c, cAlt, cFg) { calcExpr += c; render() }
+                  root.addView(row(listOf(
+                      key("C", cAlt, cFg) { calcExpr = ""; render() }, op("("), op(")"),
+                      key("⌫", cAlt, cFg) { calcExpr = calcExpr.dropLast(1); render() }, op("÷"))))
+                  root.addView(row(listOf(add("7"), add("8"), add("9"), op("%"), op("×"))))
+                  root.addView(row(listOf(add("4"), add("5"), add("6"), add("."), op("−"))))
+                  root.addView(row(listOf(add("1"), add("2"), add("3"), add("0"), op("+"))))
+                  root.addView(row(listOf(
+                      key("=", cAcc, cAccFg) { if (result != null) { calcExpr = result; render() } },
+                      smallBtn("نتیجہ لکھیں", 1.5f, 36, cKey, cFg, 12f) { if (result != null) { put(result); mode = 0; render() } },
+                      smallBtn("حساب لکھیں", 1.5f, 36, cKey, cFg, 12f) { if (result != null) { put(calcExpr + " = " + result); mode = 0; render() } }
+                  )))
               }
 
               // ---------- مشترک پینل ----------
@@ -1802,7 +2110,14 @@ jobs:
                   })
                   cats[cat].second.forEach { ph ->
                       list.addView(phraseBtn(ph) { put(ph) }.apply {
-                          if (isMine) setOnLongClickListener { saveMine(mine() - ph); render(); true }
+                          if (isMine) setOnLongClickListener { v ->
+                              showMenu(v, listOf(
+                                  "⬆️ اوپر" to { val l = mine(); val i = l.indexOf(ph); if (i > 0) { l.removeAt(i); l.add(i - 1, ph); saveMine(l); render() } },
+                                  "✏️ ایڈٹ" to { saveMine(mine() - ph); put(ph); render() },
+                                  "🗑 حذف" to { saveMine(mine() - ph); render() }
+                              ))
+                              true
+                          }
                       })
                   }
                   addList(list)
@@ -1838,19 +2153,39 @@ jobs:
                   prefs.edit().putString("recent_emoji", l.joinToString(" ")).apply()
               }
 
+              private val emojiKw: List<Pair<String, String>> by lazy {
+                  EmojiKw.data.split("\n").mapNotNull { line ->
+                      val i = line.indexOf('|')
+                      if (i <= 0) null else line.substring(0, i) to line.substring(i + 1).lowercase()
+                  }
+              }
+
               private fun renderEmoji() {
                   val cats = listOf("🕘" to recentEmoji()) + emojiCats
-                  if (emojiSel >= cats.size) emojiSel = 1
-                  root.addView(chipRow(cats.map { it.first }, emojiSel) { i -> emojiSel = i; render() })
+                  if (emojiSel > cats.size) emojiSel = 1
+                  val searching = emojiSel == cats.size
+                  root.addView(chipRow(cats.map { it.first } + "🔍 تلاش", emojiSel) { i -> emojiSel = i; render() })
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-                  if (cats[emojiSel].second.isEmpty()) list.addView(note("ابھی کوئی حالیہ ایموجی نہیں۔ کوئی ایموجی استعمال کریں تو یہاں آ جائے گا۔"))
-                  cats[emojiSel].second.chunked(8).forEach { r ->
+                  var items: List<String> = if (searching) emptyList() else cats[emojiSel].second
+                  var q = ""
+                  if (searching) {
+                      q = (currentInputConnection?.getTextBeforeCursor(30, 0)?.toString().orEmpty()).takeLastWhile { it.isLetter() }.lowercase()
+                      if (q.isEmpty()) list.addView(note("پہلے ٹیکسٹ باکس میں لفظ لکھیں (مثلاً: دل، smile، دعا)، پھر 🔍 تلاش دبائیں۔"))
+                      else {
+                          items = emojiKw.filter { it.second.contains(q) }.map { it.first }.take(48)
+                          if (items.isEmpty()) list.addView(note("کوئی ایموجی نہیں ملا"))
+                      }
+                  } else if (items.isEmpty()) list.addView(note("ابھی کوئی حالیہ ایموجی نہیں۔ کوئی ایموجی استعمال کریں تو یہاں آ جائے گا۔"))
+                  items.chunked(8).forEach { r ->
                       list.addView(row(r.map { e ->
                           Button(this).apply {
                               text = e; textSize = 24f; isAllCaps = false; setBackgroundColor(Color.TRANSPARENT)
                               minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
                               layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
-                              setOnClickListener { put(e); addRecent(e) }
+                              setOnClickListener {
+                                  if (searching && q.isNotEmpty()) currentInputConnection?.deleteSurroundingText(q.length, 0)
+                                  put(e); addRecent(e)
+                              }
                           }
                       }))
                   }
@@ -2187,6 +2522,10 @@ jobs:
                   choiceRow(l, t("ایک ہاتھ کا موڈ", "One-handed mode"), t("کی بورڈ میں ⌨ کو دیر تک دبانے سے بھی بدلتا ہے۔", "Also changes by long-pressing ⌨ on the keyboard."), "one",
                       listOf(t("عام", "Off"), t("بایاں", "Left"), t("دایاں", "Right")), idx(3), 0)
                   switchRow(l, t("گھڑی اور تاریخ دکھائیں", "Show clock and date"), t("تاریخ پر ٹیپ کریں تو کیلنڈر کھلتا ہے۔", "Tap the date to open the calendar."), "clk", true)
+                  choiceRow(l, t("ہجری تاریخ میں فرق (دن)", "Hijri date adjustment (days)"),
+                      t("پاکستان میں چاند کی رویت سے ہجری تاریخ سعودی حساب سے عموماً ایک دن بعد ہوتی ہے؛ فرق نظر آئے تو −1 چنیں۔ عیسوی تاریخ اور وقت فون کی گھڑی سے آتے ہیں، جو انٹرنیٹ سے خود درست ہو جاتی ہے۔",
+                        "In Pakistan the Hijri date is often one day after the Saudi calculation; choose −1 if it looks ahead. Gregorian date and time come from the phone clock, which syncs with the network."),
+                      "hijriOff", listOf("−2", "−1", "0", "+1", "+2"), listOf(-2, -1, 0, 1, 2), 0)
                   switchRow(l, t("لکھے الفاظ کی گنتی دکھائیں", "Show word counter"), t("پوری تحریر کے کل الفاظ اور حروف۔", "Total words and characters of the whole text."), "cnt", true)
                   switchRow(l, t("نستعلیق فونٹ", "Nastaliq font"), t("حروف اور فقروں میں اردو نستعلیق۔", "Urdu Nastaliq on keys and phrases."), "nast", true)
                   val hasFont = try { assets.open("NotoNastaliqUrdu.ttf").close(); true } catch (e: Exception) { false }
@@ -2204,6 +2543,9 @@ jobs:
                   // ۵) ذہین ٹائپنگ
                   val w = card(t("🧠 ذہین ٹائپنگ", "🧠 Smart typing"), t("لکھتے وقت لفظ اور اگلے لفظ کی تجاویز۔", "Word and next-word suggestions while you type."))
                   switchRow(w, t("لفظ سیکھنا", "Learn my words"), t("آپ کے لکھے الفاظ تجاویز میں آتے ہیں۔ صرف اسی فون میں رہتے ہیں۔", "Words you type appear in suggestions. Kept on this phone only."), "learn", true)
+                  switchRow(w, t("خود درستی", "Auto-correct"), t("سپیس دبانے پر عام غلط املا درست ہو جاتا ہے (مثلاً انشااللہ ← ان شاء اللہ، teh ← the)۔", "Common misspellings are fixed when you press Space (e.g. teh → the)."), "autoFix", true)
+                  switchRow(w, t("جملے کے شروع پر خود بڑا حرف (انگریزی)", "Auto-capitalise (English)"), null, "autoCap", true)
+                  switchRow(w, t("دو بار سپیس = نقطہ", "Double space = full stop"), t("لفظ کے بعد دو بار سپیس دبائیں تو نقطہ اور سپیس لگ جاتی ہے۔", "Press Space twice after a word to get a full stop and a space."), "dblSpace", true)
                   action(w, t("ذاتی لغت صاف کریں", "Clear my dictionary")) { Dict.clear(prefs); say(t("صاف ہو گیا", "Cleared")) }
                   col.addView(w)
 
@@ -2234,7 +2576,10 @@ jobs:
                       t("• ↵ نئی سطر بناتا ہے؛ بھیجنے کا ➤ بٹن الگ ہے۔", "• ↵ adds a new line; the ➤ send button is separate."),
                       t("• سپیس کو دیر تک دبائیں: زبان بدل جاتی ہے۔ ⌨ کو دیر تک دبائیں: ایک ہاتھ کا موڈ۔", "• Long-press Space: switch language. Long-press ⌨: one-handed mode."),
                       t("• 📋 کلپ بورڈ: 50 تک کاپی کی چیزیں نمبر کے ساتھ؛ ٹیپ سے چپکائیں۔", "• 📋 Clipboard: up to 50 copied items, numbered; tap to paste."),
-                      t("• 📝 جملے: تیار جملے؛ 'میرے فقرے' میں اپنا لکھا محفوظ کریں۔", "• 📝 Phrases: ready sentences; save your own under 'My phrases'.")
+                      t("• 📝 جملے: تیار جملے؛ 'میرے فقرے' میں اپنا لکھا محفوظ کریں۔", "• 📝 Phrases: ready sentences; save your own under 'My phrases'."),
+                      t("• 🧮 کیلکولیٹر اور 📅 کیلنڈر اوپر کی پٹی میں ہیں؛ پٹی کو دائیں بائیں سرکائیں تو باقی بٹن ملتے ہیں۔", "• 🧮 Calculator and 📅 Calendar are on the toolbar; slide the toolbar sideways for more buttons."),
+                      t("• ↶ ↷ واپس/آگے: جن ایپس میں یہ سہولت ہو وہاں چلتے ہیں۔", "• ↶ ↷ Undo/Redo work in apps that support them."),
+                      t("• 'میرے فقرے' میں کسی فقرے کو دیر تک دبائیں: اوپر، ایڈٹ یا حذف۔", "• Long-press a phrase in 'My phrases': move up, edit or delete.")
                   ).forEach { g.addView(tv(it, 13f, false, INK)) }
                   col.addView(g)
 
