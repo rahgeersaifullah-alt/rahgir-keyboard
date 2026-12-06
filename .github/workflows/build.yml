@@ -93,7 +93,8 @@ jobs:
               </queries>
               <application
                   android:label="@string/app_name"
-                  android:icon="@drawable/ic_launcher"
+                  android:icon="@drawable/app_icon"
+                  android:roundIcon="@drawable/app_icon"
                   android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
 
                   <activity android:name=".MainActivity" android:exported="true">
@@ -705,6 +706,42 @@ jobs:
               fun clear(p: SharedPreferences) { load(p); loadPairs(p); map.clear(); pairs.clear(); save(p); savePairs(p) }
           }
           EOF
+          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/Haptics.kt)
+          cat > proj/app/src/main/java/com/rahgir/keyboard/Haptics.kt <<'EOF'
+          package com.rahgir.keyboard
+
+          import android.os.Build
+          import android.os.VibrationEffect
+          import android.os.Vibrator
+
+          // وائبریشن کے چار انداز اور چار درجے
+          object Haptics {
+              // style: 0 صاف ٹک، 1 دہری ٹک، 2 گہری گونج، 3 نرم لہر | level: 0 بند، 1 ہلکی، 2 درمیانی، 3 تیز
+              fun play(v: Vibrator?, style: Int, level: Int) {
+                  if (v == null || level == 0) return
+                  val scale = when (level) { 1 -> 0.3f; 2 -> 0.6f; else -> 1f }
+                  fun a(x: Int) = (x * scale).toInt().coerceIn(1, 255)
+                  try {
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          val e = when (style) {
+                              1 -> VibrationEffect.createWaveform(longArrayOf(0, 10, 45, 10), intArrayOf(0, a(255), 0, a(255)), -1)
+                              2 -> VibrationEffect.createOneShot(40L, a(120))
+                              3 -> VibrationEffect.createWaveform(longArrayOf(0, 8, 8, 14, 8, 22), intArrayOf(0, a(60), 0, a(140), 0, a(255)), -1)
+                              else -> VibrationEffect.createOneShot(14L, a(255))
+                          }
+                          v.vibrate(e)
+                      } else {
+                          when (style) {
+                              1 -> v.vibrate(longArrayOf(0, 10, 45, 10), -1)
+                              2 -> v.vibrate(40L)
+                              3 -> v.vibrate(longArrayOf(0, 8, 8, 14, 8, 22), -1)
+                              else -> v.vibrate(14L)
+                          }
+                      }
+                  } catch (e: Exception) {}
+              }
+          }
+          EOF
           mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/RahgirIME.kt)
           cat > proj/app/src/main/java/com/rahgir/keyboard/RahgirIME.kt <<'EOF'
           package com.rahgir.keyboard
@@ -797,6 +834,9 @@ jobs:
               private var cat = 0
               private var emojiSel = 1
               private var snd = false
+              private var vibStyle = 0
+              private var bgBmp: Bitmap? = null
+              private var bgStamp = 0L
               private var vibLvl = 1               // 0 بند، 1 ہلکی، 2 درمیانی، 3 تیز
               private var sndType = 0              // 0 بند، 1 نرم، 2 درمیانی، 3 ٹِک
               private var sndVol = 1
@@ -951,15 +991,7 @@ jobs:
                   try { t.stop(); t.reloadStaticData(); t.play() } catch (e: Exception) {}
               }
 
-              private fun buzz() {
-                  if (vibLvl == 0) return
-                  val v = vibrator ?: return
-                  val ms = when (vibLvl) { 1 -> 8L; 2 -> 16L; else -> 30L }
-                  val amp = when (vibLvl) { 1 -> 70; 2 -> 140; else -> 255 }
-                  try {
-                      if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, amp)) else v.vibrate(ms)
-                  } catch (e: Exception) {}
-              }
+              private fun buzz() { Haptics.play(vibrator, vibStyle, vibLvl) }
 
               private fun feedback(v: View) { buzz(); playClick() }
 
@@ -967,6 +999,7 @@ jobs:
                   dark = prefs.getBoolean("dark", true)
                   kh = prefs.getInt("kh", 44)
                   vib = prefs.getBoolean("vib", true)
+                  vibStyle = prefs.getInt("vibStyle", 0)
                   snd = prefs.getBoolean("snd", false)
                   vibLvl = if (prefs.contains("vibLvl")) prefs.getInt("vibLvl", 1) else if (vib) 1 else 0
                   sndType = prefs.getInt("sndType", if (snd) 2 else 0)
@@ -1319,6 +1352,17 @@ jobs:
                   titleView = null; titleCol = null; subBox = null; logoView = null
                   root.removeAllViews()
                   root.setBackgroundColor(cBg)
+                  try {
+                      val bgf = File(filesDir, "kb_bg.jpg")
+                      if (bgf.exists()) {
+                          if (bgBmp == null || bgStamp != bgf.lastModified()) { bgBmp = BitmapFactory.decodeFile(bgf.path); bgStamp = bgf.lastModified() }
+                          bgBmp?.let { b ->
+                              root.background = android.graphics.drawable.LayerDrawable(arrayOf(
+                                  android.graphics.drawable.BitmapDrawable(resources, b),
+                                  ColorDrawable((cBg and 0x00FFFFFF) or (0xCC shl 24))))
+                          }
+                      } else bgBmp = null
+                  } catch (e: Exception) {}
                   val extra = if (one == 0) 0 else (resources.displayMetrics.widthPixels * 0.2f).toInt()
                   root.setPadding(dp(4) + (if (one == 2) extra else 0), dp(4), dp(4) + (if (one == 1) extra else 0), dp(4))
                   // اوپر کی پٹی: لوگو + (بدلتا نام یا لفظ تجاویز) + اردو / English / سرائیکی کے تین بٹن
@@ -1342,14 +1386,14 @@ jobs:
                   }
               }
 
+              // زبان کے تین چھوٹے بٹن (جگہ کم لیتے ہیں تاکہ نام پورا نظر آئے)
               private fun pill(t: String, on: Boolean, onClick: () -> Unit) = Button(this).apply {
-                  text = t; textSize = 12f; isAllCaps = false; minWidth = 0; minimumWidth = 0
-                  setPadding(dp(7), 0, dp(7), 0)
+                  text = t; textSize = 11f; isAllCaps = false; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+                  setPadding(dp(5), 0, dp(5), 0)
                   setTextColor(if (on) cAccFg else cFg)
-                  background = shape(if (on) cAcc else cKey, if (on) cAcc else cStroke, 18)
-                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { setMargins(dp(2), 0, dp(2), 0) }
+                  background = shape(if (on) cAcc else cKey, if (on) cAcc else cStroke, 16)
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply { setMargins(dp(1), 0, dp(1), 0) }
                   setOnClickListener { onClick() }
-                  if (hasUrdu(t)) nq(this, 13f)
               }
 
               // اپنی تصویر ہو تو وہ دکھتی ہے، اور ہر چوتھی تبدیلی پر راہگیر کا لوگو آ جاتا ہے
@@ -1900,227 +1944,392 @@ jobs:
           import android.content.Context
           import android.content.Intent
           import android.content.IntentFilter
+          import android.content.SharedPreferences
           import android.content.pm.PackageInstaller
-          import android.net.Uri
-          import android.os.Build
-          import android.os.VibrationEffect
-          import android.os.Vibrator
-          import org.json.JSONObject
-          import java.net.HttpURLConnection
-          import java.net.URL
+          import android.content.pm.PackageManager
           import android.graphics.Bitmap
           import android.graphics.BitmapFactory
-          import java.io.File
           import android.graphics.Color
           import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.net.Uri
+          import android.os.Build
           import android.os.Bundle
+          import android.os.Vibrator
           import android.provider.Settings
-          import android.view.Gravity
-          import android.view.View
-          import android.view.inputmethod.InputMethodManager
           import android.text.Editable
           import android.text.InputType
           import android.text.TextWatcher
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.view.inputmethod.InputMethodManager
           import android.widget.Button
           import android.widget.EditText
+          import android.widget.ImageView
           import android.widget.LinearLayout
           import android.widget.ScrollView
           import android.widget.Switch
-          import android.widget.Toast
           import android.widget.TextView
+          import android.widget.Toast
+          import org.json.JSONObject
+          import java.io.File
+          import java.net.HttpURLConnection
+          import java.net.URL
 
           class MainActivity : Activity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  val d = resources.displayMetrics.density
-                  fun dp(v: Int) = (v * d).toInt()
+              private lateinit var prefs: SharedPreferences
+              private var ur = true
+              private var installRcv: BroadcastReceiver? = null
+              private var updUrl: String? = null
+              private var updStatus: TextView? = null
+              private var updInstall: Button? = null
+              private var updBrowser: Button? = null
+              private var step1: TextView? = null
+              private var step2: TextView? = null
+              private val repo = "rahgeersaifullah-alt/rahgir-keyboard"
+              private val INSTALL_ACTION = "com.rahgir.keyboard.INSTALL_RESULT"
 
-                  val col = LinearLayout(this).apply {
+              private val BG = Color.parseColor("#EEF2F6")
+              private val INK = Color.parseColor("#0F172A")
+              private val SUB = Color.parseColor("#475569")
+              private val ACC = Color.parseColor("#0F5C63")
+              private val GOLD = Color.parseColor("#E8C46A")
+
+              private fun t(u: String, e: String) = if (ur) u else e
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+              private fun say(m: String) = runOnUiThread { Toast.makeText(this, m, Toast.LENGTH_LONG).show() }
+
+              // ---------- چھوٹے ٹکڑے ----------
+              private fun rounded(c: Int, r: Int, stroke: String? = null) = GradientDrawable().apply {
+                  setColor(c); cornerRadius = dp(r).toFloat()
+                  if (stroke != null) setStroke(dp(1), Color.parseColor(stroke))
+              }
+
+              private fun tv(text: String, size: Float, bold: Boolean = false, color: Int = INK) = TextView(this).apply {
+                  this.text = text; textSize = size; setTextColor(color)
+                  if (bold) setTypeface(null, Typeface.BOLD)
+                  setPadding(0, 0, 0, dp(6))
+              }
+
+              private fun card(title: String, desc: String? = null): LinearLayout {
+                  val c = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      layoutDirection = View.LAYOUT_DIRECTION_RTL
-                      setPadding(dp(20), dp(36), dp(20), dp(24))
+                      setPadding(dp(14), dp(12), dp(14), dp(10))
+                      background = rounded(Color.WHITE, 16, "#D5DEE8")
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                          .apply { setMargins(0, dp(10), 0, 0) }
                   }
-                  fun label(t: String, size: Float, bold: Boolean = false) = TextView(this).apply {
-                      text = t; textSize = size
-                      setTextColor(Color.parseColor("#17243A"))
-                      if (bold) setTypeface(null, Typeface.BOLD)
-                      setPadding(0, 0, 0, dp(14))
-                  }
-                  fun button(t: String, onClick: () -> Unit) = Button(this).apply {
-                      text = t; textSize = 17f
+                  c.addView(tv(title, 17f, true, ACC))
+                  if (desc != null) c.addView(tv(desc, 12.5f, false, SUB))
+                  return c
+              }
+
+              private fun action(p: LinearLayout, text: String, primary: Boolean = false, onClick: () -> Unit): Button {
+                  val b = Button(this).apply {
+                      this.text = text; textSize = 14f; isAllCaps = false
+                      setTextColor(if (primary) Color.WHITE else ACC)
+                      background = rounded(if (primary) ACC else Color.parseColor("#E6F0F1"), 12)
+                      minHeight = 0; minimumHeight = dp(44)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                          .apply { setMargins(0, dp(3), 0, dp(3)) }
                       setOnClickListener { onClick() }
                   }
+                  p.addView(b)
+                  return b
+              }
 
-                  col.addView(label("RAHGEER KEYBOARD", 26f, true))
-                  col.addView(label("ہر زبان، ہر لفظ، ہر احساس۔\nاردو · English · سرائیکی", 16f))
-                  val updLabel = label("ورژن چیک ہو رہا ہے…", 14f)
-                  val updBtn = Button(this).apply {
-                      text = "اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں"; visibility = View.GONE
-                      setOnClickListener { installUpdate() }
+              private fun sub(p: LinearLayout, text: String) = p.addView(tv(text, 12f, false, SUB))
+
+              private fun switchRow(p: LinearLayout, title: String, hint: String?, key: String, def: Boolean) {
+                  p.addView(Switch(this).apply {
+                      text = title; textSize = 15f; setTextColor(INK); isChecked = prefs.getBoolean(key, def)
+                      setPadding(0, dp(4), 0, dp(2))
+                      setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
+                  })
+                  if (hint != null) sub(p, hint)
+              }
+
+              // چنے ہوئے آپشن کا رنگ نمایاں رہتا ہے
+              private fun choiceRow(p: LinearLayout, title: String, hint: String?, key: String, names: List<String>,
+                                    values: List<Int>, def: Int, onPick: ((Int) -> Unit)? = null) {
+                  p.addView(tv(title, 14f, true))
+                  val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                  val btns = ArrayList<Button>()
+                  fun paint() {
+                      val cur = prefs.getInt(key, def)
+                      btns.forEachIndexed { i, b ->
+                          val on = values[i] == cur
+                          b.background = rounded(if (on) ACC else Color.parseColor("#E6EAEE"), 10)
+                          b.setTextColor(if (on) Color.WHITE else INK)
+                      }
                   }
-                  col.addView(label("اپ ڈیٹ", 17f, true))
-                  col.addView(updLabel)
-                  col.addView(updBtn)
-                  col.addView(Button(this).apply { text = "نیا ورژن دیکھیں"; setOnClickListener { checkUpdate(updLabel, updBtn) } })
-                  col.addView(label("اگر انسٹال میں پرانے ورژن سے ٹکراؤ (conflict) کی خرابی آئے تو پرانی ایپ ایک بار ہٹا کر انسٹال کریں؛ اس کے بعد اپ ڈیٹ اسی ایپ سے ہوتے رہیں گے۔", 12f))
+                  names.forEachIndexed { i, n ->
+                      val b = Button(this).apply {
+                          text = n; textSize = 12.5f; isAllCaps = false
+                          minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = dp(40); setPadding(dp(2), 0, dp(2), 0)
+                          layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(2), 0, dp(2), 0) }
+                          setOnClickListener { prefs.edit().putInt(key, values[i]).apply(); paint(); onPick?.invoke(values[i]) }
+                      }
+                      btns.add(b); row.addView(b)
+                  }
+                  paint()
+                  p.addView(row)
+                  if (hint != null) sub(p, hint)
+                  p.addView(View(this), LinearLayout.LayoutParams(1, dp(6)))
+              }
+
+              private fun idx(n: Int) = (0 until n).toList()
+
+              // ---------- بنیادی ----------
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  prefs = getSharedPreferences("rahgir", MODE_PRIVATE)
+                  ur = prefs.getString("ui_lang", "ur") == "ur"
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutDirection = if (ur) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                      setPadding(dp(14), dp(14), dp(14), dp(28))
+                  }
+
+                  // اوپر کی پٹی: لوگو، نام، ایپ کی زبان
+                  col.addView(LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                      setPadding(dp(12), dp(12), dp(12), dp(12))
+                      background = rounded(Color.parseColor("#0B1424"), 18)
+                      addView(ImageView(this@MainActivity).apply {
+                          setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP
+                          background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.WHITE); setStroke(dp(2), GOLD) }
+                          clipToOutline = true
+                      }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { setMargins(dp(2), 0, dp(10), 0) })
+                      addView(LinearLayout(this@MainActivity).apply {
+                          orientation = LinearLayout.VERTICAL
+                          addView(TextView(this@MainActivity).apply { text = "RAHGEER KEYBOARD"; textSize = 17f; setTypeface(null, Typeface.BOLD); setTextColor(GOLD) })
+                          addView(TextView(this@MainActivity).apply {
+                              text = t("ہر زبان، ہر لفظ، ہر احساس۔", "Every language, every word, every feeling."); textSize = 12f; setTextColor(Color.parseColor("#C9D6E3"))
+                          })
+                      }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                      addView(LinearLayout(this@MainActivity).apply {
+                          orientation = LinearLayout.VERTICAL
+                          listOf("اردو" to "ur", "English" to "en").forEach { (n, c) ->
+                              addView(Button(this@MainActivity).apply {
+                                  text = n; textSize = 11f; isAllCaps = false; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = dp(30)
+                                  setPadding(dp(8), 0, dp(8), 0)
+                                  val on = (c == "ur") == ur
+                                  setTextColor(if (on) Color.BLACK else Color.WHITE)
+                                  background = rounded(if (on) GOLD else Color.parseColor("#26344D"), 10)
+                                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(1), 0, dp(1)) }
+                                  setOnClickListener { prefs.edit().putString("ui_lang", c).apply(); recreate() }
+                              })
+                          }
+                      })
+                  })
+
+                  // ۱) شروع کیسے کریں
+                  val s = card(t("🚀 شروع کیسے کریں", "🚀 Getting started"),
+                      t("صرف دو قدم۔ جو قدم مکمل ہو جائے اس کے آگے ✅ آ جاتا ہے۔", "Only two steps. A ✅ appears when a step is done."))
+                  step1 = tv("", 14f, true); s.addView(step1)
+                  action(s, t("کی بورڈ چالو کریں (فہرست میں راہگیر آن کریں)", "Turn keyboard on (enable Rahgeer in the list)"), true) {
+                      startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                  }
+                  step2 = tv("", 14f, true); s.addView(step2)
+                  action(s, t("کی بورڈ منتخب کریں", "Choose the keyboard"), true) {
+                      (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+                  }
+                  s.addView(tv(t("نیچے خانے میں ٹائپ کر کے آزمائیں:", "Try typing in the box below:"), 13f, false, SUB))
+                  s.addView(EditText(this).apply {
+                      hint = t("یہاں آزمائیں", "Try it here"); textSize = 18f; minLines = 3; gravity = Gravity.TOP or Gravity.START
+                  })
+                  col.addView(s)
+
+                  // ۲) اپ ڈیٹ
+                  val u = card(t("⬆️ اپ ڈیٹ", "⬆️ Updates"),
+                      t("نیا ورژن آئے تو یہیں سے انسٹال ہو جاتا ہے؛ کہیں اور جانے کی ضرورت نہیں۔", "When a new version is out, install it right here."))
+                  updStatus = tv(t("ورژن چیک ہو رہا ہے…", "Checking…"), 14f)
+                  u.addView(updStatus)
+                  updInstall = action(u, t("اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں", "Download and install update"), true) { installUpdate() }.apply { visibility = View.GONE }
+                  updBrowser = action(u, t("براؤزر سے ڈاؤن لوڈ کریں (متبادل)", "Download with browser (alternative)")) {
+                      updUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                  }.apply { visibility = View.GONE }
+                  action(u, t("نیا ورژن دیکھیں", "Check for update")) { checkUpdate() }
+                  sub(u, t("اگر انسٹال پر دستخط/ٹکراؤ کی خرابی آئے تو پرانی ایپ ایک بار ہٹا کر انسٹال کریں؛ اس کے بعد اپ ڈیٹ یہیں سے ہوتے رہیں گے۔",
+                      "If installing fails with a signature/conflict error, uninstall the old app once and install again; after that updates work from here."))
+                  col.addView(u)
+
+                  // ۳) ٹائپنگ کا احساس
+                  val f = card(t("📳 ٹائپنگ کا احساس", "📳 Typing feel"),
+                      t("ہر آپشن پر ٹیپ کر کے چنیں؛ چنا ہوا آپشن گہرے رنگ میں نظر آتا ہے۔", "Tap an option to choose it; the chosen one is highlighted."))
+                  choiceRow(f, t("وائبریشن کی شدت", "Vibration strength"), t("چنتے ہی محسوس ہو جاتی ہے۔", "You feel it right away."), "vibLvl",
+                      listOf(t("بند", "Off"), t("ہلکی", "Light"), t("درمیانی", "Medium"), t("تیز", "Strong")), idx(4), 1) { testVib() }
+                  choiceRow(f, t("وائبریشن کا انداز", "Vibration style"), t("چار انداز: جو پسند آئے لگا لیں۔", "Four styles: pick the one you like."), "vibStyle",
+                      listOf(t("صاف ٹک", "Tick"), t("دہری ٹک", "Double"), t("گہری گونج", "Deep"), t("نرم لہر", "Wave")), idx(4), 0) { testVib() }
+                  choiceRow(f, t("کلید کی آواز", "Key sound"), null, "sndType",
+                      listOf(t("بند", "Off"), t("نرم", "Soft"), t("درمیانی", "Medium"), t("ٹِک", "Tick")), idx(4), 0)
+                  choiceRow(f, t("آواز کی بلندی", "Sound volume"), null, "sndVol",
+                      listOf(t("کم", "Low"), t("درمیانی", "Medium"), t("زیادہ", "High")), idx(3), 1)
+                  switchRow(f, t("دبانے پر کلید کا رنگ بدلے", "Key changes colour when pressed"),
+                      t("پتا چلتا ہے کہ کون سی کلید دب گئی۔", "Shows which key was pressed."), "flash", true)
+                  col.addView(f)
+
+                  // ۴) شکل و صورت
+                  val l = card(t("🎨 شکل و صورت", "🎨 Look"), t("رنگ، بٹنوں کی شکل، تصویریں اور فونٹ۔", "Colours, key shapes, pictures and font."))
+                  switchRow(l, t("ڈارک تھیم", "Dark theme"), t("بند کریں تو لائٹ تھیم لگ جاتی ہے۔", "Turn off for the light theme."), "dark", true)
+                  choiceRow(l, t("نمایاں رنگ", "Accent colour"), t("انٹر کی اور فعال بٹنوں کا رنگ۔", "Colour of the Enter key and active buttons."), "accent",
+                      listOf(t("سبز", "Green"), t("نیلا", "Blue"), t("جامنی", "Purple"), t("سرخ", "Red")), idx(4), 0)
+                  choiceRow(l, t("کلیدوں کی اونچائی", "Key height"), null, "kh",
+                      listOf(t("چھوٹی", "Small"), t("درمیانی", "Medium"), t("بڑی", "Large")), listOf(40, 44, 50), 44)
+                  choiceRow(l, t("کلید کے کنارے", "Key corners"), null, "krI",
+                      listOf(t("چوکور", "Square"), t("گول", "Round"), t("بہت گول", "Very round")), idx(3), 1)
+                  choiceRow(l, t("کلید کا انداز", "Key style"), null, "kgI",
+                      listOf(t("سادہ", "Flat"), t("گریڈینٹ", "Gradient")), idx(2), 0)
+                  choiceRow(l, t("کلید کی لکیر", "Key outline"), null, "kbI",
+                      listOf(t("بغیر", "None"), t("پتلی", "Thin"), t("موٹی", "Thick")), idx(3), 1)
+                  choiceRow(l, t("ایک ہاتھ کا موڈ", "One-handed mode"), t("کی بورڈ میں ⌨ کو دیر تک دبانے سے بھی بدلتا ہے۔", "Also changes by long-pressing ⌨ on the keyboard."), "one",
+                      listOf(t("عام", "Off"), t("بایاں", "Left"), t("دایاں", "Right")), idx(3), 0)
+                  switchRow(l, t("گھڑی اور تاریخ دکھائیں", "Show clock and date"), t("تاریخ پر ٹیپ کریں تو کیلنڈر کھلتا ہے۔", "Tap the date to open the calendar."), "clk", true)
+                  switchRow(l, t("لکھے الفاظ کی گنتی دکھائیں", "Show word counter"), t("پوری تحریر کے کل الفاظ اور حروف۔", "Total words and characters of the whole text."), "cnt", true)
+                  switchRow(l, t("نستعلیق فونٹ", "Nastaliq font"), t("حروف اور فقروں میں اردو نستعلیق۔", "Urdu Nastaliq on keys and phrases."), "nast", true)
+                  val hasFont = try { assets.open("NotoNastaliqUrdu.ttf").close(); true } catch (e: Exception) { false }
+                  sub(l, if (hasFont) t("فونٹ: موجود ہے ✓", "Font: installed ✓") else t("فونٹ: موجود نہیں (بلڈ کے وقت ڈاؤن لوڈ نہ ہو سکا)", "Font: not installed (download failed at build time)"))
+                  l.addView(tv(t("اپنی تصویر (لوگو کی جگہ)", "Your photo (in place of the logo)"), 14f, true))
+                  sub(l, t("لگائیں تو کی بورڈ کے لوگو کی جگہ دکھے گی، اور کچھ دیر بعد راہگیر کا لوگو بھی آئے گا۔", "It shows in place of the logo; the Rahgeer logo appears now and then."))
+                  action(l, t("اپنی تصویر چنیں", "Choose your photo")) { pickImage(77) }
+                  action(l, t("تصویر ہٹائیں (صرف راہگیر کا لوگو)", "Remove photo (Rahgeer logo only)")) { File(filesDir, "user_logo.jpg").delete(); say(t("ہٹا دی گئی", "Removed")) }
+                  l.addView(tv(t("کی بورڈ کا پس منظر", "Keyboard background"), 14f, true))
+                  sub(l, t("اپنی تصویر پس منظر میں لگائیں؛ بٹن صاف نظر آتے رہتے ہیں۔", "Put your picture behind the keys; keys stay readable."))
+                  action(l, t("پس منظر کی تصویر چنیں", "Choose background picture")) { pickImage(78) }
+                  action(l, t("پس منظر ہٹائیں", "Remove background")) { File(filesDir, "kb_bg.jpg").delete(); say(t("ہٹا دیا گیا", "Removed")) }
+                  col.addView(l)
+
+                  // ۵) ذہین ٹائپنگ
+                  val w = card(t("🧠 ذہین ٹائپنگ", "🧠 Smart typing"), t("لکھتے وقت لفظ اور اگلے لفظ کی تجاویز۔", "Word and next-word suggestions while you type."))
+                  switchRow(w, t("لفظ سیکھنا", "Learn my words"), t("آپ کے لکھے الفاظ تجاویز میں آتے ہیں۔ صرف اسی فون میں رہتے ہیں۔", "Words you type appear in suggestions. Kept on this phone only."), "learn", true)
+                  action(w, t("ذاتی لغت صاف کریں", "Clear my dictionary")) { Dict.clear(prefs); say(t("صاف ہو گیا", "Cleared")) }
+                  col.addView(w)
+
+                  // ۶) AI
+                  val a = card(t("✨ AI مدد (اختیاری)", "✨ AI help (optional)"),
+                      t("چالو کرنے پر AI بٹن دبانے کے وقت صرف وہی لکھا ہوا متن آپ کی اپنی API کلید سے Anthropic کو بھیجا جاتا ہے۔ عام ٹائپنگ آف لائن رہتی ہے۔",
+                        "When on, only the text you select/typed is sent to Anthropic with your own API key, and only when you press the AI button. Normal typing stays offline."))
+                  switchRow(a, t("AI مدد کی اجازت", "Allow AI help"), null, "ai_on", false)
+                  a.addView(EditText(this).apply {
+                      hint = "Anthropic API key"
+                      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                      setText(prefs.getString("ai_key", ""))
+                      addTextChangedListener(object : TextWatcher {
+                          override fun afterTextChanged(e: Editable?) { prefs.edit().putString("ai_key", e?.toString()?.trim()).apply() }
+                          override fun beforeTextChanged(x: CharSequence?, p: Int, q: Int, r: Int) {}
+                          override fun onTextChanged(x: CharSequence?, p: Int, q: Int, r: Int) {}
+                      })
+                  })
+                  col.addView(a)
+
+                  // ۷) استعمال کے مشورے
+                  val g = card(t("💡 استعمال کے مشورے", "💡 Tips"))
+                  listOf(
+                      t("• لوگو دبائیں: اوپر کے بٹن، گھڑی اور الفاظ کی گنتی کھلتے ہیں۔", "• Tap the logo: shows the toolbar, clock and word counter."),
+                      t("• کسی حرف کو دیر تک دبائیں: اس کی دوسری شکلیں (آ، أ، ۓ…) آتی ہیں۔", "• Long-press a letter: shows its variants."),
+                      t("• ⇆: اردو/سرائیکی کے باقی حروف۔ اسی صفحے پر ﷺ، ؓ، ؒ اور اعراب کا بٹن ہے۔", "• ⇆: remaining Urdu/Saraiki letters, plus ﷺ ؓ ؒ and the harakat (diacritics) button."),
+                      t("• انگریزی میں ⇧: ایک بار = ایک بڑا حرف، دو بار = سب بڑے (⇪)، تین بار = بند۔", "• English ⇧: once = one capital, twice = caps lock (⇪), three times = off."),
+                      t("• ↵ نئی سطر بناتا ہے؛ بھیجنے کا ➤ بٹن الگ ہے۔", "• ↵ adds a new line; the ➤ send button is separate."),
+                      t("• سپیس کو دیر تک دبائیں: زبان بدل جاتی ہے۔ ⌨ کو دیر تک دبائیں: ایک ہاتھ کا موڈ۔", "• Long-press Space: switch language. Long-press ⌨: one-handed mode."),
+                      t("• 📋 کلپ بورڈ: 50 تک کاپی کی چیزیں نمبر کے ساتھ؛ ٹیپ سے چپکائیں۔", "• 📋 Clipboard: up to 50 copied items, numbered; tap to paste."),
+                      t("• 📝 جملے: تیار جملے؛ 'میرے فقرے' میں اپنا لکھا محفوظ کریں۔", "• 📝 Phrases: ready sentences; save your own under 'My phrases'.")
+                  ).forEach { g.addView(tv(it, 13f, false, INK)) }
+                  col.addView(g)
+
+                  // ۸) پرائیویسی
+                  val pv = card(t("🔒 پرائیویسی", "🔒 Privacy"))
+                  pv.addView(tv(t("• عام ٹائپنگ مکمل آف لائن ہے؛ کچھ بھی کہیں نہیں بھیجا جاتا۔\n• پاس ورڈ کے خانوں کا متن نہ سیکھا جاتا ہے نہ کلپ بورڈ میں رکھا جاتا ہے۔\n• ذاتی لغت اور کلپ بورڈ صرف اسی فون میں رہتے ہیں؛ جب چاہیں صاف کریں۔\n• آواز سے ٹائپنگ Android کی آواز پہچاننے کی سروس استعمال کرتی ہے (عموماً گوگل کی، اور وہ انٹرنیٹ مانگ سکتی ہے)۔\n• AI صرف آپ کی اجازت اور کلید کے بعد، اور صرف AI بٹن دبانے پر متن بھیجتا ہے۔",
+                      "• Normal typing is fully offline; nothing is sent anywhere.\n• Text in password fields is never learned or kept in the clipboard.\n• Your dictionary and clipboard stay on this phone only; clear them any time.\n• Voice typing uses Android's speech service (usually Google's, may need internet).\n• AI sends text only after your permission and key, and only when you press the AI button."), 13f))
+                  col.addView(pv)
+
+                  setContentView(ScrollView(this).apply { setBackgroundColor(BG); addView(col) })
+
                   installRcv = object : BroadcastReceiver() {
                       override fun onReceive(c: Context, i: Intent) {
                           when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
                               PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                                  @Suppress("DEPRECATION") val a = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                                  if (a != null) { a.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(a) }
+                                  @Suppress("DEPRECATION") val x = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                                  if (x != null) { x.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(x) }
                               }
-                              PackageInstaller.STATUS_SUCCESS -> say("اپ ڈیٹ مکمل ہو گیا")
-                              else -> say("انسٹال نہیں ہو سکا: " + (i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""))
+                              PackageInstaller.STATUS_SUCCESS -> status(t("اپ ڈیٹ مکمل ہو گیا ✓", "Update installed ✓"))
+                              PackageInstaller.STATUS_FAILURE_ABORTED -> status(t("انسٹال منسوخ کر دیا گیا۔", "Installation cancelled."))
+                              else -> {
+                                  val m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+                                  val conflict = m.contains("INCOMPATIBLE", true) || m.contains("signature", true) || m.contains("conflict", true)
+                                  status(if (conflict) t("پرانی ایپ کے دستخط مختلف ہیں۔ پرانی ایپ ایک بار ہٹا کر انسٹال کریں، پھر اپ ڈیٹ یہیں سے چلیں گے۔\n(", "The old app has a different signature. Uninstall the old app once and install again; later updates will work here.\n(") + m + ")"
+                                         else t("انسٹال نہیں ہو سکا: ", "Install failed: ") + m)
+                                  runOnUiThread { updBrowser?.visibility = if (updUrl != null) View.VISIBLE else View.GONE }
+                              }
                           }
                       }
                   }
                   if (Build.VERSION.SDK_INT >= 33) registerReceiver(installRcv, IntentFilter(INSTALL_ACTION), Context.RECEIVER_NOT_EXPORTED)
                   else registerReceiver(installRcv, IntentFilter(INSTALL_ACTION))
-                  checkUpdate(updLabel, updBtn)
-
-                  col.addView(label("پہلی بار استعمال کے لیے دو قدم:", 17f, true))
-                  col.addView(button("۱۔ کی بورڈ چالو کریں") {
-                      startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                  })
-                  col.addView(label("کھلنے والی فہرست میں \"راہگیر کی بورڈ\" کا بٹن آن کریں۔", 14f))
-                  col.addView(button("۲۔ کی بورڈ منتخب کریں") {
-                      (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
-                  })
-                  val prefs = getSharedPreferences("rahgir", MODE_PRIVATE)
-                  col.addView(label("ترتیبات", 17f, true))
-                  col.addView(Switch(this).apply {
-                      text = "ڈارک تھیم"; textSize = 17f; isChecked = prefs.getBoolean("dark", true)
-                      setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("dark", v).apply() }
-                  })
-                  col.addView(label("کلیدوں کی اونچائی:", 14f))
-                  col.addView(LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      listOf("چھوٹی" to 40, "درمیانی" to 44, "بڑی" to 50).forEach { (n, v) ->
-                          addView(Button(this@MainActivity).apply {
-                              text = n
-                              setOnClickListener {
-                                  prefs.edit().putInt("kh", v).apply()
-                                  Toast.makeText(this@MainActivity, "محفوظ ہو گیا", Toast.LENGTH_SHORT).show()
-                              }
-                          }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                      }
-                  })
-                  fun choice(title: String, key: String, names: List<String>, onPick: ((Int) -> Unit)? = null) {
-                      col.addView(label(title, 14f))
-                      col.addView(LinearLayout(this).apply {
-                          orientation = LinearLayout.HORIZONTAL
-                          names.forEachIndexed { i, n ->
-                              addView(Button(this@MainActivity).apply {
-                                  text = n
-                                  setOnClickListener {
-                                      prefs.edit().putInt(key, i).apply(); onPick?.invoke(i)
-                                      Toast.makeText(this@MainActivity, "محفوظ ہو گیا", Toast.LENGTH_SHORT).show()
-                                  }
-                              }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                          }
-                      })
-                  }
-                  fun toggle(title: String, key: String, def: Boolean) = col.addView(Switch(this).apply {
-                      text = title; textSize = 17f; isChecked = prefs.getBoolean(key, def)
-                      setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
-                  })
-                  col.addView(label("آپ کی تصویر", 17f, true))
-                  col.addView(label("اپنی تصویر لگائیں تو وہ کی بورڈ کے لوگو کی جگہ دکھے گی، اور کچھ کچھ دیر بعد راہگیر کا لوگو بھی آئے گا۔", 13f))
-                  col.addView(Button(this).apply {
-                      text = "اپنی تصویر چنیں"
-                      setOnClickListener { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 77) }
-                  })
-                  col.addView(Button(this).apply {
-                      text = "تصویر ہٹائیں (صرف راہگیر کا لوگو)"
-                      setOnClickListener {
-                          File(filesDir, "user_logo.jpg").delete()
-                          Toast.makeText(this@MainActivity, "ہٹا دی گئی", Toast.LENGTH_SHORT).show()
-                      }
-                  })
-                  col.addView(label("انداز اور آرام", 17f, true))
-                  choice("نمایاں رنگ (انٹر کی اور فعال بٹن):", "accent", listOf("سبز", "نیلا", "جامنی", "سرخ"))
-                  choice("ایک ہاتھ کا موڈ (کی بورڈ کے ⌨ بٹن کو دیر تک دبا کر بھی بدلتا ہے):", "one", listOf("عام", "بایاں", "دایاں"))
-                  choice("وائبریشن کی شدت (چن کر محسوس کریں):", "vibLvl", listOf("بند", "ہلکی", "درمیانی", "تیز")) { testVib(it) }
-                  choice("کلید کی آواز:", "sndType", listOf("بند", "نرم", "درمیانی", "ٹِک"))
-                  choice("آواز کی بلندی:", "sndVol", listOf("کم", "درمیانی", "زیادہ"))
-                  toggle("کلید دبانے پر رنگ کی جھلک", "flash", true)
-                  choice("کلید کے کنارے:", "krI", listOf("چوکور", "گول", "بہت گول"))
-                  choice("کلید کا انداز:", "kgI", listOf("سادہ", "گریڈینٹ"))
-                  choice("کلید کی لکیر:", "kbI", listOf("بغیر", "پتلی", "موٹی"))
-                  toggle("ٹائپ کیے الفاظ کی گنتی دکھائیں", "cnt", true)
-                  toggle("گھڑی اور تاریخ دکھائیں (کیلنڈر کے لیے اس پر ٹیپ کریں)", "clk", true)
-                  toggle("کی بورڈ میں نستعلیق فونٹ", "nast", true)
-                  val hasFont = try { assets.open("NotoNastaliqUrdu.ttf").close(); true } catch (e: Exception) { false }
-                  col.addView(label(if (hasFont) "نستعلیق فونٹ: موجود ہے ✓" else "نستعلیق فونٹ: موجود نہیں (بلڈ کے وقت ڈاؤن لوڈ نہ ہو سکا)", 13f))
-                  col.addView(label("ذاتی لغت", 17f, true))
-                  toggle("لفظ سیکھنا (آپ کے لکھے الفاظ تجاویز میں آئیں)", "learn", true)
-                  col.addView(Button(this).apply {
-                      text = "ذاتی لغت صاف کریں"
-                      setOnClickListener {
-                          Dict.clear(prefs)
-                          Toast.makeText(this@MainActivity, "صاف ہو گیا", Toast.LENGTH_SHORT).show()
-                      }
-                  })
-                  col.addView(label("AI مدد (اختیاری)", 17f, true))
-                  col.addView(label("چالو کرنے پر، AI بٹن دبانے کے وقت صرف وہی لکھا ہوا متن آپ کی اپنی API کلید سے Anthropic کو بھیجا جاتا ہے۔ عام ٹائپنگ آف لائن رہتی ہے اور کچھ نہیں بھیجا جاتا۔", 13f))
-                  col.addView(Switch(this).apply {
-                      text = "AI مدد کی اجازت"; textSize = 17f; isChecked = prefs.getBoolean("ai_on", false)
-                      setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("ai_on", v).apply() }
-                  })
-                  col.addView(EditText(this).apply {
-                      hint = "Anthropic API key"
-                      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                      setText(prefs.getString("ai_key", ""))
-                      addTextChangedListener(object : TextWatcher {
-                          override fun afterTextChanged(s: Editable?) { prefs.edit().putString("ai_key", s?.toString()?.trim()).apply() }
-                          override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                          override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                      })
-                  })
-                  col.addView(label("پرائیویسی", 17f, true))
-                  col.addView(label("• عام ٹائپنگ مکمل آف لائن ہے؛ کچھ بھی کہیں نہیں بھیجا جاتا۔\n• پاس ورڈ کے خانوں کا متن نہ سیکھا جاتا ہے نہ کلپ بورڈ میں رکھا جاتا ہے۔\n• ذاتی لغت اور کلپ بورڈ کی فہرست صرف اسی فون میں رہتی ہے؛ آپ جب چاہیں صاف کر سکتے ہیں۔\n• آواز سے ٹائپنگ کے لیے Android کی آواز پہچاننے کی سروس استعمال ہوتی ہے (عموماً گوگل کی، اور وہ انٹرنیٹ مانگ سکتی ہے)۔\n• AI صرف آپ کی اجازت اور کلید کے بعد، اور صرف AI بٹن دبانے پر متن بھیجتا ہے۔", 13f))
-                  col.addView(label("پھر نیچے والے خانے میں ٹائپ کر کے آزمائیں:", 14f))
-                  col.addView(EditText(this).apply {
-                      hint = "یہاں آزمائیں · Test here"
-                      textSize = 20f; minLines = 4; gravity = Gravity.TOP or Gravity.START
-                  })
-                  setContentView(ScrollView(this).apply { addView(col) })
+                  checkUpdate()
               }
 
-              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-                  super.onActivityResult(requestCode, resultCode, data)
-                  if (requestCode != 77 || resultCode != RESULT_OK) return
-                  val uri = data?.data ?: return
-                  try {
-                      val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                      contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
-                      var sample = 1
-                      while (maxOf(o.outWidth, o.outHeight) / sample > 1024) sample *= 2
-                      val o2 = BitmapFactory.Options().apply { inSampleSize = sample }
-                      val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) }
-                          ?: throw Exception("no bitmap")
-                      val side = minOf(bmp.width, bmp.height)
-                      val sq = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
-                      val out = Bitmap.createScaledBitmap(sq, 160, 160, true)
-                      File(filesDir, "user_logo.jpg").outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-                      Toast.makeText(this, "تصویر لگ گئی", Toast.LENGTH_SHORT).show()
-                  } catch (e: Exception) {
-                      Toast.makeText(this, "تصویر نہیں لگ سکی", Toast.LENGTH_SHORT).show()
-                  }
-              }
-
-              private var installRcv: BroadcastReceiver? = null
-              private var updUrl: String? = null
-              private val repo = "rahgeersaifullah-alt/rahgir-keyboard"
-              private val INSTALL_ACTION = "com.rahgir.keyboard.INSTALL_RESULT"
-
-              private fun say(t: String) = runOnUiThread { Toast.makeText(this, t, Toast.LENGTH_LONG).show() }
+              override fun onResume() { super.onResume(); refreshSteps() }
 
               override fun onDestroy() {
                   try { installRcv?.let { unregisterReceiver(it) } } catch (e: Exception) {}
                   super.onDestroy()
               }
+
+              private fun refreshSteps() {
+                  val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                  val enabled = imm.enabledInputMethodList.any { it.packageName == packageName }
+                  val cur = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: ""
+                  val selected = cur.startsWith("$packageName/")
+                  step1?.text = (if (enabled) "✅ " else "⬜ ") + t("قدم ۱: کی بورڈ چالو کریں", "Step 1: Turn the keyboard on")
+                  step2?.text = (if (selected) "✅ " else "⬜ ") + t("قدم ۲: اسے منتخب کریں", "Step 2: Choose it as your keyboard")
+              }
+
+              private fun testVib() {
+                  try {
+                      val v = getSystemService(VIBRATOR_SERVICE) as Vibrator
+                      Haptics.play(v, prefs.getInt("vibStyle", 0), maxOf(prefs.getInt("vibLvl", 1), 1))
+                  } catch (e: Exception) {}
+              }
+
+              // ---------- تصویریں ----------
+              private fun pickImage(code: Int) {
+                  startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), code)
+              }
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if ((requestCode != 77 && requestCode != 78) || resultCode != RESULT_OK) return
+                  val uri = data?.data ?: return
+                  try {
+                      val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                      contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+                      var sample = 1
+                      while (maxOf(o.outWidth, o.outHeight) / sample > 1400) sample *= 2
+                      val o2 = BitmapFactory.Options().apply { inSampleSize = sample }
+                      val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) } ?: throw Exception("no bitmap")
+                      if (requestCode == 77) {
+                          val side = minOf(bmp.width, bmp.height)
+                          val sq = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
+                          val out = Bitmap.createScaledBitmap(sq, 160, 160, true)
+                          File(filesDir, "user_logo.jpg").outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                      } else {
+                          // کی بورڈ کے تناسب (9:5) میں درمیان سے کاٹتا ہے
+                          var cw = bmp.width; var ch = cw * 5 / 9
+                          if (ch > bmp.height) { ch = bmp.height; cw = ch * 9 / 5 }
+                          val crop = Bitmap.createBitmap(bmp, (bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch)
+                          val out = Bitmap.createScaledBitmap(crop, 720, 400, true)
+                          File(filesDir, "kb_bg.jpg").outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+                      }
+                      say(t("تصویر لگ گئی", "Picture set"))
+                  } catch (e: Exception) {
+                      say(t("تصویر نہیں لگ سکی", "Could not set the picture"))
+                  }
+              }
+
+              // ---------- اپ ڈیٹ ----------
+              private fun status(m: String) = runOnUiThread { updStatus?.text = m }
 
               private fun installedCode(): Int {
                   val pi = packageManager.getPackageInfo(packageName, 0)
@@ -2129,17 +2338,20 @@ jobs:
               }
 
               // GitHub کی تازہ ریلیز دیکھتا ہے
-              private fun checkUpdate(status: TextView, btn: Button) {
-                  status.text = "ورژن چیک ہو رہا ہے…"
+              private fun checkUpdate() {
+                  status(t("ورژن چیک ہو رہا ہے…", "Checking…"))
                   Thread {
-                      var msg = ""
+                      var msg: String
                       var url: String? = null
+                      val mine = try { installedCode() } catch (e: Exception) { 0 }
                       try {
                           val c = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
                           c.setRequestProperty("Accept", "application/vnd.github+json")
                           c.setRequestProperty("User-Agent", "RahgirKeyboard")
                           c.connectTimeout = 15000; c.readTimeout = 20000
-                          if (c.responseCode != 200) throw Exception("code " + c.responseCode)
+                          val code = c.responseCode
+                          if (code == 404) throw Exception("NOREL")
+                          if (code != 200) throw Exception("HTTP $code")
                           val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                           val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
                           val assets = j.getJSONArray("assets")
@@ -2147,51 +2359,68 @@ jobs:
                               val a = assets.getJSONObject(i)
                               if (a.getString("name").endsWith(".apk")) { url = a.getString("browser_download_url"); break }
                           }
-                          val mine = installedCode()
-                          if (url != null && remote > mine) msg = "نیا ورژن موجود ہے (آپ کا: $mine، نیا: $remote)"
-                          else { msg = "آپ کے پاس تازہ ترین ورژن ہے (ورژن $mine)"; url = null }
+                          if (url != null && remote > mine) msg = t("نیا ورژن موجود ہے (آپ کا: $mine ← نیا: $remote)", "New version available (yours: $mine → new: $remote)")
+                          else { msg = t("آپ کے پاس تازہ ترین ورژن ہے (ورژن $mine)", "You have the latest version (version $mine)"); url = null }
                       } catch (e: Exception) {
-                          msg = "ورژن چیک نہیں ہو سکا (انٹرنیٹ نہیں یا ابھی کوئی ریلیز نہیں)"; url = null
+                          url = null
+                          msg = if (e.message == "NOREL") t("ابھی کوئی ریلیز نہیں (پہلا بلڈ مکمل ہونے دیں)", "No release yet (let the first build finish)")
+                                else t("ورژن چیک نہیں ہو سکا (انٹرنیٹ دیکھیں): ", "Could not check (check internet): ") + (e.message ?: "")
                       }
-                      runOnUiThread { status.text = msg; updUrl = url; btn.visibility = if (url != null) View.VISIBLE else View.GONE }
+                      runOnUiThread {
+                          updStatus?.text = msg; updUrl = url
+                          updInstall?.visibility = if (url != null) View.VISIBLE else View.GONE
+                          updBrowser?.visibility = if (url != null) View.VISIBLE else View.GONE
+                      }
                   }.start()
               }
 
-              // APK ڈاؤن لوڈ کر کے سسٹم انسٹالر کے حوالے کرتا ہے
+              private fun sameSigner(apk: File): Boolean {
+                  if (Build.VERSION.SDK_INT < 28) return true
+                  return try {
+                      val fl = PackageManager.GET_SIGNING_CERTIFICATES
+                      val a = packageManager.getPackageArchiveInfo(apk.path, fl)?.signingInfo?.apkContentsSigners
+                      val b = packageManager.getPackageInfo(packageName, fl).signingInfo?.apkContentsSigners
+                      if (a == null || b == null) true else a.map { it.toCharsString() }.toSet() == b.map { it.toCharsString() }.toSet()
+                  } catch (e: Exception) { true }
+              }
+
+              // پہلے فائل اتارتا ہے، دستخط جانچتا ہے، پھر سسٹم انسٹالر کو دیتا ہے
               private fun installUpdate() {
                   val url = updUrl ?: return
                   if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                      say("پہلے اس ایپ کو انسٹال کی اجازت دیں، پھر واپس آ کر دوبارہ دبائیں")
+                      say(t("پہلے اس ایپ کو انسٹال کی اجازت دیں، پھر واپس آ کر دوبارہ دبائیں", "First allow this app to install apps, then come back and press again"))
                       startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                       return
                   }
-                  say("ڈاؤن لوڈ ہو رہا ہے…")
+                  status(t("ڈاؤن لوڈ ہو رہا ہے…", "Downloading…"))
                   Thread {
                       try {
+                          val c = URL(url).openConnection() as HttpURLConnection
+                          c.connectTimeout = 20000; c.readTimeout = 60000
+                          if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode)
+                          val f = File(cacheDir, "update.apk")
+                          c.inputStream.use { ins -> f.outputStream().use { ins.copyTo(it) } }
+                          if (f.length() < 500000) throw Exception(t("فائل چھوٹی ہے: ", "file too small: ") + f.length())
+                          if (!sameSigner(f)) {
+                              status(t("نئی ایپ کے دستخط پرانی سے مختلف ہیں، اس لیے اس کے اوپر انسٹال نہیں ہو گی۔ پرانی ایپ ایک بار ہٹا کر انسٹال کریں (یا نیچے براؤزر والا بٹن)، پھر اپ ڈیٹ یہیں سے چلیں گے۔",
+                                  "The new app is signed differently, so it cannot install over the old one. Uninstall the old app once and install (or use the browser button); later updates will work here."))
+                              runOnUiThread { updBrowser?.visibility = View.VISIBLE }
+                              return@Thread
+                          }
+                          status(t("انسٹالر کھل رہا ہے…", "Opening installer…"))
                           val inst = packageManager.packageInstaller
                           val id = inst.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
                           val s = inst.openSession(id)
-                          val c = URL(url).openConnection() as HttpURLConnection
-                          c.connectTimeout = 20000; c.readTimeout = 60000
-                          c.inputStream.use { ins -> s.openWrite("rahgir.apk", 0, -1).use { out -> ins.copyTo(out); s.fsync(out) } }
+                          f.inputStream().use { ins -> s.openWrite("rahgir.apk", 0, f.length()).use { out -> ins.copyTo(out); s.fsync(out) } }
                           val pi = PendingIntent.getBroadcast(this, id, Intent(INSTALL_ACTION).setPackage(packageName),
                               PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                           s.commit(pi.intentSender)
                           s.close()
                       } catch (e: Exception) {
-                          say("ڈاؤن لوڈ یا انسٹال شروع نہ ہو سکا")
+                          status(t("اپ ڈیٹ شروع نہ ہو سکا: ", "Update could not start: ") + (e.message ?: e.javaClass.simpleName))
+                          runOnUiThread { updBrowser?.visibility = View.VISIBLE }
                       }
                   }.start()
-              }
-
-              private fun testVib(level: Int) {
-                  if (level == 0) return
-                  try {
-                      val v = getSystemService(VIBRATOR_SERVICE) as Vibrator
-                      val ms = when (level) { 1 -> 25L; 2 -> 50L; else -> 90L }
-                      val amp = when (level) { 1 -> 70; 2 -> 140; else -> 255 }
-                      if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, amp)) else v.vibrate(ms)
-                  } catch (e: Exception) {}
               }
           }
           EOF
@@ -2395,6 +2624,207 @@ jobs:
           ACFK85M7p170vKrkDMdVgR6EzUGHTSVJ7ypptS2mXQLBlKkjUvSkkKPMqO2wuWDwd4aZ4OY4lfrl
           UMaNBUVNdm1oU/cWUhSVJuUkbH1APMYceSqTJgQg46hUOMU6Y8Ef6aeepZ5lauZ8ve+LLgYFp3Kl
           xRgaxlEidb3oYp5BJSB1k7OFdjsdj51xp1Rr/9k=
+          EOF
+          mkdir -p proj/$(dirname app/src/main/res/drawable-nodpi/app_icon.png)
+          base64 -d > proj/app/src/main/res/drawable-nodpi/app_icon.png <<'EOF'
+          iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAABgFBMVEXgo12ZWyNmjbBYMRciZqhR
+          dZxbo9eYZ1Tcr5Hs3akokdqOsc6vyNrWjzL70XGwlWMcKhyioZciMlNcWVkcdslwTCLFeCLCvsHJ
+          eGACOoOEfYW7gjc2TDtBPEllyPS5wbIURmc1g72KOwp3g3rpxsIAAADo5+n19PTY1tgJJ1DMycsL
+          N20JFjFMOCpuSC4rOE3a3eJLSUxraW0tKSwuSGsBG0oVNFZOWGz3149VRTS2tbTl2c6QZ0vw5tSt
+          eFISRHVzVTVpWUzHua4NSIiwh1BWVVSxhmpzZFQGBg+sqKmxppWMiYs3NTOUlpOUhXMCKmU1Q1OJ
+          WDGKeWzQl2/0xnKpmIySdVEpGRLHiWn6567SxbUWFhIQVZJ1dXXRp23MmFEyJBjouG2SZjRNKRZu
+          eIpXZHNNaIn999Hh3uEFJw8UIzexlnAuWIjqyIwBDCnu2K42VXSOmavPt47Y5Os0ZZSnaE2udjXX
+          tHR5hpKwucb+5ZQTZq9yqM3qqYdpOyeUpbKxKSyZAAAAgHRSTlP/////////////////////////
+          ////////////////////////AP//////////////////////////////////////////////////
+          /////////////////////////////////////////////////////////////////////70dbXYA
+          ACmcSURBVHjaxZyHQ+LouvCpImPXmZ3Z3VPv/Q7pCSkQeg0gVToKUkSKCyLo2Kf4r9/nTRB1Zvac
+          red7VQgI5MfT3xbdv35na/YlCrXv0Y0zL//ez9P95ndmm7IUDH4fjZoMSx9XPi6ZoZkOo1HgkuTm
+          fxmoAjCmw0OTybS0smrDFs1mXzEhqO+pPSIv/LeAsoJ8egksr14trby3YTa1aTxwv2r68OGDKqk9
+          wtn/84FSxf7AbAYlffy4tGqzPaOZywhb+aA1k8rECX8qUKXZQzArK0sflz7av8GD2upHg/kwivR5
+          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
+          DBQSZAAAAABJRU5ErkJggg==
           EOF
       - name: Download Urdu Nastaliq font (optional)
         run: |
