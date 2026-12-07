@@ -533,7 +533,7 @@ jobs:
                       "hijriOff", listOf("−2", "−1", "0", "+1", "+2"), listOf(-2, -1, 0, 1, 2), 0)
                   switchRow(l, t("لکھے الفاظ کی گنتی دکھائیں", "Show word counter"), t("پوری تحریر کے کل الفاظ اور حروف۔", "Total words and characters of the whole text."), "cnt", true)
                   switchRow(l, t("حروف کے اوپر متبادل حروف کا اشارہ", "Show small variant letter on keys"), t("کسی حرف کو دیر تک دبانے پر آنے والا پہلا متبادل حرف چابی کے اوپر چھوٹا دکھتا ہے۔", "The first long-press variant is shown small above each key."), "hints", true)
-                  switchRow(l, t("اسلامی علامات کی پٹی (اردو/سرائیکی)", "Honorific signs row (Urdu/Saraiki)"), t("ﷺ ؑ ؓ ؒ ﷻ ﷲ اور اعراب کا بٹن چابیوں کے اوپر۔ علامت کو دیر تک دبائیں تو مکمل کلمہ لکھا جاتا ہے۔", "ﷺ ؑ ؓ ؒ ﷻ ﷲ and the harakat button above the keys. Long-press a sign to type the full phrase."), "honor", true)
+                  switchRow(l, t("اسلامی علامات کی پٹی (اردو/سرائیکی)", "Honorific signs row (Urdu/Saraiki)"), t("ﷺ ؑ ؓ ؒ ﷻ ﷲ اور اعراب کا بٹن چابیوں کے اوپر۔ علامت کو دیر تک دبائیں تو مکمل کلمہ لکھا جاتا ہے۔", "ﷺ ؑ ؓ ؒ ﷻ ﷲ and the harakat button above the keys. Long-press a sign to type the full phrase."), "honor", false)
                   switchRow(l, t("نستعلیق فونٹ", "Nastaliq font"), t("حروف اور فقروں میں اردو نستعلیق۔", "Urdu Nastaliq on keys and phrases."), "nast", true)
                   val hasFont = try { assets.open("NotoNastaliqUrdu.ttf").close(); true } catch (e: Exception) { false }
                   sub(l, if (hasFont) t("فونٹ: موجود ہے ✓", "Font: installed ✓") else t("فونٹ: موجود نہیں (بلڈ کے وقت ڈاؤن لوڈ نہ ہو سکا)", "Font: not installed (download failed at build time)"))
@@ -1483,7 +1483,7 @@ jobs:
               private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
               private val urAlt = mapOf(
                   'ا' to "آأإ", 'ی' to "يئۓ", 'ے' to "ۓ", 'ہ' to "ۃۂھ", 'و' to "ؤ", 'ک' to "ك",
-                  'ن' to "ں", 'ر' to "ڑ", 'ت' to "ٹۃ", 'د' to "ڈ", 'ز' to "ژ", 'گ' to "ڳ", 'ب' to "ٻ", 'ج' to "ڄ"
+                  'ن' to "ں", 'ر' to "\u0613\u0612ڑ", 'ص' to "\uFDFA\u0610", 'ع' to "\u0611", 'ت' to "ٹۃ", 'د' to "ڈ", 'ز' to "ژ", 'گ' to "ڳ", 'ب' to "ٻ", 'ج' to "ڄ"
               )
               private val enAlt = mapOf(
                   'a' to "àáâä", 'e' to "èéêë", 'i' to "ìíî", 'o' to "òóôö", 'u' to "ùúûü",
@@ -1582,7 +1582,7 @@ jobs:
                   vibStyle = prefs.getInt("vibStyle", 0)
                   hints = prefs.getBoolean("hints", true)
                   ClipStore.on = prefs.getBoolean("clip_on", true)
-                  honor = prefs.getBoolean("honor", true)
+                  honor = prefs.getBoolean("honor", false)
                   autoFix = prefs.getBoolean("autoFix", true)
                   autoCap = prefs.getBoolean("autoCap", true)
                   dblSpace = prefs.getBoolean("dblSpace", true)
@@ -1683,7 +1683,7 @@ jobs:
                   text = label; textSize = 22f; isAllCaps = false
                   setTextColor(fg); background = keyShape(bg)
                   if (hints && alts != null && alts.isNotEmpty()) {
-                      keyHint = if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)
+                      keyHint = (if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)).let { if (isMark(it[0])) "\u0640" + it else it }
                       keyHintColor = cGold
                   }
                   minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
@@ -1857,7 +1857,7 @@ jobs:
                   val pw = PopupWindow(lay, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                   alts.forEach { ch ->
                       lay.addView(Button(this).apply {
-                          text = "$ch"; textSize = 20f; isAllCaps = false; if (lang != "en") nq(this, 18f)
+                          text = if (isMark(ch)) "\u0640$ch" else "$ch"; textSize = 20f; isAllCaps = false; if (lang != "en") nq(this, 18f)
                           setTextColor(cFg); background = shape(cKey)
                           minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
                           setOnClickListener { put("$ch"); pw.dismiss() }
@@ -2186,7 +2186,7 @@ jobs:
                       root.addView(row(listOf(btn(if (caps) "⇪" else "⇧", 1.4f, if (caps) cGold else if (shift) cAcc else cAlt, if (caps) cBg else if (shift) cAccFg else cFg) { shiftTap() }) +
                           en[2].map { letter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
                   } else {
-                      val pg = btn("⇆", 1.2f, if (page == 1) cAcc else cAlt, if (page == 1) cAccFg else cFg) { page = 1 - page; render() }
+                      val pg = btn("⇆", 1.2f, if (page == 1) cAcc else cAlt, if (page == 1) cAccFg else cFg) { page = 1 - page; render() }.apply { setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
                       if (page == 0) {
                           if (honor) {
                               val signs = listOf("\uFDFA" to "صلی اللہ علیہ وسلم", "\u0611" to "علیہ السلام", "\u0613" to "رضی اللہ تعالیٰ عنہ",
