@@ -1315,6 +1315,7 @@ jobs:
           import android.graphics.BitmapFactory
           import android.graphics.Canvas
           import android.graphics.Paint
+          import android.graphics.Rect
           import android.graphics.Color
           import android.graphics.Typeface
           import android.graphics.drawable.ColorDrawable
@@ -1381,9 +1382,11 @@ jobs:
                   super.onDraw(canvas)
                   val h = keyHint ?: return
                   val d = resources.displayMetrics.density
-                  hp.textSize = 10f * d
+                  val sym = h.any { it.code in 0x0610..0x061A || it.code in 0x064B..0x065F || it.code in 0xFDF0..0xFDFF }
+                  val sz = if (sym) 18f else 12f
+                  hp.textSize = sz * d
                   hp.color = keyHintColor
-                  canvas.drawText(h, width - hp.measureText(h) - 5f * d, 12f * d, hp)
+                  canvas.drawText(h, width - hp.measureText(h) - 4f * d, (sz + 1f) * d, hp)
               }
           }
 
@@ -1526,6 +1529,20 @@ jobs:
                   tv.tag = key
               }
               private fun hasUrdu(t: String) = t.any { it.code in 0x0600..0x06FF }
+              // نستعلیق حرف کو چابی کے عین بیچ میں لاتا ہے (حرف کی اصل شکل ناپ کر)
+              private fun centerInk(tv: TextView) {
+                  if (!(nast && nastaliq != null)) return
+                  val txt = tv.text.toString()
+                  if (txt.isEmpty()) return
+                  val r = Rect()
+                  tv.paint.getTextBounds(txt, 0, txt.length, r)
+                  val fm = tv.paint.fontMetrics
+                  val delta = -(fm.ascent + fm.descent) / 2f + (r.top + r.bottom) / 2f
+                  val pad = Math.min(Math.abs(delta) * 2f, dp(16).toFloat()).toInt()
+                  if (delta > 0) tv.setPadding(tv.paddingLeft, 0, tv.paddingRight, pad)
+                  else tv.setPadding(tv.paddingLeft, pad, tv.paddingRight, 0)
+              }
+
               private fun nq(tv: TextView, size: Float): TextView {
                   val f = if (nast) nastaliq else null
                   if (f != null) { tv.typeface = f; tv.textSize = size; tv.includeFontPadding = false }
@@ -2177,7 +2194,7 @@ jobs:
                   val ch = if (shift) c.uppercaseChar() else c
                   return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift && !caps) { shift = false; render() } }
               }
-              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { nq(it, 21f) }
+              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { nq(it, 21f); centerInk(it) }
 
               private fun renderKeys() {
                   if (lang == "en") {
