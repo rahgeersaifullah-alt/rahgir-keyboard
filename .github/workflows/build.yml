@@ -1378,8 +1378,21 @@ jobs:
               var keyHint: String? = null
               var keyHintColor: Int = Color.GRAY
               private val hp = Paint(Paint.ANTI_ALIAS_FLAG)
+              var centerInk = false
+              private val tb = android.graphics.Rect()
               override fun onDraw(canvas: Canvas) {
-                  super.onDraw(canvas)
+                  val l = layout
+                  if (centerInk && l != null && text.isNotEmpty()) {
+                      // نستعلیق کی لائن اونچی ہوتی ہے، اس لیے حرف خود بخود نیچے رہ جاتا ہے؛ یہاں حرف کی اصل شکل ناپ کر بیچ میں لاتے ہیں
+                      val box = height - extendedPaddingTop - extendedPaddingBottom
+                      val off = if (l.height < box) (box - l.height) / 2 else 0
+                      val base = extendedPaddingTop + off + l.getLineBaseline(0)
+                      val s = text.toString()
+                      paint.getTextBounds(s, 0, s.length, tb)
+                      val inkC = base + (tb.top + tb.bottom) / 2f
+                      val dy = (height / 2f - inkC).coerceIn(-height / 3f, height / 3f)
+                      canvas.save(); canvas.translate(0f, dy); super.onDraw(canvas); canvas.restore()
+                  } else super.onDraw(canvas)
                   val h = keyHint ?: return
                   val d = resources.displayMetrics.density
                   val sym = h.any { it.code in 0x0610..0x061A || it.code in 0x064B..0x065F || it.code in 0xFDF0..0xFDFF }
@@ -2197,7 +2210,7 @@ jobs:
                   val ch = if (shift) c.uppercaseChar() else c
                   return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift && !caps) { shift = false; render() } }
               }
-              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { nq(it, 21f) }
+              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { nq(it, 21f); (it as? KeyButton)?.centerInk = true }
 
               private fun renderKeys() {
                   if (lang == "en") {
@@ -2222,7 +2235,7 @@ jobs:
                           root.addView(row(listOf(pg) + ur[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
                           if (lang == "sk") root.addView(row(sarExtra.map { c ->
                               btn("$c", 1f, cKey, cSar) { put("$c") }.apply {
-                                  nq(this, 17f)
+                                  nq(this, 17f); (this as? KeyButton)?.centerInk = true
                                   layoutParams = LinearLayout.LayoutParams(0, dp(kh * 3 / 4), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
                               }
                           }))
