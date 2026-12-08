@@ -1531,6 +1531,9 @@ jobs:
               private fun hasUrdu(t: String) = t.any { it.code in 0x0600..0x06FF }
               // نستعلیق حرف کو چابی کے عین بیچ میں لاتا ہے (حرف کی اصل شکل ناپ کر)
               private fun centerInk(tv: TextView) {
+                  return
+              }
+              private fun centerInkOld(tv: TextView) {
                   if (!(nast && nastaliq != null)) return
                   val txt = tv.text.toString()
                   if (txt.isEmpty()) return
@@ -2194,7 +2197,7 @@ jobs:
                   val ch = if (shift) c.uppercaseChar() else c
                   return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift && !caps) { shift = false; render() } }
               }
-              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { nq(it, 21f); centerInk(it) }
+              private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { nq(it, 21f) }
 
               private fun renderKeys() {
                   if (lang == "en") {
@@ -2235,15 +2238,15 @@ jobs:
                   val dot = if (lang == "en") "." else "۔"
                   val actKey = actionLabel(actionCode())?.let { l -> btn(l, 1f, cAcc, cAccFg) { doAction() } }
                   root.addView(row(listOfNotNull(
-                      btn("123", 1.4f, cAlt) { mode = 5; render() },
+                      btn("123", 1.4f, cAlt) { mode = 5; render() }.apply { textSize = 14f },
                       btn("😊", 1f, cAlt) { mode = 3; render() },
                       btn("📋", 1f, cAlt) { pasteNewest() }.apply { setOnLongClickListener { mode = 4; render(); true } },
                       if (lang != "en") btn("\uFDFA", 1f, cAlt, cGold) { put("\uFDFA") }.apply {
-                          textSize = 22f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
+                          textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
                       } else null,
                       btn(comma, 1f, cAlt) { put(comma) },
                       btn("اردو / English / سرائیکی", 3.8f, cAlt) { spaceTap() }.apply {
-                          textSize = 12f; setOnLongClickListener { cycleLang(); true }
+                          textSize = 10.5f; maxLines = 1; setOnLongClickListener { cycleLang(); true }
                       },
                       btn(dot, 1f, cAlt) { put(dot) },
                       btn(if (listening) "⏹" else "🎤", 1f, if (listening) cAcc else cAlt, if (listening) cAccFg else cFg) { startVoice() },
