@@ -2247,7 +2247,6 @@ jobs:
                       tool("↶", "واپس") { ctrlKey(KeyEvent.KEYCODE_Z, false) },
                       tool("↷", "آگے") { ctrlKey(KeyEvent.KEYCODE_Z, true) },
                       tool(if (dark) "☀️" else "🌙", "تھیم") { prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render() },
-                      tool("⬆️", "اپ ڈیٹ") { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("do_update", true)) },
                   tool("⬆️", "اپ ڈیٹ") { openUpdate() },
                   tool("⚙️", "سیٹنگز") { openSettings() }
                   )))
