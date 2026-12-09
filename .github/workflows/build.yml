@@ -325,6 +325,7 @@ jobs:
               private var updStatus: TextView? = null
               private var updInstall: Button? = null
               private var updBrowser: Button? = null
+              private var autoInstall = false
               private var step1: TextView? = null
               private var step2: TextView? = null
               private val repo = "rahgeersaifullah-alt/rahgir-keyboard"
@@ -628,6 +629,13 @@ jobs:
                   }
                   if (Build.VERSION.SDK_INT >= 33) registerReceiver(installRcv, IntentFilter(INSTALL_ACTION), Context.RECEIVER_NOT_EXPORTED)
                   else registerReceiver(installRcv, IntentFilter(INSTALL_ACTION))
+                  autoInstall = intent?.getBooleanExtra("autoupdate", false) == true
+                  checkUpdate()
+              }
+
+              override fun onNewIntent(i: Intent) {
+                  super.onNewIntent(i); setIntent(i)
+                  autoInstall = i.getBooleanExtra("autoupdate", false)
                   checkUpdate()
               }
 
@@ -731,6 +739,7 @@ jobs:
                           updStatus?.text = msg; updUrl = url
                           updInstall?.visibility = if (url != null) View.VISIBLE else View.GONE
                           updBrowser?.visibility = if (url != null) View.VISIBLE else View.GONE
+                          if (autoInstall && url != null) { autoInstall = false; installUpdate() }
                       }
                   }.start()
               }
@@ -1381,17 +1390,25 @@ jobs:
               var centerInk = false
               private val tb = android.graphics.Rect()
               override fun onDraw(canvas: Canvas) {
-                  val l = layout
-                  if (centerInk && l != null && text.isNotEmpty()) {
-                      // نستعلیق کی لائن اونچی ہوتی ہے، اس لیے حرف خود بخود نیچے رہ جاتا ہے؛ یہاں حرف کی اصل شکل ناپ کر بیچ میں لاتے ہیں
-                      val box = height - extendedPaddingTop - extendedPaddingBottom
-                      val off = if (l.height < box) (box - l.height) / 2 else 0
-                      val base = extendedPaddingTop + off + l.getLineBaseline(0)
+                  if (centerInk && text.isNotEmpty()) {
+                      // حرف خود بنا کر بیچ میں: اس کی اصل شکل ناپتے ہیں، اور چابی سے بڑا ہو تو چھوٹا کرتے ہیں تاکہ کہیں سے کٹے نہیں
                       val s = text.toString()
-                      paint.getTextBounds(s, 0, s.length, tb)
-                      val inkC = base + (tb.top + tb.bottom) / 2f
-                      val dy = (height / 2f - inkC).coerceIn(-height / 3f, height / 3f)
-                      canvas.save(); canvas.translate(0f, dy); super.onDraw(canvas); canvas.restore()
+                      val p = paint
+                      val oldSize = p.textSize
+                      val oldAlign = p.textAlign
+                      p.color = currentTextColor
+                      p.textAlign = Paint.Align.LEFT
+                      p.getTextBounds(s, 0, s.length, tb)
+                      val dn = resources.displayMetrics.density
+                      val maxH = height - 8f * dn
+                      val maxW = width - 6f * dn
+                      var k = 1f
+                      if (tb.height() > maxH) k = Math.min(k, maxH / tb.height())
+                      if (tb.width() > maxW) k = Math.min(k, maxW / tb.width())
+                      if (k < 1f) { p.textSize = oldSize * k; p.getTextBounds(s, 0, s.length, tb) }
+                      canvas.drawText(s, width / 2f - (tb.left + tb.right) / 2f, height / 2f - (tb.top + tb.bottom) / 2f, p)
+                      p.textSize = oldSize
+                      p.textAlign = oldAlign
                   } else super.onDraw(canvas)
                   val h = keyHint ?: return
                   val d = resources.displayMetrics.density
@@ -1685,6 +1702,7 @@ jobs:
 
               override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
                   super.onStartInputView(info, restarting)
+                  checkUpdateBg()
                   val t = info?.inputType ?: 0
                   val cls = t and InputType.TYPE_MASK_CLASS
                   val v = t and InputType.TYPE_MASK_VARIATION
@@ -1811,7 +1829,11 @@ jobs:
                   val pre = if (mode == 0) currentPrefix() else ""
                   val sug = if (pre.isEmpty()) nextWords() else suggestionsFor(pre)
                   sug.forEach { w -> box.addView(chip(w) { pickWord(pre, w) }) }
-                  val show = sug.isNotEmpty()
+                  var show = sug.isNotEmpty()
+                  if (!show && mode == 0 && !isPw && prefs.getInt("upd_remote", 0) > installedCode()) {
+                      box.addView(chip("⬆️ نیا ورژن موجود — اپ ڈیٹ", cAcc, cAccFg) { openUpdate() })
+                      show = true
+                  }
                   sugScroll?.visibility = if (show) View.VISIBLE else View.GONE
                   titlesWrap?.visibility = if (show) View.INVISIBLE else View.VISIBLE
               }
@@ -1990,6 +2012,38 @@ jobs:
                   val et = ic.getExtractedText(ExtractedTextRequest(), 0)
                   if (et?.text != null) ic.setSelection(0, et.text.length)
                   else ic.performContextMenuAction(android.R.id.selectAll)
+              }
+
+              private fun installedCode(): Int = try {
+                  val pi = packageManager.getPackageInfo(packageName, 0)
+                  @Suppress("DEPRECATION")
+                  if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode
+              } catch (e: Exception) { 0 }
+
+              // اپ کا اپ ڈیٹ صفحہ کھولتا ہے اور خود نیا ورژن ڈھونڈ کر انسٹال شروع کرتا ہے
+              private fun openUpdate() {
+                  startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("autoupdate", true))
+              }
+
+              // دن میں دو بار نیا ورژن دیکھتا ہے؛ ملے تو اوپر کی پٹی میں اپ ڈیٹ کا بٹن آ جاتا ہے
+              private fun checkUpdateBg() {
+                  val now = System.currentTimeMillis()
+                  if (now - prefs.getLong("upd_checked", 0L) < 12L * 3600L * 1000L) return
+                  prefs.edit().putLong("upd_checked", now).apply()
+                  Thread {
+                      try {
+                          val c = java.net.URL("https://api.github.com/repos/rahgeersaifullah-alt/rahgir-keyboard/releases/latest").openConnection() as java.net.HttpURLConnection
+                          c.setRequestProperty("Accept", "application/vnd.github+json")
+                          c.setRequestProperty("User-Agent", "RahgirKeyboard")
+                          c.connectTimeout = 10000; c.readTimeout = 15000
+                          if (c.responseCode == 200) {
+                              val j = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                              val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
+                              prefs.edit().putInt("upd_remote", remote).apply()
+                              h.post { fillSuggestions() }
+                          }
+                      } catch (e: Exception) {}
+                  }.start()
               }
 
               private fun openSettings() {
@@ -2193,7 +2247,9 @@ jobs:
                       tool("↶", "واپس") { ctrlKey(KeyEvent.KEYCODE_Z, false) },
                       tool("↷", "آگے") { ctrlKey(KeyEvent.KEYCODE_Z, true) },
                       tool(if (dark) "☀️" else "🌙", "تھیم") { prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render() },
-                      tool("⚙️", "سیٹنگز") { openSettings() }
+                      tool("⬆️", "اپ ڈیٹ") { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("do_update", true)) },
+                  tool("⬆️", "اپ ڈیٹ") { openUpdate() },
+                  tool("⚙️", "سیٹنگز") { openSettings() }
                   )))
               }
 
