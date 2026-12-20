@@ -1886,11 +1886,7 @@ jobs:
                       0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
                       3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); else -> renderAi()
                   }
-                  // ہر زبان، اعداد، کلپ بورڈ اور دوسرے موڈ میں مستقل ایک ہی واضح Send/Action بٹن۔
-                  root.addView(row(listOf(btn("➤ بھیجیں", 1f, cAcc, cAccFg) { doAction() }.apply {
-                      textSize = 16f
-                      setTypeface(typeface, android.graphics.Typeface.BOLD)
-                  })))
+                  // انٹر/سینڈ کا ایک بڑا اضافی بار نہیں؛ ہر متعلقہ موڈ کا ایکشن نیچے چھوٹے کلید کی صورت میں ہے۔
               }
 
               // زبان کے تین چھوٹے بٹن (جگہ کم لیتے ہیں تاکہ نام پورا نظر آئے)
@@ -2091,10 +2087,10 @@ jobs:
 
               private fun renderKeys() {
                   if (lang == "en") {
-                      root.addView(row(en[0].map { letter(it) } + backBtn(1.4f)))
+                      root.addView(row(en[0].map { letter(it) } + backBtn(1.05f)))
                       root.addView(row(en[1].map { letter(it) }))
                       root.addView(row(listOf(btn(if (caps) "⇪" else "⇧", 1.4f, if (caps) cGold else if (shift) cAcc else cAlt, if (caps) cBg else if (shift) cAccFg else cFg) { shiftTap() }) +
-                          en[2].map { letter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                          en[2].map { letter(it) } + btn("↵", 1.05f, cAcc, cAccFg) { enter() }))
                   } else {
                       val pg = btn("⇆", 1.2f, if (page == 1) cAcc else cAlt, if (page == 1) cAccFg else cFg) { page = 1 - page; render() }.apply { setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
                       if (page == 0) {
@@ -2107,7 +2103,7 @@ jobs:
                                   }
                               } + smallBtn("اعراب", 1.5f, 40, cAlt, cFg, 14f) { marksTab = 0; mode = 7; render() }))
                           }
-                          root.addView(row(ur[0].map { uletter(it) } + backBtn(1.2f)))
+                          root.addView(row(ur[0].map { uletter(it) } + backBtn(1.0f)))
                           root.addView(row(ur[1].map { uletter(it) }))
                           root.addView(row(listOf(pg) + ur[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
                           if (lang == "sk") root.addView(row(sarExtra.map { c ->
@@ -2121,7 +2117,7 @@ jobs:
                           root.addView(row("آئۓۃؤأ۔؟؛".map { uletter(it) }))
                           root.addView(row(listOf(pg) + listOf("،", "٪", "\uFDFA", "\u0613", "\u0612", "\u0611", "\uFDF2").map { markKey(it) } +
                               btn("اعراب", 1.7f, cAlt) { marksTab = 0; mode = 7; render() }.apply { textSize = 13f } +
-                              btn("↵", 1.3f, cAcc, cAccFg) { enter() }))
+                              btn("↵", 1.0f, cAcc, cAccFg) { enter() }))
                       }
                   }
                   val comma = if (lang == "en") "," else "،"
@@ -2429,7 +2425,7 @@ jobs:
               }
 
               private fun phraseBtn(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
-                  text = t; isAllCaps = false; textSize = 13f; minHeight = 0; minimumHeight = 0
+                  text = t; isAllCaps = false; textSize = 11.5f; minHeight = 0; minimumHeight = 0
                   setPadding(dp(8), dp(3), dp(8), dp(3)); gravity = Gravity.START or Gravity.CENTER_VERTICAL
                   if (nast) nastaliq?.let { typeface = it }
                   setTextColor(fg); background = shape(bg)
@@ -2456,23 +2452,91 @@ jobs:
 
               // ---------- فقرے ----------
               private fun renderPhrases() {
-                  val cats = Phrases.categories + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
+                  // ہر منتخب کی بورڈ زبان کے لیے اسی زبان کے فقرے دکھائیں۔
+                  val localized: List<Pair<String, List<String>>> = when (lang) {
+                      "en" -> listOf(
+                          "Condolences" to listOf(
+                              "Please accept my heartfelt condolences. May you and your family find strength and comfort.",
+                              "I am deeply sorry for your loss. You are in my thoughts and prayers.",
+                              "May the memories of your loved one bring you comfort and peace."
+                          ),
+                          "Get well soon" to listOf(
+                              "Wishing you a speedy recovery and better health. Please take good care of yourself.",
+                              "I hope each new day brings you strength, comfort, and healing.",
+                              "Sending warm wishes for your quick recovery. May you feel better soon."
+                          ),
+                          "Congratulations" to listOf(
+                              "Many congratulations on your wonderful achievement. Wishing you continued success.",
+                              "May this new chapter bring happiness, growth, and countless opportunities.",
+                              "Heartfelt congratulations to you and your family. Best wishes for the future."
+                          ),
+                          "Encouragement" to listOf(
+                              "Keep going. Every small step brings you closer to your goal.",
+                              "Difficult times do not last forever. Stay patient and keep believing in yourself.",
+                              "Your effort matters. Learn from today and move forward with confidence."
+                          ),
+                          "Daily messages" to listOf(
+                              "Good morning! May your day be peaceful, productive, and full of blessings.",
+                              "Thank you for your kindness and support. I truly appreciate it.",
+                              "Please forgive me if my words or actions caused any inconvenience."
+                          ),
+                          "Business" to listOf(
+                              "Wishing you honesty, growth, and success in your business.",
+                              "Thank you for your trust. We value your time and continued support.",
+                              "May your hard work lead to lasting success and new opportunities."
+                          )
+                      )
+                      "sk" -> listOf(
+                          "تعزیت" to listOf(
+                              "تہاݙے پیارے دے وچھوڑے دا ٻݙا افسوس اے۔ اللہ پاک تہاݙے خاندان کوں صبر تے حوصلہ ݙیوے۔",
+                              "اللہ پاک مرحوم دی مغفرت فرمائے تے انہاں دے درجات بلند کرے۔ اس دکھ دی گھڑی وچ اساں تہاݙے نال آں۔",
+                              "اللہ کریم تہاݙے دل کوں سکون عطا فرمائے تے ایہہ صدمہ برداشت کرݨ دی ہمت ݙیوے۔"
+                          ),
+                          "عیادت" to listOf(
+                              "اللہ پاک تہاکوں جلد صحت کاملہ عطا فرمائے۔ اساں تہاݙی صحت یابی کیتے دعاگو ہاں۔",
+                              "رب کریم ہر تکلیف دور کرے تے تہاݙے وجود کوں صحت تے سکون نال بھر ݙیوے۔",
+                              "اپݨا خیال رکھو، اللہ پاک جلد تندرستی عطا فرمائے۔"
+                          ),
+                          "مبارکباد" to listOf(
+                              "تہاکوں ایہہ خوشی دی گھڑی بہت بہت مبارک ہووے۔ اللہ پاک ایندے وچ برکت پاوے۔",
+                              "تہاݙی کامیابی تے دلوں مبارکباد۔ رب کریم ایں توں ودھ کامیابیاں عطا فرمائے۔",
+                              "اللہ پاک تہاݙے نویں سفر کوں خیر، خوشی تے کامیابی دا ذریعہ بݨاوے۔"
+                          ),
+                          "حوصلہ افزائی" to listOf(
+                              "حوصلہ رکھو، مشکل ویلا ہمیشہ کائنی رہندا۔ اللہ پاک آسانی پیدا فرمائے۔",
+                              "محنت جاری رکھو، رب کریم دی رحمت نال کامیابی ضرور ملسی۔",
+                              "مایوس نہ تھیوو، ہر آزمائش دے نال آسانی وی آندی اے۔"
+                          ),
+                          "روزمرہ" to listOf(
+                              "السلام علیکم، تہاݙا حال چال ٹھیک اے؟ اللہ پاک خوش رکھے۔",
+                              "تہاݙی مہربانی دا بہت شکریہ، اللہ پاک تہاکوں جزائے خیر ݙیوے۔",
+                              "جے میݙی ڳالھ نال تہاݙا دل دکھیا ہووے تاں معاف کر ݙیو۔"
+                          ),
+                          "کاروبار" to listOf(
+                              "اللہ پاک تہاݙے کاروبار وچ حلال رزق تے ڈھیر برکت عطا فرمائے۔",
+                              "تہاݙے اعتماد دا شکریہ، اساں تہاݙی خدمت کیتے حاضر ہاں۔",
+                              "رب کریم تہاݙی محنت قبول کرے تے کاروبار وچ ترقی عطا فرمائے۔"
+                          )
+                      )
+                      else -> Phrases.categories
+                  }
+                  val cats = localized + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
                   if (cat >= cats.size) cat = 0
                   root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, cat + 1) { i ->
                       if (i == 0) { mode = 2; sq = "" } else { cat = i - 1; mode = 1 }
                       render()
                   })
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  val favIndex = Phrases.categories.size
+                  val favIndex = localized.size
                   val isFav = cat == favIndex
                   val isMine = cat == cats.size - 1
                   val visiblePhrases = cats[cat].second
                   root.addView(row(listOf(
-                      smallBtn("🎲 اتفاقی جملہ", 0.52f, 38, cAlt, cFg, 12f) {
+                      smallBtn("🎲 اتفاقی جملہ", 0.52f, 36, cAlt, cFg, 11f) {
                           val pool = if (visiblePhrases.isNotEmpty()) visiblePhrases else allPhrases()
                           pool.randomOrNull()?.let { put(it) }
                       },
-                      smallBtn("⭐ پسندیدہ: ${favorites().size}", 0.48f, 38, cGold, cBg, 12f) {
+                      smallBtn("⭐ پسندیدہ: ${favorites().size}", 0.48f, 36, cGold, cBg, 11f) {
                           cat = favIndex; mode = 1; render()
                       }
                   )))
@@ -2488,8 +2552,11 @@ jobs:
                   if (visiblePhrases.isEmpty()) {
                       list.addView(phraseBtn(if (isFav) "ابھی کوئی پسندیدہ جملہ محفوظ نہیں۔ کسی جملے کو دیر تک دباکر ⭐ منتخب کریں۔" else "اس زمرے میں ابھی کوئی جملہ موجود نہیں۔", cBar, cFg) {})
                   }
-                  visiblePhrases.forEach { ph ->
-                      list.addView(phraseBtn(ph) { put(ph) }.apply {
+                  val phraseBgs = listOf(0xFF203A56.toInt(), 0xFF294536.toInt(), 0xFF4A354F.toInt(), 0xFF4A4430.toInt(), 0xFF28464A.toInt(), 0xFF49383A.toInt())
+                  visiblePhrases.forEachIndexed { index, ph ->
+                      val phraseBg = if (isFav || isMine) phraseBgs[index % phraseBgs.size] else phraseBgs[index % phraseBgs.size]
+                      list.addView(phraseBtn(ph, phraseBg, 0xFFF5F5F5.toInt()) { put(ph) }.apply {
+                          textSize = 11.5f
                           setOnLongClickListener { v ->
                               val fav = favorites()
                               val options = mutableListOf<Pair<String, () -> Unit>>()
@@ -2509,844 +2576,3 @@ jobs:
                   }
                   addList(list)
               }
-
-              private fun searchBar(onClose: () -> Unit) {
-                  root.addView(row(listOf(
-                      TextView(this).apply {
-                          text = "🔍  " + (if (sq.isEmpty()) "یہاں لکھیں…" else sq)
-                          textSize = 15f; setTextColor(if (sq.isEmpty()) cGold else cFg); layoutDirection = View.LAYOUT_DIRECTION_RTL
-                          gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(10), 0); maxLines = 1
-                          background = shape(cBar, cAcc, 10)
-                          layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
-                      },
-                      smallBtn("✕ بند", 0.32f, 38, cAlt, cFg, 12f) { onClose() }
-                  )))
-              }
-
-              // تلاش: اوپر خانہ، اس کے نیچے نتائج، پھر وہی کی بورڈ۔ حروف اسی خانے میں لکھے جاتے ہیں۔
-              private fun renderSearch() {
-                  searchBar { mode = 1; sq = ""; render() }
-                  val q = norm(sq.trim())
-                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  if (q.isEmpty()) list.addView(note("نیچے کی بورڈ سے لکھیں؛ جو جملہ مل جائے گا وہ یہاں آ جائے گا۔"))
-                  else {
-                      val found = allPhrases().filter { norm(it).contains(q, ignoreCase = true) }.take(40)
-                      if (found.isEmpty()) list.addView(note("کوئی جملہ نہیں ملا"))
-                      found.forEach { ph -> list.addView(phraseBtn(ph) { mode = 0; sq = ""; put(ph); render() }) }
-                  }
-                  root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(78)))
-                  renderKeys()
-              }
-
-              // ---------- ایموجی ----------
-              private fun recentEmoji(): List<String> = prefs.getString("recent_emoji", "").orEmpty().split(" ").filter { it.isNotEmpty() }
-              private fun addRecent(e: String) {
-                  val l = (listOf(e) + recentEmoji().filter { it != e }).take(24)
-                  prefs.edit().putString("recent_emoji", l.joinToString(" ")).apply()
-              }
-
-              private val emojiKw: List<Pair<String, String>> by lazy {
-                  EmojiKw.data.split("\n").mapNotNull { line ->
-                      val i = line.indexOf('|')
-                      if (i <= 0) null else line.substring(0, i) to line.substring(i + 1).lowercase()
-                  }
-              }
-
-              private fun emojiRows(list: LinearLayout, items: List<String>, onPick: (String) -> Unit) {
-                  items.chunked(8).forEach { r ->
-                      list.addView(row(r.map { e ->
-                          Button(this).apply {
-                              text = e; textSize = 24f; isAllCaps = false; setBackgroundColor(Color.TRANSPARENT)
-                              minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
-                              layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
-                              setOnClickListener { onPick(e) }
-                          }
-                      }))
-                  }
-              }
-
-              private fun renderEmoji() {
-                  val cats = listOf("🕘" to recentEmoji()) + emojiCats
-                  if (emojiSel > cats.size) emojiSel = 1
-                  if (emojiSel == cats.size) {
-                      // تلاش: خانہ + نتائج + کی بورڈ
-                      searchBar { emojiSel = 1; sq = ""; render() }
-                      val q = norm(sq.trim()).lowercase()
-                      val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-                      val items = if (q.isEmpty()) emptyList() else emojiKw.filter { it.second.contains(q) }.map { it.first }.take(48)
-                      if (q.isEmpty()) list.addView(note("نیچے کی بورڈ سے لکھیں (مثلاً: دل، smile، دعا)۔"))
-                      else if (items.isEmpty()) list.addView(note("کوئی ایموجی نہیں ملا"))
-                      emojiRows(list, items) { e -> emojiSel = 1; sq = ""; put(e); addRecent(e); render() }
-                      root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(78)))
-                      renderKeys()
-                      return
-                  }
-                  root.addView(chipRow(cats.map { it.first } + "🔍 تلاش", emojiSel) { i -> emojiSel = i; sq = ""; render() })
-                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-                  val items = cats[emojiSel].second
-                  if (items.isEmpty()) list.addView(note("ابھی کوئی حالیہ ایموجی نہیں۔ کوئی ایموجی استعمال کریں تو یہاں آ جائے گا۔"))
-                  emojiRows(list, items) { e -> put(e); addRecent(e) }
-                  addList(list)
-              }
-
-              // ---------- کلپ بورڈ ----------
-              // کاپی کی ہوئی تازہ ترین چیز فوراً چپکا دیتا ہے
-              private fun pasteNewest() {
-                  captureClip()
-                  val t = if (ClipStore.last >= 0) ClipStore.slots[ClipStore.last] else null
-                  if (t == null) toast("کلپ بورڈ خالی ہے") else put(t)
-              }
-
-              private fun clipTile(num: Int, idx: Int): Button {
-                  val t = ClipStore.slots[idx] ?: ""
-                  val prev = t.replace("\n", " ").let { if (it.length > 44) it.take(44) + "…" else it }
-                  return Button(this).apply {
-                      text = "$num\n$prev"; textSize = 11f; isAllCaps = false; setTextColor(cFg); background = shape(cKey, if (num == 1) cGold else cStroke)
-                      minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0; setPadding(dp(5), dp(3), dp(5), dp(3))
-                      gravity = Gravity.START or Gravity.TOP; maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
-                      layoutDirection = View.LAYOUT_DIRECTION_RTL
-                      if (nast) nastaliq?.let { typeface = it }
-                      layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
-                      setOnClickListener { feedback(it); put(t) }
-                      setOnLongClickListener { ClipStore.removeAt(prefs, idx); render(); true }
-                  }
-              }
-
-              private fun renderClip() {
-                  captureClip()
-                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  val newest = if (ClipStore.last >= 0) ClipStore.slots[ClipStore.last] else null
-                  if (newest != null) list.addView(phraseBtn("📋 تازہ ترین چپکائیں:  " + (if (newest.length > 40) newest.take(40) + "…" else newest), cAcc, cAccFg) { put(newest) })
-                  if (ClipStore.count() == 0) list.addView(note("ابھی کچھ نہیں۔ کہیں سے کچھ کاپی کریں۔"))
-                  // فہرست ہمیشہ تازہ ترین سے پرانی ترین کی طرف، نمبر 1 سے 50 تک۔
-                  val order = (0 until ClipStore.SLOTS).filter { ClipStore.slots[it] != null }
-                  order.withIndex().toList().chunked(3).forEach { rowItems ->
-                      list.addView(row(rowItems.map { (n, idx) -> clipTile(n + 1, idx) } +
-                          List(3 - rowItems.size) { View(this).apply { layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f) } }))
-                  }
-                  fun small(l: String, w: Float, onClick: () -> Unit) = btn(l, w, cAlt) { onClick() }.apply { textSize = 14f }
-                  addList(list, listOf(
-                      btn("ABC", 1.1f, cAlt) { mode = 0; render() }.apply { textSize = 14f },
-                      small("کاپی", 1f) { doCopy(false) },
-                      small("کٹ", 0.9f) { doCopy(true) },
-                      small("پیسٹ", 1f) { doPaste() },
-                      small("سب چنیں", 1.3f) { selectAllText() },
-                      backBtn(1f)
-                  ))
-              }
-
-              // ---------- AI مدد ----------
-              private fun renderAi() {
-                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  val key = prefs.getString("ai_key", "").orEmpty()
-                  if (!prefs.getBoolean("ai_on", false) || key.isEmpty()) {
-                      list.addView(note("AI مدد ابھی بند ہے۔ اسے چلانے کے لیے ایپ کی ترتیبات میں اجازت دیں اور اپنی Anthropic API کلید لکھیں۔ اس کے بغیر کچھ بھی انٹرنیٹ پر نہیں جاتا۔"))
-                      list.addView(phraseBtn("⚙️ ترتیبات کھولیں", cAcc, cAccFg) { openSettings() })
-                  } else {
-                      list.addView(note("پہلے متن لکھیں یا چنیں، پھر نیچے سے کام چنیں۔ (متن Anthropic کو بھیجا جائے گا)"))
-                      listOf(
-                          "✍️ املا اور گرامر درست کریں" to "Correct spelling, grammar and punctuation. Keep the meaning and language.",
-                          "👔 رسمی انداز میں لکھیں" to "Rewrite in a polished, formal professional tone, in the same language.",
-                          "🌐 انگریزی میں ترجمہ" to "Translate into English.",
-                          "🌐 اردو میں ترجمہ" to "Translate into Urdu, using Urdu script.",
-                          "📰 خبر کی صورت میں" to "Rewrite as a concise, neutral news report paragraph in Urdu. Do not add facts that are not in the text.",
-                          "📏 مختصر کریں" to "Summarize briefly in the same language.",
-                          "➕ تفصیل بڑھائیں" to "Expand with more detail and better vocabulary, in the same language, without inventing facts."
-                      ).forEach { (n, ins) -> list.addView(phraseBtn(n) { runAi(key, ins) }) }
-                      list.addView(phraseBtn("↩ پہلی حالت میں لائیں", cAlt) {
-                          val a = aiBackup; val r = aiResult
-                          if (a != null && r != null) {
-                              currentInputConnection?.deleteSurroundingText(r.length, 0); put(a)
-                              aiBackup = null; aiResult = null
-                          } else toast("واپس لانے کو کچھ نہیں")
-                      })
-                  }
-                  addList(list)
-              }
-
-              private fun runAi(key: String, instruction: String) {
-                  val ic = currentInputConnection ?: return
-                  val sel = ic.getSelectedText(0)?.toString()
-                  val src = if (sel.isNullOrEmpty()) ic.getTextBeforeCursor(600, 0)?.toString().orEmpty() else sel
-                  val wasSel = !sel.isNullOrEmpty()
-                  if (src.isBlank()) { toast("پہلے ٹیکسٹ باکس میں کچھ لکھیں"); return }
-                  toast("AI کام کر رہا ہے…")
-                  AiHelper.run(key, instruction, src) { res, err ->
-                      val c = currentInputConnection
-                      if (res != null && c != null) {
-                          if (!wasSel) c.deleteSurroundingText(src.length, 0)
-                          c.commitText(res, 1)
-                          aiBackup = src; aiResult = res
-                      } else toast(err ?: "خرابی")
-                  }
-              }
-          }
-          EOF
-          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/VoiceActivity.kt)
-          cat > proj/app/src/main/java/com/rahgir/keyboard/VoiceActivity.kt <<'EOF'
-          package com.rahgir.keyboard
-
-          import android.Manifest
-          import android.app.Activity
-          import android.content.pm.PackageManager
-          import android.os.Bundle
-          import android.widget.Toast
-
-          // صرف مائیک کی اجازت مانگنے کے لیے (کی بورڈ خود اجازت نہیں مانگ سکتا)
-          class VoiceActivity : Activity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
-              }
-
-              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-                  val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-                  Toast.makeText(this, if (ok) "اجازت مل گئی، اب مائیک دوبارہ دبائیں" else "اجازت نہیں ملی", Toast.LENGTH_LONG).show()
-                  finish()
-              }
-          }
-          EOF
-          mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/Words.kt)
-          cat > proj/app/src/main/java/com/rahgir/keyboard/Words.kt <<'EOF'
-          package com.rahgir.keyboard
-
-          import android.content.SharedPreferences
-
-          // بنیادی الفاظ کی چھوٹی فہرست۔ اصل بہتری آپ کے اپنے لکھے ہوئے الفاظ (ذاتی لغت) سے آتی ہے۔
-          object Words {
-              val ur: List<String> = ("السلام علیکم شکریہ مہربانی براہ کرم آپ ہم میں تم وہ یہ کیا کیوں کیسے کہاں کب کون کتنا اچھا اچھی برا بہت تھوڑا زیادہ کم سب کچھ کوئی نہیں ہاں جی ٹھیک ہے ہیں تھا تھی تھے ہوں ہو گا گی گے کرنا کرتا کرتی کرتے کریں کیجیے کہتے کہا کہہ گیا گئی گئے آیا آئی آئے جانا جاتا جاتی جاتے دیکھ دیکھنا دیکھیں سنیں بتائیں بتایا لیکن مگر اگر تو بھی ہی اور یا کہ جو جب تب پھر اب ابھی ہمیشہ کبھی کہیں یہاں وہاں اندر باہر ساتھ بغیر لیے لئے کیونکہ چونکہ اس اسی ان انہیں ہمارا ہماری ہمارے آپکا میرا میری میرے تمہارا اپنا اپنی اپنے " +
-                  "پاکستان اسلام آباد لاہور کراچی پشاور کوئٹہ ملتان فیصل آباد سرگودھا راولپنڈی بہاولپور خبر خبریں حکومت وزیر اعظم صدر پولیس عدالت فیصلہ سیاست معیشت تعلیم صحت کھیل موسم بارش رپورٹ ذرائع مطابق اطلاع مزید تفصیلات جاری " +
-                  "آج کل پیر منگل بدھ جمعرات جمعہ ہفتہ اتوار صبح دوپہر شام رات وقت دن سال مہینہ اللہ تعالیٰ دعا نماز روزہ عید مبارک رمضان قرآن خیریت خوش خوشی غم افسوس مرحوم مغفرت جنت صبر محبت دوست بھائی بہن والد والدہ ماں باپ بیٹا بیٹی بچے " +
-                  "گھر کام کاروبار قیمت پیسے رقم ادائیگی موصول آرڈر رابطہ فون نمبر پیغام جواب سوال مدد ضرورت اہم فوری فوراً جلد بعد پہلے شاید بالکل واقعی ضرور ملاقات اجلاس میٹنگ دفتر درخواست گزارش عرض جناب محترم صاحب صاحبہ")
-                  .split(" ").filter { it.isNotEmpty() }.distinct()
-
-              // لفظ کے بعد عام طور پر آنے والے الفاظ (اگلے لفظ کی تجویز)
-              val next: Map<String, List<String>> = mapOf(
-                  "السلام" to listOf("علیکم"), "جزاک" to listOf("اللہ"), "ان" to listOf("شاء"), "شاء" to listOf("اللہ"),
-                  "ماشاء" to listOf("اللہ"), "سبحان" to listOf("اللہ"), "الحمد" to listOf("للہ"),
-                  "بہت" to listOf("شکریہ", "خوب", "اچھا"), "آپ" to listOf("کا", "کی", "کے", "کیسے"),
-                  "میں" to listOf("ٹھیک", "آ", "نے"), "براہ" to listOf("کرم"), "اللہ" to listOf("تعالیٰ", "حافظ", "آپ"),
-                  "کیا" to listOf("حال", "آپ", "ہوا"), "شکریہ" to listOf("آپ", "بہت"), "خوش" to listOf("رہیں", "آمدید"),
-                  "نیک" to listOf("تمناؤں", "خواہشات"), "مبارک" to listOf("ہو", "باد")
-              )
-
-              // سرائیکی الفاظ (بنیادی فہرست؛ سرائیکی بولنے والے سے جانچ لیں)
-              val sk: List<String> = ("کیویں کتھاں کݙاں کیڑھا کیڑھی ڈاڈھا ڈاڈھی میڈا میڈی میڈے تیڈا تیڈی تیڈے ساݙا ساݙی ساݙے ہُݨ ایتھے اوتھے کوں نال توں تساں اساں ہاں ناہیں کائنی چنگا چنگی روٹی پانی گھر ڈیکھو ویندا ویندی آندا آندی بیٹھو کھادا پیتا سئیں ادا بھینڑ پُتر دھی مہربانی شکریہ سلام رب راکھا خوش ہووے تھیوے گال گالھ کرینداں کریسوں ڈیوے ڈتا آ ونڄ ڈیکھ سنڑ بہوں سکھ خیر نصیب دعا بیمار ٹھیک ملدے ملسوں پچھوں اڳوں اج کل رات صبح").split(" ").filter { it.isNotEmpty() }.distinct()
-
-              // خود درستی: عام غلط املا → درست املا (سپیس دبانے پر)
-              val fixEn: Map<String, String> = mapOf(
-                  "teh" to "the", "adn" to "and", "recieve" to "receive", "wich" to "which", "thier" to "their",
-                  "becuase" to "because", "definately" to "definitely", "seperate" to "separate", "occured" to "occurred",
-                  "untill" to "until", "tommorow" to "tomorrow", "tomorow" to "tomorrow", "wierd" to "weird", "freind" to "friend",
-                  "beleive" to "believe", "alot" to "a lot", "im" to "I'm", "dont" to "don't", "cant" to "can't", "wont" to "won't",
-                  "didnt" to "didn't", "doesnt" to "doesn't", "isnt" to "isn't", "ive" to "I've", "youre" to "you're",
-                  "thats" to "that's", "whats" to "what's", "i" to "I", "thankyou" to "thank you", "goverment" to "government"
-              )
-              val fixUr: Map<String, String> = mapOf(
-                  "انشااللہ" to "ان شاء اللہ", "انشاءاللہ" to "ان شاء اللہ", "انشاللہ" to "ان شاء اللہ",
-                  "ماشااللہ" to "ماشاء اللہ", "ماشاءاللہ" to "ماشاء اللہ", "ماشاللہ" to "ماشاء اللہ",
-                  "سبحاناللہ" to "سبحان اللہ", "الحمدللہ" to "الحمد للہ", "جزاکاللہ" to "جزاک اللہ",
-                  "السلامعلیکم" to "السلام علیکم", "شکریا" to "شکریہ", "نہی" to "نہیں", "حافض" to "حافظ", "مبارکہو" to "مبارک ہو"
-              )
-
-              val en: List<String> = ("the and you your hello thanks thank please good morning evening night today tomorrow yesterday message call number work home office meeting time news report welcome congratulations regards sorry okay yes what when where why how with from have will would could should about because before after again always never people friend family important urgent send received payment order price contact available tonight weekend monday tuesday wednesday thursday friday saturday sunday happy birthday wishes best luck love miss soon later right now just really actually probably maybe tell know think need want going coming looking waiting hope see let help")
-                  .split(" ").filter { it.isNotEmpty() }.distinct()
-          }
-
-          // ذاتی لغت: صرف اسی فون کی ایپ ڈیٹا میں رہتی ہے، کہیں بھیجی نہیں جاتی
-          object Dict {
-              private val map = LinkedHashMap<String, Int>()
-              private var loaded = false
-
-              private fun load(p: SharedPreferences) {
-                  if (loaded) return
-                  loaded = true
-                  p.getString("dict", "")?.split("\n")?.forEach { line ->
-                      val t = line.split("\t")
-                      if (t.size == 2) t[1].toIntOrNull()?.let { map[t[0]] = it }
-                  }
-              }
-
-              private fun save(p: SharedPreferences) {
-                  p.edit().putString("dict", map.entries.joinToString("\n") { "${it.key}\t${it.value}" }).apply()
-              }
-
-              fun add(p: SharedPreferences, w: String) {
-                  load(p)
-                  map[w] = (map[w] ?: 0) + 1
-                  if (map.size > 1500) {
-                      val k = map.entries.minByOrNull { it.value }?.key
-                      if (k != null) map.remove(k)
-                  }
-                  save(p)
-              }
-
-              fun suggest(p: SharedPreferences, prefix: String, ignoreCase: Boolean): List<String> {
-                  load(p)
-                  return map.entries
-                      .filter { it.key.length > prefix.length && it.key.startsWith(prefix, ignoreCase) }
-                      .sortedByDescending { it.value }
-                      .map { it.key }
-              }
-
-              private val pairs = LinkedHashMap<String, Int>()      // "پچھلا\tلفظ" -> گنتی
-              private var pairsLoaded = false
-              private fun loadPairs(p: SharedPreferences) {
-                  if (pairsLoaded) return
-                  pairsLoaded = true
-                  p.getString("pairs", "")?.split("\n")?.forEach { line ->
-                      val t = line.split("\t")
-                      if (t.size == 3) t[2].toIntOrNull()?.let { pairs[t[0] + "\t" + t[1]] = it }
-                  }
-              }
-              private fun savePairs(p: SharedPreferences) {
-                  p.edit().putString("pairs", pairs.entries.joinToString("\n") { it.key + "\t" + it.value }).apply()
-              }
-              fun addPair(p: SharedPreferences, prev: String, w: String) {
-                  loadPairs(p)
-                  val k = prev + "\t" + w
-                  pairs[k] = (pairs[k] ?: 0) + 1
-                  if (pairs.size > 3000) { val x = pairs.entries.minByOrNull { it.value }?.key; if (x != null) pairs.remove(x) }
-                  savePairs(p)
-              }
-              fun next(p: SharedPreferences, prev: String): List<String> {
-                  loadPairs(p)
-                  return pairs.entries.filter { it.key.startsWith(prev + "\t") }.sortedByDescending { it.value }
-                      .map { it.key.substringAfter("\t") }
-              }
-              fun clear(p: SharedPreferences) { load(p); loadPairs(p); map.clear(); pairs.clear(); save(p); savePairs(p) }
-          }
-
-
-          // ایموجی تلاش کے الفاظ (اردو اور انگریزی)
-          object EmojiKw {
-              val data = """😀|smile grin happy khush muskurahat ہنسی مسکراہٹ خوش
-          😂|laugh lol funny ہنسی قہقہہ
-          🤣|rofl laugh hansi ہنسی
-          😊|blush smile خوش مسکراہٹ
-          😍|love heart eyes pyar پیار محبت عشق
-          🥰|love hearts pyar محبت
-          😘|kiss pyar بوسہ
-          😎|cool glasses
-          😢|cry sad udaas رونا اداس
-          😭|cry sob sad رونا
-          😡|angry gussa غصہ
-          😴|sleep neend نیند
-          🤔|think soch سوچ
-          😷|mask sick bimar بیمار ماسک
-          🙏|pray dua thanks please دعا شکریہ
-          🤲|dua pray hands دعا
-          👍|thumbs up like ok اچھا
-          👎|thumbs down dislike
-          👏|clap taliyan تالی
-          🙌|celebrate hooray
-          🤝|handshake deal ہاتھ ملانا
-          💪|strong muscle taqat طاقت
-          ✌️|peace victory
-          👋|wave hello bye hi سلام
-          ❤️|heart love dil pyar دل پیار
-          💔|broken heart gham دل ٹوٹا غم
-          💕|hearts love
-          🎉|party congratulations mubarak مبارک
-          🎂|birthday cake salgirah سالگرہ
-          🎁|gift tohfa تحفہ
-          🌹|rose flower gulab گلاب پھول
-          🌙|moon chand چاند
-          ⭐|star sitara ستارہ
-          ☀️|sun dhoop سورج دھوپ
-          🌧️|rain barish بارش
-          🔥|fire aag آگ
-          💧|water paani پانی
-          🕌|mosque masjid مسجد
-          📿|tasbeeh beads تسبیح
-          🕋|kaaba makkah کعبہ
-          ☪️|islam crescent اسلام
-          🤍|white heart
-          📞|phone call فون
-          📱|mobile phone موبائل
-          💻|laptop computer
-          📷|camera photo تصویر
-          📰|news newspaper خبر اخبار
-          🏠|home house ghar گھر
-          🚗|car gaari گاڑی
-          ✈️|plane flight jahaz جہاز
-          ☕|tea chai coffee چائے
-          🍽️|food eat khana کھانا
-          🍛|food biryani curry
-          🍎|apple fruit phal پھل
-          🍉|watermelon tarbooz تربوز
-          🥭|mango aam آم
-          ⚽|football soccer
-          🏏|cricket
-          🏆|trophy winner
-          🇵🇰|pakistan flag پاکستان جھنڈا
-          ✅|done yes correct ٹھیک
-          ❌|no wrong cross غلط
-          ⚠️|warning
-          🔔|bell notification
-          💡|idea light خیال
-          📌|pin
-          🕐|clock time وقت
-          📅|calendar date تاریخ
-          💰|money paisa پیسہ
-          🎤|mic microphone
-          🎧|headphones
-          🐶|dog kutta کتا
-          🐱|cat billi بلی
-          🐴|horse ghora گھوڑا
-          🐪|camel unt اونٹ
-          🌳|tree darakht درخت
-          🌈|rainbow
-          🤗|hug gale لگنا
-          🥺|please pleading
-          😳|shock shy
-          😱|scared shock
-          🥳|party celebrate"""
-          }
-          EOF
-          mkdir -p proj/$(dirname app/src/main/res/drawable-nodpi/logo.jpg)
-          base64 -d > proj/app/src/main/res/drawable-nodpi/logo.jpg <<'EOF'
-          /9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUS
-          FBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQk
-          JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCACAAIADASIA
-          AhEBAxEB/8QAHQAAAgMBAQEBAQAAAAAAAAAABQcEBggAAwECCf/EAEAQAAEDAgQDBgIHBgUFAQAA
-          AAECAwQFEQAGEiEHMUETFCJRYXGBoSMyQlJigpEIFTOSscEWJENy8FNjg7LR4v/EABoBAAIDAQEA
-          AAAAAAAAAAAAAAEDAgQFAAb/xAAyEQABAwIDBgUEAgIDAAAAAAABAgMRACEEEjFBUWFxgaEFIjKR
-          sRMjwfBS4RRCcoLR/9oADAMBAAIRAxEAPwDVOOx2Ox1dXXx8WtLaSpSgkDqcQqtV4lGjF+U4lIAJ
-          AJAvb+3mcKabxOn5wqwp2WitLJUUmWlNyrzDQ8vxn5c8LKyTlQJO3cOdTCbSaZdZzdTqL4H3FKeI
-          ulhpOt1X5enubYo1RznmquvqYolPahp++6gyXR66dkJ+N8WOi5ZptOif5kpelL3UNeoqPqrmcDsx
-          u1KDCW4x2UdhvchBCUoHt/fDcKErWEqvPtScTmQgqSYj3qvNZGr9ceUczZprZbuD3ePJDQV7hGyR
-          88WKm8JMksoPaUCNKWebktSn1n4qJxKoDypEVtx1WoFtKisn0BuScHqdVafJX2EabEfdTzQ08lSv
-          0Bviwt5QMJtyt8UpthOWVXPG9VWZwVyFKaWhugR4i1cnoylNuIPmDfbCnrWTc65Jlqj0rOTp5qbj
-          rnWK0XNjoe8B9gcaFgU4QNd50+VqJsJLusIBN7CwHLzNz64VvH2ss0ClwKkthuW0qSqI8jShRTqR
-          rTe4NvqnbY74Yw8tavprhQP8hPzUH2UpTnTIjcYqiw+NWd8mSEMZiphcQTstDfd3FeoSbtr/AC29
-          8NPJ3HrL2ZQG1uFDgF1p0lLjfmVN87fiTqHthHwM3pUwpEBDXc5O5p00h1l4ddKVXH6En0xBcyZT
-          8zyz/h8qo1ab+kTT3nSlK7b3ZcO6T6Ekf7cJxGFabMgfT4i6OqdR06mmMYhxVj5+BsrodvWtkxZb
-          E6OiRFebeZcF0ONqCkqHoRj1xkbIvFrMHD6tLpteDjVl6HkyE6AT/wBwD6qvJxOx63G+NRZZzRT8
-          1U8S4Lm4sHGlW1tki9j6eRGx6YrHM2oNuiCdNx4g7asDKtOdsyO45ii+Ox2OxKhXYh1aptUmC5Kd
-          BVpB0oBsVny9PfpiYSACSbAYQXGTiCzUKyjKHeXmYr4Cp7jCdTjTB+q2kdVuG23kUjrhThUSEN+o
-          9t56fMCpJyjzK0H7FUHN+fKzxOzEaZAcLkRxZQdCtKHgDvv0ZTzJ+1z6gYO0TMDNFeGX8tKQ9KUd
-          EuoEW1W5hP3Ujfb9bncDqfTqfRa0ujRUBtLbfeKw9rP0DKdwwFJ36G9uar/hxycw0ePOhw41JXSp
-          sx8MtqhudsgJUqwStoi+226FX5nTiaMi0QgfbHuo/wAj+B/VEhSVSq6uwG4U5KLUWoUYI7QuOqHj
-          fWfEr/4MH0yYgjFb7qUpI3W4RpH68sKh6pGn1JcMSY8wNvBoradu0te32uoBPL++Jbj6q5V5NPfq
-          TERqEtaAhxR8VuoT1t5nzxp4XCoWRlMDWazcZi1tgyJOkUuuJ+fZNWfZiMzpMGgpU4gtMIJLykLK
-          Ctwp5i4Nhyt8gC6XCiUpFahT3SlO6XmboKSPxDlg+jKjNcaXG7dHZsuOpAIulWpV9XvvixZWyLAO
-          U5NPlXWxIklw6LA+4HTljzGKWUrIVqDevW4NsKbBRGUixr14Y8Y83ymjClLjVBhIs0/M3fT7lJ8X
-          5t/XCzzbRc0VHOWakMy5L7DumbIW4o6XFFN0psBuqxKR5DyGHdQ8pUqhxTJYX3hdzpcUBqN+e9sU
-          3OFeYpFEzDVku6Hye6MAK/iOFsAbeaTc+lsFjEvF4Bu+73oPYNjIfqWG09KXdYjU2mUXLSZDHZrq
-          FKRJKtO6brX4irpsU4Y3FSKzB4OZTqVPQ3HqDkmMgy2wEOq+iXYqWN+djfFZ4109qk0zKPYLQvuV
-          PTBcF77dgi/zSrA7M+flZwyrScj9zYgRKUGl98W6VKVpZsAU2AF9fyxvFLjyfLeZ+a8w4UoBGhtQ
-          HOFQrn70lUqt1sT5VNmmDplNkv2udSkqtfs7jkT1BA3xeeE/EaTw0rhpdY2pjig2mQd+5km4P4mV
-          b38uYtYjFQqVFzRmWLHTKq8ScI7aAntmwh/SnYBSwnUsJHLUo7DBvKcZM6ov5VriEOz4wV3Z5drP
-          tHmm5878+h0q88KU2W2i3iE/b7pP8hy21HDkrWS2rzcdo3H8Vsunz2KlGS+wsKSfI3tiTjP3BrPf
-          7pra8ordkuRmQo09clOlx2MCQUKH32yDt5BQ+zjQIIULg3BxXQVAltz1DuNh69jIq8cpAUnQ/sUB
-          zrmOJlfL02pzD9DGYW8tIO6wOSR6qUUp+OMq5cEpDVe4kZiIWqK53hJI/iS3B4APRCTcDzKPLDM/
-          aPzMjtaTl5S1BqXKD8gJ3JZZ6W9VqP8ALhf8fZSqDlnKuUGwlMiShVYqCE9XFnwpI8gbj8ow5sFT
-          RjVw5f8AqNfe9IWfuidECep0qPQH6eKP2LuYqSitVV4SpYkOuNJKrAoY7TQUgpuL3IBKQL88Cozr
-          9EzBUKtOZ7KVSU9jGbOk3krBCFApJSQnddxqGw3UdgKqeXo5orUl+QhyoLkmFZCzpBRcqcKCndAQ
-          ASpKrgnkd8SoFKlVRMXL6WmUVMJbKQQpsJ5IC1k3N9J6WBsDblZeIzCG4gHbuG/lVlggysmSPndR
-          rhvWo7maIFGmPOFt6Q0QgAq1OJXrvfqTY4I8R5y2a5JkxXCgEIStJsColNyRvcncbW+OKtw4pr1O
-          4r0eLI7PvMeoKaXY3AKAoGx67jnifxJ7ZvNUyU60yuI0plIBVpWtamUm225Atf0v642MKoN4lP0z
-          ACfzWNjElzDKDiZJNDGs6yqNEmLQda1NXaCuQVf/AOH5YlZfazGpYkqriELDnbpZdW32aF26JJOP
-          XL3DSpZ9htdwIWV/RuLUCGmBfkpf3jzCQCf64CZhyXUMrZidiQnGKw3DeMdExv6yCk2NgeVjfGd4
-          y02Xy6kjza861PAcQ4lgMrSYTpypiMcQapClTKTXFxESdaSl5gjRpUCSTbYKFhthV59Elclh5bak
-          tSGlPtX6pUtXi+Nr+xGLXlTh/JrdYbk1EKDC1C7CSVrdV1B87n44e+YOCcXNmWHI0x0QaiSgxnQn
-          WIwSCNJAIuFA725WHljP8MWhrEgjTad1aHiQW5hzmsZsN9LDj9EZeplGLzrbSG+y1lV/F9ByAHMm
-          2E7WG0TK+WWIfieLSW2mibklCdIHmbn47Y0Bx7yHX6pSICYFPemoYcbSpUdJXpAbKNRA3Avbe2Fh
-          U+H1UyzmuizpAQ+hUyMHjHClhggtgBZsALnkb741cPiG2kJSs+YzA71jvtLcUSkWETR+Bw2zSpbi
-          u/RRM7ouQ3F1XWpTWnUgnZKSdXmRcHFLqtSmd4clLZehVilO27N1BQu33VA777j44eMqtwqZmB12
-          ZLbYZMCc3rWdgpS0AA/HFCdy9l7OWcVKVmCbIclMJZTGgtpSNKE9XXLj2FvTFVvxIqW62/cAxoT8
-          U84LKltbViRv/wDa9s3vT5cHK/ELLrlkP3kJSkfwJiN3En0WlJJHUpV97Gn8mZkiZqy7BqsI2ZlM
-          JeQm9yi/NJ9UqCk/DCU4XZXapuWKzlVM81CIsCsUwuMlt5sp+ukjdJvsLpJB1K5Ykfs55kSxLquW
-          u1KmYkkvR78+xd//AGkH8+BmBw4UP9Dl45SbTyMV2UpeIP8AsJ6jX3qjcQHl5r45wactRUhhcOKp
-          PlqIdc/9lYG8Uo0rN/GiovKaU7BjOoihQ+qG2U3Wn3NlfFQxYaHQKnL4vz8zLgyBTW6u82mSWzoK
-          0NKCRfy6X5X2xXaxUXaFDq03tgJtXqUhbSSP4aQ4bL/mF/8AxHBwrgU602DZKATwmST0oPIIbcWR
-          cqIHaK9ak9IzHmKZPShtYbWG7IUdCEo09spOok2K06R+Fs22NsGaY7HVmnLE2zaVsoUhZSka3tTy
-          bFSuZtba/nik0WZIpkd5KUqbU4CghWxSgI8I97G59ScX3IfDrMmZ3afUnWv3RAYsQ9ISdboCyoFC
-          OZB23Nh74qYlwuqlI1n2iAOlutXGGw2nKTpHvMk9b0Ly3SlN8Y4j7oWpb092W0+EkJUFJWot+6Qo
-          bjDAe4Xxa7WXKjX/AKSMA2WojPgWopQAe0X930G/qMX6j5ZpNAKY8FgKese0kOHU4o2ta/TkNhbB
-          buaSAE2urbf5nFllTgSCs+aIpDqWySEi0zVUVGV3ZmNFjMwobKShmPHRoQ2jrYDqeV+eKjW+GP72
-          U5UKEytuqOrDkllTulp4W0qUL7JVsnlz98NlcRsKOlPhQmwx+6PHQl154pFlJSLevX+gxziAsQqp
-          NuFs5k1Cyzlul5YbCYcRIf0gLeV4lq233PIe1sHkrL2npe5HoMRR9Nv/ANU3J/CMeillHarTtZAS
-          n44KUhIgVFSioyoya+dqLqWk2JJCSfsoG18CcwZLo2a4oZqUU6krQ6l1pWhxK0qCkm457gbG46YI
-          tgJTZVrCw97Db53OJbSgdgPhjikHWgCRpWb+L+VZ+V235ElSZUN5t4NSQm25WhQQsdFWBPkQPhgX
-          w9k9lXorhACUWVZO21j5Yd/GSnNVLhzXkOoB7OIt9HopHiB+Xzxn/JbxbfcfF/o45XjB8UQptK1J
-          PqvWzgChwJSoem1XTIWb0IzrSC4rSHV92J+92nht+tv0xXeH7istccpFPQbJdVLiW89JLrfySnFR
-          plUcTXKW4lXjamRVD1s+jbF+reW6lT+MUPMzcR/93OVhtrvAR4ApTSQQT8bX5X2xosPQHG1n1IPu
-          Iisx5m6FoGih7GZoZQc1T4/EqdSRLcMBU594MlZ0klpSgbfqbeeKFnKSqRmurR3nUtohvONNoUee
-          5O3vf5nBCvOOZc4mhx6zakPNhf5SWl/K+I2dMv1Cbm5ydB7q43OZbes7JQ2dYToVYEgnxIOGtBLS
-          21pFltgHmDeg6VLC0k+lZjlFqtfDLLpzjmqKy43rgRAJUpfRQsAEfmI/QHDuq+bZlYqT2X8rvNtu
-          sbT6qoAtQB91F9lO25Dknr5YXWU2KflvIhgN5qhQp09faTJccEqWLfwmlmwTYbavcgYm0iSqt1WB
-          lnL3colEhgyn+7ykLceCDfkCVG6tN1HzPXFglIPl20tOY+qmrRYDdLhNQ2FOFDCNSFuKKluD6xKi
-          dyokkk9b+mCsaUl1CVg80i39f+e+PGO3sBsUL8bZ99yn3Bvb4jA6A8ptfZH7BKCPIg2/tiVCjpIK
-          FEG5x+U2Ziu6VEEXFul+WOZIVp974ivuq7spR07q6f7icdQqc2rawt5fAY9Ei6lp9UqOIcV0FIxJ
-          C7OpubBQKT/bHV1D3JH+aDKTslIJ+Nz/AHwTY8KL/LzwEp2mRPecvcatN/RIt/W+D32fBa/IX5AY
-          6jQDO8B2q5XqsBoBT8yG6yhJNhcoIG/QXxmDLxeiO1JhxC0OsRFpcQsWKSkgEEeYONUVhbTEOSuR
-          ILTaGXFuvFVtACT4r9LYz/mphM6IusUyu0iVVJDBivtrSGxM3FlahsHQBYgHSr0xSxrH1URVrBvf
-          TVNLXLCVTc10pmxsuY1f2Cwo/JOLlWMzz5PE6NDVKc7oiW06G9Z0pIbCjt5bA288CMs0l6mZiVLe
-          Sw2mJHccCRIbWsOFOhI0pN/rLH6YgUBTmYeJRWyNalSFJb631KDSflbEGmkqU6tQnKgxzMRRcWQE
-          JB1UPYa1cP2mMqLpWbXKo2gpYkqD2oeTgsr9FpJ/NitRKtKXAjVWnkoqUNJs8kEqaQvwuWAvyWn4
-          BWNU8VMjsZ2y+5FcCQrSpGu26QrkfgoJV8DhH8OOHkqnw5j1cDcNuO8qMpKnAFFzTpUkeiki49Uj
-          zw151KGYOqDI4hWveelKbQVOW0UIPAjTtVEqDWY63ShBTMK44aPdEaHPrXBJ06drpNv+HDA4A5Rq
-          NErz1RmIaQy1TExFaWykqcW8VG1wNgB+uA9Xp9QZdeoUysrTKZJdgvwvD3uMfEE3+9vqG+/iHO2G
-          hwXpH7pyqV6H3lTHlvl15ZUu31RzO48PTFwIBSHAZBpGYzkI0pkoaCEKbPK+oeh9MVOoVNESuSoi
-          rJWpCHkDlcG4PzGLW5ICI51mykpJTdJFx5b4z/njMkd+WrMT65yHFWZjtRlBKgjmL32vsSb+dsLW
-          vKQNpprbeYE7BTxp8nVcXBsUEb9FY8pBUuMEgqAC0jdNr3OF5Ts4z4qygBtbbOloB1NlK073JHLc
-          kYMNZ7Kmm2n6ebIWk6m3ByB8jbCximpgmmnCOxmAtVsZWpCV2Nykq29jgVmPNKaXHSlK094Kh2SV
-          bAm17nBGmNPz4SZOgMpeClJC+ekm4JAwAqfDqdVJ5mKrTLavqtpDJIQPPc88TcKsvk1qDSUZ/uG1
-          QckP1aVUygPOLaU7qeWpHPnt5J58rk+mGcDobucCaJDVT4jUcJaMZA0WGymlDqR1ueZ54ly5JbSU
-          qULDy64DLZQmCZNHEPB1UgQKXPHGfMXkybRqclSpVVT3cr7Ja0oavdZISDzsB8ThMZZpmY2nVoE4
-          xoLQRJ0LS4hbJQnmlJTa/wBa3Pntg3xHlpzDmeXObqFRSlsiOhtlZSiyCRcWUOtzfBPK650OXCpS
-          6g9LcfKZM9ctNzEjJ3CCoi9z9Y3/AADqcDFDI3nmo4eFLyxVUzG5PiUx2rTEkyZH0xccSQtSQdLa
-          SSAd3FbeiAcGv2acmrqeYW606gmOy6VpUftBpNgf51j+XFn4z0FeamYrlCQ0thTrcdtpChqW8oWS
-          COgSk/qr0w2uGGTouT8uR4cdNwhtLYWRuu17q/MoqP6YrYZwFjIDKlqk/wDFOnuY6Ux8EO5iLJFu
-          Z/qrepIWkpUAQRYg9cZi4/5bqlAqMqswS6lp4IL3ZqP0iE20O/70GwPppPnjT2A+astRc1Uh2BIs
-          hRBLTtrltdrXt1HQjqMWlAhQcSJI2bxtH7tikJIgpJgHtxrJ2SH1cR+7UmRoTKafs09rUjsRoWtQ
-          FgSUEouB0JIw6Mu0+rUxkUuk1TLs1+AnSqOtxwujfcKN/CbnqLYWWTssv8OuIsiny46oywl58IO6
-          LaUoCkK+0g6yR1G4O4wfoVRy5CnZkzxlynyahX0uPR5DLsjT4gQVJSOQBABHmBYWw1TzbYSloeWJ
-          g8zaoJaWsqUs30kchV9o3ED/ABLJ/wAPxITbNbC1plR5iVLajtJB1LJTbVc2SBsbnC9z/QkULMES
-          jTYMJSJIS9Gca1hDSidB0hRJ2uNjccsR+F0me3lmv5lnSo8GtZgU6hh6SrSllJuEk/mubD7owWz0
-          XanlbKlQcmR6hPpMqKxIkx1akOgqS2tQ/NY28zjjjsKnFBpSbaGd8fg2qBwuJOHK0qvrbd/YvUbM
-          uXBkqr0+hGV27j7SVhxOrqvTdV+Zvvg1UcoVOBmWPl2K43NkSGO3K7FCG0aiCSTe3L54jcReI2Wq
-          RnSnQqrlhyqznm2wzKSrZsKdIAPlY74sKM3RmuK0qmuPpblS6M2Iyz1Ul1ZUB62KVW9MURj8KG0L
-          LOwkzodxF9m2nqw+LKlJDx1ERs3jTbRwyJcRhdPjZky07OhM3cirJSpKUp31HXcWA3JHvgbQa3Vq
-          /l5NdNVoMGEhxTZW+legEKtfXrAsbj9cKfJHDSkJqztLzZlWty6k4px16s96cRGWCB4SUqAVqN9g
-          OR3xaqVNpqOHGYaa7QF1yCxVZTSKU0TqeQh9OlI67WB/Lhj3iLaAWxBIIuNIM8eVRbwa1qCxIBBs
-          enDnVuNdqDtWg0mBX8uypExLy0rjpW4EBASTqsvrfb2xBr1UqMSJPErNOVtcdpwrab1odSUpJIF3
-          DZW3Uc8LfKkiFT+JlGl07JUzKcRUWSypuQDZ5zTqJBJ+7b9MeHEL9zzpeYER+HFQXU5HalusN6ih
-          1wpv2g3tz6Wwo40h5Le8A7N8b/zThhfIpd7cf6o6zw2YZg0+rP1ykMJmNoeYTMUsXUUhQG5sSL8h
-          io51fqvD2K/BdaCpU13vDkxLpdRJbuNIuQCAF7qSdySnmDix16Zl6v5RynDr4fW0gNd37JwoHaFq
-          1lkdCBb3tiBWI1Q4oZvZoCYGpuK0nsG7+F1ClJKnVq+y2nQEkc77faGHIfbfID1wL+3zJ9qCmVtC
-          W9f34ojwEotSzNV2qnOLzrDCFqYLiv4SFklbp/G4bgelzytjTaEJbSEJACUiwA6DAbKOVoeUaM1T
-          4vjV9Z54ixdXbdR8h0A6AAYNYYlMqLhEE9hsH7tmlqNgkGQO/Gux2Ox2GVCk/wAa+GWZ80VSPmDL
-          FTRHlMRO6KZW2FAp167j426dMZ4Vl3PWSnprqpD9PlS3Qt1ao6g06RyIUbi/Pl543PiNUabDq0Ny
-          FPjNSY7o0rbcTdJGFuBwzlI0i4BprakD1DbvIr+fNZq2Z5jiqDmCTJXGiuAllCEjQQNik3HQ/PHt
-          CzNmagQU02kypcamLWXi28gKSpdwbg79Ug8+mH/xg4BT3O5z8omRI7G7a2HnFHsm+YF0+JdjsL3I
-          F9ztZWZwyJnuh5bjpqpT3Ntw9myh10KSVA3Nlm1thfryw7CuMZQ1iUgXk2Gu/SlYhLuYuMknr2qf
-          Pyln16oCdXZbEmSmlKqbEvV4exbssgEDdSSoHTbrj8VnJ2aZtWhor+bKI7XnXWGoiW56UyWlObt3
-          QBcDxc7cjiGvinXHI1XhLZUYM6EmKyl19vVHX2QaUQb2CVAC4BvsPM4mVrMFazcIzMaPVRKQthcd
-          tdQjqYbWgAJUEDxX2+9zOF4V3FuFtCWEwARIEgA67dL35VHENMtha1OmTfdcaVJep/FyrRIMJVfK
-          Y8+a9Tm1g6HC41q1hauaU+BW997HAdbGeMm5Zbeh5lpMGI4131mIqUjvT7a127ZKCLqCj5b23sMH
-          8x5+zVCnVVEqlrg94j9nHaceaBiPntNbv1uau1Xy35YpqszPHKZoCG5L6OyDSWJU5l5iMof6jRPj
-          STv4dgMKDLqUgOYZKUlQmw01nXYDHOaclwLJKHyogH960KXxAzxMLUpdQefegqUpp4MJIb1J0qJP
-          Lcbb4IUHOXEDMlRTT2Zrsh1whCUCOhSlE7AJA5n/AIdsSqLlPOsvL7sOixpk1l0hbrENEhYKugUU
-          nRcX5jDo4Y5Sa4dQUqqVEqkapymVmTVJikpDQsLtsp1KUncgeZPtbFTxVzCstlbaAQLCAD+Kt4H/
-          ACFK85M7p170vKrkDMdVgR6EzUGHTSVJ7ypptS2mXQLBlKkjUvSkkKPMqO2wuWDwd4aZ4OY4lfrl
-          UMaNBUVNdm1oU/cWUhSVJuUkbH1APMYceSqTJgQg46hUOMU6Y8Ef6aeepZ5lauZ8ve+LLgYFp3Kl
-          xRgaxlEidb3oYp5BJSB1k7OFdjsdj51xp1Rr/9k=
-          EOF
-          mkdir -p proj/$(dirname app/src/main/res/drawable-nodpi/app_icon.png)
-          base64 -d > proj/app/src/main/res/drawable-nodpi/app_icon.png <<'EOF'
-          iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAACWFBMVEVnWiGknmlfm+if3fNUZ6Ki
-          pJvdoyGeYhZbKRFlZVdb2vzTz6SYqNjRqmKnkynZ2trRp50ZS6EfYNKNFGLaym6xzaFmGE4sFRsu
-          XCfGCJwumhI3UHt3haKPZl6kZJBoj2hhec7QtMldoBU1yv4Ysfrt1iusKI2qzHMfK1w6xBpLzieM
-          MikKE5sAHeHCcjnFYXfMZ6V73E7Yc8ADAwv7+/oWGi4lJzcBBy4AAAAAGGwcITQDFVIxNUsAC0sB
-          Jo8kK0cAGo0ZJUwAJ64BV/gAR/QBNK8BZ/n8xy8IJXEAN/Hp6ewAKNAAOMz95lIDdvwSExhFRlL9
-          1jQBRNLIx8sAKOQmOGxnaG9VWGj62E4CNwKnp6v8uBaHiI3W1tfz+c5uAk3+92+QAmu2t7cFhvyU
-          SAL5qBAAGawFRgWWlpjwlwpUAjasVwEUOI38+7H9+o4KZwp0dXiRZxPOeAQACmwZM3IHWAeteQz4
-          uis0NDf5x00rePJTVFczac61ZQQthfkQdwyyAon652woRZCMWAkzV613eYc9QVOuhBb9xBvkiQYA
-          CI41ZbgTRrAyl/uyusuYmqUAJgDM6/oAG8kMlv3R9vxIabILVdE4V5TyuEs2R2/V2ef32Gszpvwn
-          SapGS2atmU3QhQ2y5/zFawEqGASIOAGDdFMzctSkAnv+9FQYhBAvJQ+SdCc0AChGaMdv1/uNbCXS
-          6LNNds2qw9Hw2I+N2PvTpkptx/z46I8saujUt1DNly71568kO41ORi5Nt/yLhVPOmkb+5DkQp/1O
-          NgusiTDSqCsytf2sp1KyFSsfAAAAyHRSTlP/////////////////////////////////////////
-          /////////////////////////////////wD/////////////////////////////////////////
-          ////////////////////////////////////////////////////////////////////////////
-          /////////////////////////////////////////////////////////////////////////+Ph
-          6rEAADsfSURBVHja1Z35Q1PXuvczMAqCAw7t1U6n7Tl3vu+7p0OyQwhTcEtIICXBkCANgsEijUIF
-          S+0pKjgUodahglOtp60vHttjtVrnYx36b73P86y1pwRsz70/3Huf04PJys7e3896njWvveP446/a
-          g1gykY6mUpqYbyfR3GjL8u13z58/P0d2TLePLfZha2vrh2Stxisy/PDNb1au/GLO8+vqHC/+uNRZ
-          Vin+mnEE3XI5HqK5bCQf20xXrYv/GI5wuVwPXbfc7vIN4/95gEdlO3d2g5l5jXac2SXT3DfRvsuz
-          W2SuHLPp/9B0ATMGgfpvwWndl46fFMVo8j8D8KhqCAwJLt289fzczydOnOi1GrteE7N6qzXk2qZ8
-          e+eddzaDvbOUbdpU/9PHLvelk8zH3WWlfyeA8/YQ6a+8ee5Er547du2m/ByAPIh89ZsN+/zzJSj+
-          9V//9Z1NDR+63MdB/86dQ7edfwfAxZ6englQ/925XhDZagVotdhS8l/ogHcs8j/v7y8o6F/aD+SL
-          Blf5cdA/sQTCYgATPRMTPTvdD3ubLOpz7b+sfnP/0ZqCSjE5/KJQege/s6nelRpCTRO/CaCqJzTR
-          M1T50AyQfIw89Q0N9Q2/Fv3vWOXXHa0tKMeK2XvURHpnMx2SQ4DW8FpZz0RnZ8/yXwcYgvAZ6r7V
-          22S3vLC3yYcLNDS8UL5dff/R6oIoqNfEWaW2f/Nma5n43F669RM0uG73dHaGJn4NgIqu+0RTfdOL
-          zRoxmza9Vlaw6e+QP1w9Oc/bENlX219naDfMgDD0N2yqL+wJgRNeCFC1E+SLy1qNvP119Q0tLasS
-          E87+F8fOZpv8Qt6op5JjyvDwMBF8nmssqCwEDZtct4Fgwrk0QBVW+yfP5ZbLRcOG5Le3bG65nj7b
-          ubx686YlzJ75IN83yeRriYggCMofJguG6/r7Lcr7oXKi95tra+E7VoJVZaHOYKhqKQDUL7p763+D
-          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
-          EOF
-      - name: Download Urdu Nastaliq font (optional)
-        run: |
-          mkdir -p proj/app/src/main/assets
-          F=proj/app/src/main/assets/NotoNastaliqUrdu.ttf
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o $F || curl -fsSL "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o $F || { echo "font download failed; continuing without it"; rm -f $F; }
-      - name: Set version
-        env:
-          RUN_NUM: ${{ github.run_number }}
-        run: |
-          sed -i "s/versionCode = 1/versionCode = $RUN_NUM/; s/versionName = \"1.0\"/versionName = \"1.$RUN_NUM\"/" proj/app/build.gradle.kts
-      - name: Prepare signing key
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > proj/app/rahgir.p12; echo "release key ready"; else echo "no key secret - using debug signing"; fi
-      - name: Build APK
-        working-directory: proj
-        env:
-          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
-        run: gradle assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rahgir-keyboard-apk
-          path: proj/app/build/outputs/apk/debug/*.apk
-      - name: Publish release (for in-app updates)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ github.run_number }}
-          name: Rahgeer Keyboard ${{ github.run_number }}
-          files: proj/app/build/outputs/apk/debug/*.apk
