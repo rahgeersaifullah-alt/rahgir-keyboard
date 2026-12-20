@@ -2060,7 +2060,26 @@ jobs:
                   if (s != null) return s.split("\u0001").filter { it.isNotEmpty() }.toMutableList()
                   return (prefs.getStringSet("mine", emptySet()) ?: emptySet()).toMutableList()
               }
-              private fun saveMine(l: List<String>) = prefs.edit().putString("mine2", l.joinToString("\u0001")).apply()
+              private fun saveMine(l: List<String>) = prefs.edit().putString("mine2", l.distinct().joinToString("\u0001")).apply()
+              private fun favorites(): MutableList<String> =
+                  (prefs.getStringSet("favorite_phrases", emptySet()) ?: emptySet()).toMutableList()
+              private fun saveFavorites(l: List<String>) =
+                  prefs.edit().putStringSet("favorite_phrases", LinkedHashSet(l.distinct())).apply()
+              private fun copyPhrase(t: String) {
+                  val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                  cm.setPrimaryClip(android.content.ClipData.newPlainText("RAHGEER KEYBOARD", t))
+                  android.widget.Toast.makeText(this, "جملہ کاپی ہوگیا", android.widget.Toast.LENGTH_SHORT).show()
+              }
+              private fun sharePhrase(t: String) {
+                  try {
+                      val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                          type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, t)
+                      }
+                      startActivity(android.content.Intent.createChooser(intent, "جملہ شیئر کریں"))
+                  } catch (_: Exception) {
+                      android.widget.Toast.makeText(this, "شیئر نہیں ہو سکا", android.widget.Toast.LENGTH_SHORT).show()
+                  }
+              }
               private fun allPhrases() = Phrases.categories.flatMap { it.second } + mine()
 
               // ---------- حروف ----------
@@ -2437,26 +2456,53 @@ jobs:
 
               // ---------- فقرے ----------
               private fun renderPhrases() {
-                  val cats = Phrases.categories + ("میرے فقرے" to mine())
+                  val cats = Phrases.categories + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
                   if (cat >= cats.size) cat = 0
                   root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, cat + 1) { i ->
                       if (i == 0) { mode = 2; sq = "" } else { cat = i - 1; mode = 1 }
                       render()
                   })
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  val favIndex = Phrases.categories.size
+                  val isFav = cat == favIndex
                   val isMine = cat == cats.size - 1
-                  if (isMine) list.addView(phraseBtn("➕ جو لکھا ہے اسے محفوظ کریں", cSar, cAccFg) {
+                  val visiblePhrases = cats[cat].second
+                  root.addView(row(listOf(
+                      smallBtn("🎲 اتفاقی جملہ", 0.52f, 38, cAlt, cFg, 12f) {
+                          val pool = if (visiblePhrases.isNotEmpty()) visiblePhrases else allPhrases()
+                          pool.randomOrNull()?.let { put(it) }
+                      },
+                      smallBtn("⭐ پسندیدہ: ${favorites().size}", 0.48f, 38, cGold, cBg, 12f) {
+                          cat = favIndex; mode = 1; render()
+                      }
+                  )))
+                  if (isMine) list.addView(phraseBtn("➕ موجودہ تحریر کو میرے فقروں میں محفوظ کریں", cSar, cAccFg) {
                       val t = currentInputConnection?.getTextBeforeCursor(300, 0)?.toString()?.trim().orEmpty()
-                      if (t.isNotEmpty()) { saveMine(mine() + t); render() }
+                      if (t.isNotEmpty()) {
+                          val saved = mine()
+                          if (t !in saved) saveMine(saved + t)
+                          android.widget.Toast.makeText(this, "آپ کا جملہ محفوظ ہوگیا", android.widget.Toast.LENGTH_SHORT).show()
+                          render()
+                      } else android.widget.Toast.makeText(this, "پہلے ٹیکسٹ باکس میں کچھ لکھیں", android.widget.Toast.LENGTH_SHORT).show()
                   })
-                  cats[cat].second.forEach { ph ->
+                  if (visiblePhrases.isEmpty()) {
+                      list.addView(phraseBtn(if (isFav) "ابھی کوئی پسندیدہ جملہ محفوظ نہیں۔ کسی جملے کو دیر تک دباکر ⭐ منتخب کریں۔" else "اس زمرے میں ابھی کوئی جملہ موجود نہیں۔", cBar, cFg) {})
+                  }
+                  visiblePhrases.forEach { ph ->
                       list.addView(phraseBtn(ph) { put(ph) }.apply {
-                          if (isMine) setOnLongClickListener { v ->
-                              showMenu(v, listOf(
-                                  "⬆️ اوپر" to { val l = mine(); val i = l.indexOf(ph); if (i > 0) { l.removeAt(i); l.add(i - 1, ph); saveMine(l); render() } },
-                                  "✏️ ایڈٹ" to { saveMine(mine() - ph); put(ph); render() },
-                                  "🗑 حذف" to { saveMine(mine() - ph); render() }
-                              ))
+                          setOnLongClickListener { v ->
+                              val fav = favorites()
+                              val options = mutableListOf<Pair<String, () -> Unit>>()
+                              options.add("📋 جملہ کاپی کریں" to { copyPhrase(ph) })
+                              options.add(if (ph in fav) "★ پسندیدہ سے ہٹائیں" to { saveFavorites(fav - ph); render() }
+                                  else "☆ پسندیدہ میں محفوظ کریں" to { saveFavorites(fav + ph); render() })
+                              options.add("↗ جملہ شیئر کریں" to { sharePhrase(ph) })
+                              if (isMine) {
+                                  options.add("⬆️ اوپر منتقل کریں" to { val l = mine(); val i = l.indexOf(ph); if (i > 0) { l.removeAt(i); l.add(i - 1, ph); saveMine(l); render() } })
+                                  options.add("✏️ ایڈٹ کریں" to { saveMine(mine() - ph); put(ph); render() })
+                                  options.add("🗑 حذف کریں" to { saveMine(mine() - ph); render() })
+                              }
+                              showMenu(v, options)
                               true
                           }
                       })
