@@ -1,0 +1,98 @@
+package com.rahgir.keyboard
+
+import java.util.Locale
+
+/**
+ * Offline country/language discovery built from the Android ICU locale inventory,
+ * with regional languages that are commonly missing from device locale lists.
+ * Locale availability is not a census: minority/endangered languages may need
+ * a future curated data pack and a dedicated keyboard layout.
+ */
+object GlobalLanguageCatalog {
+    data class Language(val code: String, val name: String, val nativeName: String, val script: String = "")
+    data class Country(val code: String, val name: String)
+
+    private val regional = mapOf(
+        "PK" to listOf(
+            Language("ur", "Urdu", "اردو", "Arab"),
+            Language("en", "English", "English", "Latn"),
+            Language("skr", "Saraiki", "سرائیکی", "Arab"),
+            Language("pa", "Punjabi", "پنجابی", "Arab"),
+            Language("sd", "Sindhi", "سنڌي", "Arab"),
+            Language("ps", "Pashto", "پښتو", "Arab"),
+            Language("bal", "Balochi", "بلوچی", "Arab"),
+            Language("brh", "Brahui", "براہوئی", "Arab"),
+            Language("ks", "Kashmiri", "کٲشُر", "Arab"),
+            Language("hnd", "Hindko", "ہندکو", "Arab"),
+            Language("khw", "Khowar", "کھوار", "Arab"),
+            Language("shina", "Shina", "شِنا", "Arab"),
+            Language("bft", "Balti", "بلتی", "Tibt"),
+            Language("wbl", "Wakhi", "وخۍ", "Arab"),
+            Language("bsk", "Burushaski", "بروشسکی", "Arab"),
+            Language("drl", "Darri", "دری", "Arab")
+        ),
+        "IN" to listOf(
+            Language("hi", "Hindi", "हिन्दी", "Deva"),
+            Language("en", "English", "English", "Latn"),
+            Language("as", "Assamese", "অসমীয়া", "Beng"),
+            Language("bn", "Bengali", "বাংলা", "Beng"),
+            Language("brx", "Bodo", "बड़ो", "Deva"),
+            Language("doi", "Dogri", "डोगरी", "Deva"),
+            Language("gu", "Gujarati", "ગુજરાતી", "Gujr"),
+            Language("kn", "Kannada", "ಕನ್ನಡ", "Knda"),
+            Language("ks", "Kashmiri", "कॉशुर", "Arab"),
+            Language("kok", "Konkani", "कोंकणी", "Deva"),
+            Language("mai", "Maithili", "मैथिली", "Deva"),
+            Language("ml", "Malayalam", "മലയാളം", "Mlym"),
+            Language("mni", "Manipuri", "মৈতৈলোন্", "Beng"),
+            Language("mr", "Marathi", "मराठी", "Deva"),
+            Language("ne", "Nepali", "नेपाली", "Deva"),
+            Language("or", "Odia", "ଓଡ଼ିଆ", "Orya"),
+            Language("pa", "Punjabi", "ਪੰਜਾਬੀ", "Guru"),
+            Language("sa", "Sanskrit", "संस्कृतम्", "Deva"),
+            Language("sat", "Santali", "ᱥᱟᱱᱛᱟᱲᱤ", "Olck"),
+            Language("sd", "Sindhi", "سنڌي", "Arab"),
+            Language("ta", "Tamil", "தமிழ்", "Taml"),
+            Language("te", "Telugu", "తెలుగు", "Telu"),
+            Language("ur", "Urdu", "اردو", "Arab")
+        )
+    )
+
+    fun countries(locale: Locale = Locale.getDefault()): List<Country> =
+        Locale.getISOCountries().mapNotNull { code ->
+            val name = Locale("", code).getDisplayCountry(locale).takeIf { it.isNotBlank() } ?: code
+            Country(code, name)
+        }.sortedBy { it.name.lowercase(locale) }
+
+    fun languages(countryCode: String? = null, locale: Locale = Locale.getDefault()): List<Language> {
+        val country = countryCode?.uppercase(Locale.ROOT)
+        val found = LinkedHashMap<String, Language>()
+        Locale.getAvailableLocales().forEach { loc ->
+            if (loc.language.isBlank()) return@forEach
+            if (country != null && !loc.country.equals(country, true)) return@forEach
+            val code = loc.language.lowercase(Locale.ROOT)
+            val script = if (android.os.Build.VERSION.SDK_INT >= 21) loc.script else ""
+            val name = loc.getDisplayLanguage(locale).ifBlank { code }
+            val native = loc.getDisplayLanguage(loc).ifBlank { name }
+            if (!found.containsKey(code)) found[code] = Language(code, name, native, script)
+        }
+        if (country != null) {
+            regional[country].orEmpty().forEach { found[it.code] = it }
+        } else {
+            regional.values.flatten().forEach { if (!found.containsKey(it.code)) found[it.code] = it }
+        }
+        return found.values.sortedWith(compareBy<Language> { it.name.lowercase(locale) }.thenBy { it.code })
+    }
+
+    fun countryName(code: String, locale: Locale = Locale.getDefault()): String =
+        Locale("", code).getDisplayCountry(locale).ifBlank { code }
+
+    fun supportedKeyboardCode(code: String): String? = when (code.lowercase(Locale.ROOT)) {
+        "ur", "en", "skr" -> "sk"
+        "sd", "ps", "bal", "fa", "ar", "hi" -> when (code.lowercase(Locale.ROOT)) {
+            "bal" -> "bl"
+            else -> code.lowercase(Locale.ROOT)
+        }
+        else -> null
+    }
+}
