@@ -1523,6 +1523,7 @@ class RahgirIME : InputMethodService() {
                 val latitude = loc?.latitude ?: prefs.getString("weather_lat", null)?.toDoubleOrNull()
                 val longitude = loc?.longitude ?: prefs.getString("weather_lon", null)?.toDoubleOrNull()
                 if (latitude == null || longitude == null) {
+                    lastWeatherFetch = 0L
                     h.post { weatherText = "📍 مقام کی اجازت دیں"; statusWeather?.text = weatherText }
                     return@Thread
                 }
