@@ -251,7 +251,7 @@ class RahgirIME : InputMethodService() {
     private val sdExtraRows = listOf("ڀٿٺثڃجھڇخڌڏ", "ڍذڙصضطظعغڱ", "لمنڻوهءيؤئ")
     private val psExtraRows = listOf("بپتثجځڅحخدذ", "زژږسښشفغقکګ", "منڼوهءيېۍ")
     private val blExtraRows = listOf("بپتثجحخدذڑ", "زژسشصضطظعغ", "فقلمنںوہءی")
-    private val faExtraRows = listOf("آأإؤئءةۀ", "گچپژک ی".replace(" ", ""), "يى")
+    private val faExtraRows = listOf("آأإؤئءةۀ", "گچپژکی", "يى")
     private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
     private val urAlt = mapOf(
