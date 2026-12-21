@@ -8,6 +8,14 @@ Use this checklist for every release. A successful GitHub Actions build confirms
 - The workflow publishes a release after a successful build.
 - There is currently no Android instrumentation/UI test suite in the repository.
 
+## New interface checks
+- [ ] On the setup screen, verify the two-step progress bar changes from 0% to 50% to 100% as the keyboard is enabled and selected.
+- [ ] Verify the update download bar and percentage track the actual APK download; Android's system installer handles the final installation confirmation.
+- [ ] Confirm Urdu onboarding text uses the bundled Nastaliq font when the asset is available and falls back cleanly when it is not.
+- [ ] Confirm only Urdu, English, and Saraiki remain pinned above the keyboard.
+- [ ] Open the plus-language picker, select Sindhi/Pashto/Balochi/Persian/Arabic/Hindi, and verify it closes and activates the selected layout.
+- [ ] Confirm the location label is a compact chip beside date/weather rather than a full-width row.
+
 ## Manual device checks required
 - [ ] Install the APK over the previous version and confirm existing preferences remain.
 - [ ] Enable Rahgeer Keyboard in Android input-method settings and select it in a text field.
