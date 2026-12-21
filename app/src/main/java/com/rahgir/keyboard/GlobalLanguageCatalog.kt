@@ -88,7 +88,9 @@ object GlobalLanguageCatalog {
         Locale("", code).getDisplayCountry(locale).ifBlank { code }
 
     fun supportedKeyboardCode(code: String): String? = when (code.lowercase(Locale.ROOT)) {
-        "ur", "en", "skr" -> "sk"
+        "ur" -> "ur"
+        "en" -> "en"
+        "skr" -> "sk"
         "sd", "ps", "bal", "fa", "ar", "hi" -> when (code.lowercase(Locale.ROOT)) {
             "bal" -> "bl"
             else -> code.lowercase(Locale.ROOT)
