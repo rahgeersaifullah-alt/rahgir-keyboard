@@ -132,15 +132,14 @@ class KeyButton(ctx: Context) : Button(ctx) {
             val oldAlign = p.textAlign
             p.color = currentTextColor
             p.textAlign = Paint.Align.LEFT
-            p.getTextBounds(s, 0, s.length, tb)
             val dn = resources.displayMetrics.density
-            val maxH = height - strip - 6f * dn
             val maxW = width - 6f * dn
-            var k = 1f
-            if (tb.height() > maxH) k = Math.min(k, maxH / tb.height())
-            if (tb.width() > maxW) k = Math.min(k, maxW / tb.width())
-            if (k < 1f) { p.textSize = oldSize * k; p.getTextBounds(s, 0, s.length, tb) }
-            canvas.drawText(s, width / 2f - (tb.left + tb.right) / 2f, strip + (height - strip) / 2f - (tb.top + tb.bottom) / 2f, p)
+            val measured = p.measureText(s)
+            if (measured > maxW && measured > 0f) p.textSize = oldSize * (maxW / measured)
+            // ہر حرف کے لیے ایک ہی font-metric baseline؛ نقطوں/لمبی شکلوں کے باعث بٹن میں اوپر نیچے نہیں ہوگا۔
+            val fm = p.fontMetrics
+            val baseline = strip + (height - strip) / 2f - (fm.ascent + fm.descent) / 2f
+            canvas.drawText(s, width / 2f - p.measureText(s) / 2f, baseline, p)
             p.textSize = oldSize
             p.textAlign = oldAlign
         } else super.onDraw(canvas)
@@ -820,11 +819,28 @@ class RahgirIME : InputMethodService() {
             0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
             3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); else -> renderAi()
         }
-        // ہر زبان، اعداد، کلپ بورڈ اور دوسرے موڈ میں مستقل ایک ہی واضح Send/Action بٹن۔
-        root.addView(row(listOf(btn("➤ بھیجیں", 1f, cAcc, cAccFg) { doAction() }.apply {
-            textSize = 16f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        })))
+        // چھوٹا مستقل ایکشن بٹن: ایپ کے Send/Search/Done عمل کے مطابق علامت، دائیں کنارے پر۔
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            val symbol = actionLabel(actionCode()) ?: "↵"
+            addView(btn(symbol, 1f, cAcc, cAccFg) { doAction() }.apply {
+                textSize = 19f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                contentDescription = when (actionCode()) {
+                    EditorInfo.IME_ACTION_SEND -> "Send"
+                    EditorInfo.IME_ACTION_SEARCH -> "Search"
+                    EditorInfo.IME_ACTION_GO -> "Go"
+                    EditorInfo.IME_ACTION_NEXT -> "Next"
+                    EditorInfo.IME_ACTION_DONE -> "Done"
+                    else -> "Enter"
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(42), dp(36)).apply {
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                }
+            })
+        })
     }
 
     // زبان کے تین چھوٹے بٹن (جگہ کم لیتے ہیں تاکہ نام پورا نظر آئے)
