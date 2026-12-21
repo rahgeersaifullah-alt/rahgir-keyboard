@@ -52,6 +52,8 @@ class MainActivity : Activity() {
     private var autoInstall = false
     private var step1: TextView? = null
     private var step2: TextView? = null
+    private var setupProgress: android.widget.ProgressBar? = null
+    private var setupProgressLabel: TextView? = null
     private val repo = "rahgeersaifullah-alt/rahgir-keyboard"
     private val INSTALL_ACTION = "com.rahgir.keyboard.INSTALL_RESULT"
 
@@ -80,10 +82,11 @@ class MainActivity : Activity() {
     private fun card(title: String, desc: String? = null): LinearLayout {
         val c = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(10))
-            background = rounded(Color.WHITE, 16, "#D5DEE8")
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+            background = rounded(Color.WHITE, 20, "#D8E1EA")
+            elevation = dp(2).toFloat()
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { setMargins(0, dp(10), 0, 0) }
+                .apply { setMargins(0, dp(12), 0, 0) }
         }
         c.addView(tv(title, 17f, true, ACC))
         if (desc != null) c.addView(tv(desc, 12.5f, false, SUB))
@@ -94,8 +97,13 @@ class MainActivity : Activity() {
         val b = Button(this).apply {
             this.text = text; textSize = 14f; isAllCaps = false
             setTextColor(if (primary) Color.WHITE else ACC)
-            background = rounded(if (primary) ACC else Color.parseColor("#E6F0F1"), 12)
-            minHeight = 0; minimumHeight = dp(44)
+            background = if (primary) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(ACC, Color.parseColor("#167B78"))).apply { cornerRadius = dp(15).toFloat() }
+                else rounded(Color.parseColor("#E8F2F2"), 15, "#D5E6E4")
+            setTypeface(typeface, Typeface.BOLD)
+            letterSpacing = 0.01f
+            elevation = dp(if (primary) 3 else 1).toFloat()
+            minHeight = 0; minimumHeight = dp(50)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { setMargins(0, dp(3), 0, dp(3)) }
             setOnClickListener { onClick() }
@@ -160,16 +168,18 @@ class MainActivity : Activity() {
         // اوپر کی پٹی: لوگو، نام، ایپ کی زبان
         col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = rounded(Color.parseColor("#0B1424"), 18)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#091426"), Color.parseColor("#172B45"))).apply { cornerRadius = dp(24).toFloat() }
+            elevation = dp(4).toFloat()
             addView(ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP
                 background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.WHITE); setStroke(dp(2), GOLD) }
                 clipToOutline = true
-            }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { setMargins(dp(2), 0, dp(10), 0) })
+            }, LinearLayout.LayoutParams(dp(62), dp(62)).apply { setMargins(dp(2), 0, dp(12), 0) })
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(TextView(this@MainActivity).apply { text = "RAHGEER KEYBOARD"; textSize = 17f; setTypeface(null, Typeface.BOLD); setTextColor(GOLD) })
+                addView(TextView(this@MainActivity).apply { text = "RAHGEER KEYBOARD"; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(GOLD); letterSpacing = 0.025f })
                 addView(TextView(this@MainActivity).apply {
                     text = t("ہر زبان، ہر لفظ، ہر احساس۔", "Every language, every word, every feeling."); textSize = 12f; setTextColor(Color.parseColor("#C9D6E3"))
                 })
@@ -193,6 +203,17 @@ class MainActivity : Activity() {
         // ۱) شروع کیسے کریں
         val s = card(t("🚀 شروع کیسے کریں", "🚀 Getting started"),
             t("صرف دو قدم۔ جو قدم مکمل ہو جائے اس کے آگے ✅ آ جاتا ہے۔", "Only two steps. A ✅ appears when a step is done."))
+        setupProgressLabel = tv(t("کی بورڈ کی تیاری: 0٪", "Keyboard setup: 0%"), 12.5f, true, ACC)
+        s.addView(setupProgressLabel)
+        setupProgress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(ACC)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E4ECEF"))
+            progressDrawable = android.graphics.drawable.ClipDrawable(
+                GradientDrawable().apply { setColor(ACC); cornerRadius = dp(8).toFloat() }, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply { setMargins(0, dp(2), 0, dp(12)) }
+        }
+        s.addView(setupProgress)
         step1 = tv("", 14f, true); s.addView(step1)
         action(s, t("کی بورڈ چالو کریں (فہرست میں راہگیر آن کریں)", "Turn keyboard on (enable Rahgeer in the list)"), true) {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -392,8 +413,11 @@ class MainActivity : Activity() {
         val enabled = imm.enabledInputMethodList.any { it.packageName == packageName }
         val cur = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: ""
         val selected = cur.startsWith("$packageName/")
-        step1?.text = (if (enabled) "✅ " else "⬜ ") + t("قدم ۱: کی بورڈ چالو کریں", "Step 1: Turn the keyboard on")
-        step2?.text = (if (selected) "✅ " else "⬜ ") + t("قدم ۲: اسے منتخب کریں", "Step 2: Choose it as your keyboard")
+        step1?.text = (if (enabled) "✓  " else "○  ") + t("قدم ۱: کی بورڈ چالو کریں", "Step 1 · Enable keyboard")
+        step2?.text = (if (selected) "✓  " else "○  ") + t("قدم ۲: اسے منتخب کریں", "Step 2 · Select keyboard")
+        val pct = (if (enabled) 50 else 0) + (if (selected) 50 else 0)
+        setupProgress?.progress = pct
+        setupProgressLabel?.text = t("کی بورڈ کی تیاری: $pct٪", "Keyboard setup: $pct%")
     }
 
     private fun testVib() {
