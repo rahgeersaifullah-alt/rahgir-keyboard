@@ -1514,7 +1514,7 @@ class RahgirIME : InputMethodService() {
             weatherText = "🌡 موسم بند ہے"; statusWeather?.text = weatherText; return
         }
         if (weatherFetchInFlight) return
-        if (!force && System.currentTimeMillis() - lastWeatherFetch < 30 * 60 * 1000L) return
+        if (!force && System.currentTimeMillis() - lastWeatherFetch < 5 * 60 * 1000L) return
         lastWeatherFetch = System.currentTimeMillis()
         weatherFetchInFlight = true
         Thread {
