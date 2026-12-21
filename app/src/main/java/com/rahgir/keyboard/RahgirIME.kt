@@ -784,7 +784,7 @@ class RahgirIME : InputMethodService() {
                     addItem("🇺🇳  ${country.name}", country.code) {
                         countryCode = country.code; showCountries = false
                         search.setText(""); chosenCountry.text = "ملک: ${country.name}  ·  منتخب زبان"
-                        refreshList()
+                        refreshList(search.text.toString())
                     }
                 }
             } else {
