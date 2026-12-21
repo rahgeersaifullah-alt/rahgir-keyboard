@@ -525,13 +525,24 @@ class MainActivity : Activity() {
     }
 
     private fun sameSigner(apk: File): Boolean {
-        if (Build.VERSION.SDK_INT < 28) return true
+        // Fail closed: if APK metadata or signing certificates cannot be verified, never bypass the check.
         return try {
-            val fl = PackageManager.GET_SIGNING_CERTIFICATES
-            val a = packageManager.getPackageArchiveInfo(apk.path, fl)?.signingInfo?.apkContentsSigners
-            val b = packageManager.getPackageInfo(packageName, fl).signingInfo?.apkContentsSigners
-            if (a == null || b == null) true else a.map { it.toCharsString() }.toSet() == b.map { it.toCharsString() }.toSet()
-        } catch (e: Exception) { true }
+            val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+                        else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+            val archive = packageManager.getPackageArchiveInfo(apk.path, flags) ?: return false
+            if (archive.packageName != packageName) return false
+            if (Build.VERSION.SDK_INT >= 28) {
+                val incoming = archive.signingInfo?.apkContentsSigners ?: return false
+                val installed = packageManager.getPackageInfo(packageName, flags).signingInfo?.apkContentsSigners ?: return false
+                incoming.map { it.toCharsString() }.toSet() == installed.map { it.toCharsString() }.toSet()
+            } else {
+                @Suppress("DEPRECATION")
+                val incoming = archive.signatures ?: return false
+                @Suppress("DEPRECATION")
+                val installed = packageManager.getPackageInfo(packageName, flags).signatures ?: return false
+                incoming.map { it.toCharsString() }.toSet() == installed.map { it.toCharsString() }.toSet()
+            }
+        } catch (e: Exception) { false }
     }
 
     // پہلے فائل اتارتا ہے، دستخط جانچتا ہے، پھر سسٹم انسٹالر کو دیتا ہے
