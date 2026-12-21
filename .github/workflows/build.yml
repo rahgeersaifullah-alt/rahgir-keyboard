@@ -582,6 +582,11 @@ jobs:
           mkdir -p proj/app/src/main/assets
           F=proj/app/src/main/assets/NotoNastaliqUrdu.ttf
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o $F || curl -fsSL "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o $F || { echo "font download failed; continuing without it"; rm -f $F; }
+      - name: Download Arabic Naskh font (optional)
+        run: |
+          mkdir -p proj/app/src/main/assets
+          F=proj/app/src/main/assets/NotoNaskhArabic.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" -o $F || { echo "Arabic font download failed; using Android fallback"; rm -f $F; }
       - name: Set version
         env:
           RUN_NUM: ${{ github.run_number }}
