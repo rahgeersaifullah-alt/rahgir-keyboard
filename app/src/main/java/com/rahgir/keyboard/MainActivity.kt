@@ -233,7 +233,7 @@ class MainActivity : Activity() {
             listOf(t("کم", "Low"), t("درمیانی", "Medium"), t("زیادہ", "High")), idx(3), 1)
         switchRow(f, t("دبانے پر کلید کا رنگ بدلے", "Key changes colour when pressed"),
             t("پتا چلتا ہے کہ کون سی کلید دب گئی۔", "Shows which key was pressed."), "flash", true)
-        switchRow(f, t("موسمی معلومات دکھائیں", "Show live weather"), t("مقام کی اجازت کے بعد آج کا درجہ حرارت، موسم کی کیفیت اور موسمِ بہار/گرمی/خزاں/سردی دکھائے گا۔", "Shows today's temperature, conditions and season after location permission."), "weather_on", true)
+        switchRow(f, t("موسمی معلومات دکھائیں", "Show live weather"), t("مقام کی اجازت کے بعد علاقے کا نام، آج کا درجہ حرارت، موسم کی کیفیت اور موسمِ بہار/گرمی/خزاں/سردی دکھائے گا۔ مقام بدلنے پر تازہ معلومات کے لیے موسم/علاقے پر ٹیپ کریں۔", "Shows your area name, today's temperature, conditions and season after location permission. Tap the weather/area line to refresh after moving."), "weather_on", true)
         action(f, t("📍 موسم کے لیے مقام کی اجازت دیں", "📍 Allow location for weather")) {
             if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 91)
