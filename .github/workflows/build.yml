@@ -2462,105 +2462,61 @@ jobs:
               // ---------- فقرے ----------
               private fun renderPhrases() {
                   // ہر منتخب کی بورڈ زبان کے لیے اسی زبان کے فقرے دکھائیں۔
-                  val localized: List<Pair<String, List<String>>> = when (lang) {
+                  // نئی اضافی Phrase Library — موجودہ اردو Phrases.categories، پسندیدہ اور ذاتی فقروں کو جوں کا توں رکھا گیا ہے۔
+                  val extraLibrary: List<Pair<String, List<String>>> = when (lang) {
                       "en" -> listOf(
-                          "Condolences" to listOf(
-                              "Please accept my heartfelt condolences. May you and your family find strength and comfort.",
-                              "I am deeply sorry for your loss. You are in my thoughts and prayers.",
-                              "May the memories of your loved one bring you comfort and peace."
-                          ),
-                          "Get well soon" to listOf(
-                              "Wishing you a speedy recovery and better health. Please take good care of yourself.",
-                              "I hope each new day brings you strength, comfort, and healing.",
-                              "Sending warm wishes for your quick recovery. May you feel better soon."
-                          ),
-                          "Congratulations" to listOf(
-                              "Many congratulations on your wonderful achievement. Wishing you continued success.",
-                              "May this new chapter bring happiness, growth, and countless opportunities.",
-                              "Heartfelt congratulations to you and your family. Best wishes for the future."
-                          ),
-                          "Encouragement" to listOf(
-                              "Keep going. Every small step brings you closer to your goal.",
-                              "Difficult times do not last forever. Stay patient and keep believing in yourself.",
-                              "Your effort matters. Learn from today and move forward with confidence."
-                          ),
-                          "Daily messages" to listOf(
-                              "Good morning! May your day be peaceful, productive, and full of blessings.",
-                              "Thank you for your kindness and support. I truly appreciate it.",
-                              "Please forgive me if my words or actions caused any inconvenience."
-                          ),
-                          "Business" to listOf(
-                              "Wishing you honesty, growth, and success in your business.",
-                              "Thank you for your trust. We value your time and continued support.",
-                              "May your hard work lead to lasting success and new opportunities."
-                          )
+                          "📚 Daily greetings" to listOf("Good morning! May your day begin with peace and end with happiness.","Assalamu alaikum. I hope you and your family are doing well.","Wishing you a calm, healthy, and productive day.","It was lovely hearing from you. Please stay in touch."),
+                          "📚 Thanks & appreciation" to listOf("Thank you for your kindness and generous support.","I truly appreciate the time and effort you gave.","Your help made a real difference. Thank you.","I am grateful for your trust and cooperation."),
+                          "📚 Apologies" to listOf("I sincerely apologize for the inconvenience.","Please forgive me if my words hurt you.","I misunderstood the situation, and I am sorry.","I will be more careful next time."),
+                          "📚 Condolences" to listOf("Please accept my deepest condolences. May you find strength and comfort.","May God grant the departed eternal peace and give the family patience.","My thoughts are with you and your family during this difficult time.","I am truly sorry for your loss."),
+                          "📚 Get well soon" to listOf("Wishing you a quick and complete recovery.","May every passing day bring you renewed strength and health.","Please take good care of yourself. We are praying for you.","May you soon return to good health."),
+                          "📚 Congratulations" to listOf("Heartfelt congratulations on this wonderful achievement.","May this success open the door to even greater opportunities.","Many congratulations to you and your family.","Wishing you happiness and success in this new chapter."),
+                          "📚 Wedding & family" to listOf("Warm wishes to the couple for a joyful life together.","May your home always be filled with love and understanding.","Congratulations on the wedding. Best wishes to both families.","May your new journey be blessed with happiness."),
+                          "📚 Hajj & Umrah" to listOf("May your Hajj be accepted and your prayers answered.","Congratulations on your blessed journey to the House of Allah.","May you return safely with peace in your heart.","Please remember us in your prayers."),
+                          "📚 Encouragement" to listOf("Do not lose hope; difficult times do not last forever.","Keep moving forward, one small step at a time.","Your patience and hard work will bring better days.","Every challenge is a chance to learn and grow."),
+                          "📚 Business & livelihood" to listOf("Wishing you honest earnings and lasting success.","Thank you for your trust. We value your business.","May your hard work bring growth and new opportunities.","May your work be filled with integrity and prosperity."),
+                          "📚 Invitations & events" to listOf("You are warmly invited to join us for this special occasion.","Your presence will make the event even more meaningful.","Thank you for inviting us. We will do our best to attend.","Wishing your program great success."),
+                          "📚 Social messages" to listOf("May peace, kindness, and respect always remain among us.","A sincere word can brighten someone's whole day.","Please share this message with someone who needs encouragement.","Wishing everyone safety, health, and happiness.")
                       )
                       "sd" -> listOf(
-                          "تعزيت" to listOf(
-                              "توهان جي پياري جي وڇوڙي جو ڏک ٿيو. الله پاڪ اوهان کي صبر ۽ همت عطا فرمائي.",
-                              "الله پاڪ مرحوم جي مغفرت فرمائي ۽ اوهان جي خاندان کي صبر جميل عطا ڪري.",
-                              "هن ڏکئي وقت ۾ اسان اوهان سان گڏ آهيون. الله اوهان کي حوصلو ڏئي."
-                          ),
-                          "عيادت" to listOf(
-                              "الله پاڪ اوهان کي جلد صحتيابي عطا فرمائي. اسان اوهان جي صحت لاءِ دعاگو آهيون.",
-                              "الله سائين هر تڪليف دور ڪري ۽ اوهان کي مڪمل شفا عطا فرمائي.",
-                              "پنهنجو خيال رکو، دعا آهي ته اوهان جلد صحتياب ٿيو."
-                          ),
-                          "مبارڪون" to listOf(
-                              "اوهان کي هن خوشيءَ جي موقعي تي دل جي گهراين سان مبارڪون.",
-                              "الله پاڪ اوهان جي ڪاميابيءَ ۾ وڌيڪ برڪت وجهي.",
-                              "اوهان ۽ اوهان جي خاندان کي کوڙ ساريون مبارڪون."
-                          ),
-                          "حوصلو افزائي" to listOf(
-                              "همت نه هاريو، ڏکيا ڏينهن هميشه ناهن رهندا.",
-                              "محنت جاري رکو، انشاءَالله ڪاميابي ضرور ملندي.",
-                              "هر آزمائش کان پوءِ آساني اچي ٿي، صبر ۽ حوصلو رکو."
-                          ),
-                          "روزمره" to listOf(
-                              "السلام عليڪم، اوهان جو حال احوال ڪيئن آهي؟",
-                              "اوهان جي مهرباني، الله اوهان کي خوش رکي.",
-                              "جيڪڏهن منهنجي ڳالهه سان اوهان کي ڏک پهتو هجي ته معاف ڪجو."
-                          ),
-                          "ڪاروبار" to listOf(
-                              "الله پاڪ اوهان جي ڪاروبار ۾ حلال رزق ۽ برڪت عطا فرمائي.",
-                              "اوهان جي اعتماد ۽ سهڪار جو تمام گهڻو شڪريو.",
-                              "الله اوهان جي محنت قبول ڪري ۽ ڪاروبار ۾ ترقي ڏئي."
-                          )
+                          "📚 روزاني سلام دعا" to listOf("السلام عليڪم، اوهان جو حال احوال ڪيئن آهي؟","صبح جو سلام، الله اوهان جو ڏينهن خير ۽ برڪت وارو ڪري.","اوهان سان ڳالهائي خوشي ٿي، پنهنجو خيال رکجو.","الله اوهان ۽ اوهان جي گهرڀاتين کي خوش رکي."),
+                          "📚 شڪريو ۽ تعريف" to listOf("اوهان جي مهرباني، اوهان جي مدد وسارڻ جهڙي ناهي.","اوهان جي خلوص ۽ سهڪار لاءِ دل سان شڪريو.","اوهان جي محنت ۽ سٺي ڪم جي ساراهه ڪجي ٿي.","الله اوهان کي هن نيڪيءَ جو اجر عطا فرمائي."),
+                          "📚 معافي" to listOf("جيڪڏهن منهنجي ڳالهه سان اوهان کي ڏک پهتو هجي ته معاف ڪجو.","مون کان غلطي ٿي، مهرباني ڪري درگذر ڪندا.","اوهان کي ٿيل تڪليف لاءِ دل سان معذرت.","اڳتي اهڙي غلطي نه ڪرڻ جي ڪوشش ڪندس."),
+                          "📚 تعزيت" to listOf("هن ڏکئي وقت ۾ اسان اوهان سان گڏ آهيون.","الله پاڪ مرحوم جي مغفرت فرمائي ۽ جنت ۾ اعليٰ مقام عطا ڪري.","الله اوهان جي خاندان کي صبر جميل عطا فرمائي.","اوهان جي ڏک ۾ برابر جا شريڪ آهيون."),
+                          "📚 عيادت ۽ صحت" to listOf("الله پاڪ اوهان کي جلد مڪمل صحتيابي عطا فرمائي.","اوهان جي صحت لاءِ دل سان دعاگو آهيون.","الله هر تڪليف دور ڪري ۽ اوهان کي شفا ڏئي.","پنهنجو خيال رکو، انشاءَالله جلد ٺيڪ ٿيندا."),
+                          "📚 مبارڪون" to listOf("اوهان کي هن ڪاميابيءَ تي دل جي گهراين سان مبارڪون.","الله پاڪ اوهان جي خوشين ۾ واڌارو ڪري.","اوهان جي ڪاميابي اسان لاءِ به خوشيءَ جو سبب آهي.","اوهان ۽ اوهان جي خاندان کي کوڙ ساريون مبارڪون."),
+                          "📚 شادي ۽ خاندان" to listOf("نئين جوڙي کي خوشحال ۽ محبت ڀري زندگيءَ جون دعائون.","الله اوهان جي گهر ۾ محبت ۽ برڪت قائم رکي.","شاديءَ جون لک لک مبارڪون، الله آباد رکي.","ٻنهي خاندانن کي هن خوشيءَ تي مبارڪون."),
+                          "📚 حج ۽ عمرو" to listOf("الله پاڪ اوهان جو حج ۽ عبادتون قبول فرمائي.","بيت الله جي حاضريءَ جون دل سان مبارڪون.","الله اوهان جو سفر آسان ۽ محفوظ فرمائي.","دعائن ۾ اسان کي به ياد رکجو."),
+                          "📚 همٿ ۽ حوصلو" to listOf("همت نه هاريو، الله جي رحمت کان ڪڏهن به مايوس نه ٿيو.","مشڪل وقت گذري ويندو، صبر ۽ حوصلو رکو.","محنت جاري رکو، ڪاميابي ضرور ملندي.","الله اوهان لاءِ آسانيون پيدا فرمائي."),
+                          "📚 ڪاروبار ۽ روزگار" to listOf("الله پاڪ اوهان جي روزگار ۾ حلال برڪت عطا فرمائي.","اوهان جي ڪاروبار ۾ ترقي ۽ ڪاميابي لاءِ دعاگو آهيون.","اوهان جي اعتماد ۽ سهڪار جو دل سان شڪريو.","الله اوهان جي محنت قبول فرمائي."),
+                          "📚 دعوتون ۽ تقريبون" to listOf("اوهان کي هن خوشيءَ جي تقريب ۾ شرڪت جي دعوت ڏجي ٿي.","اوهان جي آمد اسان لاءِ عزت ۽ خوشيءَ جو سبب ٿيندي.","اوهان جي پروگرام جي ڪاميابي لاءِ نيڪ تمنائون.","دعوت ڏيڻ لاءِ اوهان جي مهرباني."),
+                          "📚 سماجي پيغام" to listOf("هڪ ٻئي سان محبت، عزت ۽ ڀائيچارو قائم رکون.","الله اسان جي شهر ۽ ملڪ ۾ امن قائم فرمائي.","سچائي ۽ نيڪي هميشه انسان کي عزت ڏين ٿيون.","سڀني لاءِ صحت، سلامتي ۽ خوشحالي جون دعائون.")
                       )
                       "sk" -> listOf(
-                          "تعزیت" to listOf(
-                              "تہاݙے پیارے دے وچھوڑے دا ٻݙا افسوس اے۔ اللہ پاک تہاݙے خاندان کوں صبر تے حوصلہ ݙیوے۔",
-                              "اللہ پاک مرحوم دی مغفرت فرمائے تے انہاں دے درجات بلند کرے۔ اس دکھ دی گھڑی وچ اساں تہاݙے نال آں۔",
-                              "اللہ کریم تہاݙے دل کوں سکون عطا فرمائے تے ایہہ صدمہ برداشت کرݨ دی ہمت ݙیوے۔"
-                          ),
-                          "عیادت" to listOf(
-                              "اللہ پاک تہاکوں جلد صحت کاملہ عطا فرمائے۔ اساں تہاݙی صحت یابی کیتے دعاگو ہاں۔",
-                              "رب کریم ہر تکلیف دور کرے تے تہاݙے وجود کوں صحت تے سکون نال بھر ݙیوے۔",
-                              "اپݨا خیال رکھو، اللہ پاک جلد تندرستی عطا فرمائے۔"
-                          ),
-                          "مبارکباد" to listOf(
-                              "تہاکوں ایہہ خوشی دی گھڑی بہت بہت مبارک ہووے۔ اللہ پاک ایندے وچ برکت پاوے۔",
-                              "تہاݙی کامیابی تے دلوں مبارکباد۔ رب کریم ایں توں ودھ کامیابیاں عطا فرمائے۔",
-                              "اللہ پاک تہاݙے نویں سفر کوں خیر، خوشی تے کامیابی دا ذریعہ بݨاوے۔"
-                          ),
-                          "حوصلہ افزائی" to listOf(
-                              "حوصلہ رکھو، مشکل ویلا ہمیشہ کائنی رہندا۔ اللہ پاک آسانی پیدا فرمائے۔",
-                              "محنت جاری رکھو، رب کریم دی رحمت نال کامیابی ضرور ملسی۔",
-                              "مایوس نہ تھیوو، ہر آزمائش دے نال آسانی وی آندی اے۔"
-                          ),
-                          "روزمرہ" to listOf(
-                              "السلام علیکم، تہاݙا حال چال ٹھیک اے؟ اللہ پاک خوش رکھے۔",
-                              "تہاݙی مہربانی دا بہت شکریہ، اللہ پاک تہاکوں جزائے خیر ݙیوے۔",
-                              "جے میݙی ڳالھ نال تہاݙا دل دکھیا ہووے تاں معاف کر ݙیو۔"
-                          ),
-                          "کاروبار" to listOf(
-                              "اللہ پاک تہاݙے کاروبار وچ حلال رزق تے ڈھیر برکت عطا فرمائے۔",
-                              "تہاݙے اعتماد دا شکریہ، اساں تہاݙی خدمت کیتے حاضر ہاں۔",
-                              "رب کریم تہاݙی محنت قبول کرے تے کاروبار وچ ترقی عطا فرمائے۔"
-                          )
+                          "📚 روزمرہ سلام دعا" to listOf("السلام علیکم، تہاݙا حال چال ٹھیک اے؟","صبح بخیر، اللہ پاک تہاݙا ݙینہہ خیر تے برکت والا کرے۔","تہاݙے نال ڳالھ کر کے خوشی تھئی، اپنا خیال رکھو۔","اللہ پاک تہاݙے گھر آلیاں کوں خوش تے سلامت رکھے۔"),
+                          "📚 شکریہ تے تعریف" to listOf("تہاݙی مہربانی دا دلوں شکریہ، اللہ جزائے خیر ݙیوے۔","تہاݙے خلوص تے تعاون دی قدر کریندے ہاں۔","تہاݙی محنت تے چنگے کم دی تعریف تھیوݨی چاہیدی اے۔","تہاݙا تعاون ساݙے کیتے بہت قیمتی اے۔"),
+                          "📚 معذرت تے معافی" to listOf("جے میݙی ڳالھ نال تہاݙا دل دکھیا ہووے تاں معاف کر ݙیو۔","میݙے کولوں غلطی تھئی، مہربانی کر کے درگزر کرو۔","تہاکوں پیش آئی تکلیف کیتے دلوں معذرت خواہ ہاں۔","اڳوں ایہو جیہی غلطی نہ کرݨ دی کوشش کریساں۔"),
+                          "📚 تعزیت" to listOf("اس دکھ دی گھڑی وچ اساں تہاݙے نال برابر دے شریک ہاں۔","اللہ پاک مرحوم دی مغفرت فرمائے تے جنت الفردوس عطا کرے۔","رب کریم تہاݙے خاندان کوں صبر جمیل عطا فرمائے۔","اللہ پاک ایہہ صدمہ برداشت کرݨ دا حوصلہ ݙیوے۔"),
+                          "📚 عیادت تے صحت" to listOf("اللہ پاک تہاکوں جلد صحت کاملہ عطا فرمائے۔","اساں تہاݙی صحت یابی کیتے دلوں دعاگو ہاں۔","رب کریم ہر تکلیف دور کرے تے شفا عطا فرمائے۔","اپݨا خیال رکھو، ان شاء اللہ جلد ٹھیک تھیسو۔"),
+                          "📚 مبارکباد" to listOf("تہاݙی کامیابی تے دلوں بہت بہت مبارکباد۔","اللہ پاک تہاݙیاں خوشیاں وچ ہور اضافہ فرمائے۔","تہاݙی کامیابی ساݙے کیتے وی خوشی دا باعث اے۔","تہاکوں تے تہاݙے خاندان کوں ڈھیر مبارکاں۔"),
+                          "📚 شادی تے خاندان" to listOf("نویں جوڑی کوں خوشحال زندگی دیاں ڈھیر دعائیں۔","اللہ پاک تہاݙے گھر وچ محبت تے برکت قائم رکھے۔","شادی دی بہت بہت مبارک ہووے، اللہ آباد رکھے۔","دونھیں خاندانواں کوں ایہہ خوشی مبارک ہووے۔"),
+                          "📚 حج تے عمرہ" to listOf("اللہ پاک تہاݙا حج تے عبادتاں قبول فرمائے۔","حرمین شریفین دی حاضری دیاں بہت مبارکاں۔","اللہ پاک تہاݙا سفر آسان تے محفوظ فرمائے۔","دعائیں وچ سانوں وی یاد رکھݨا۔"),
+                          "📚 حوصلہ افزائی" to listOf("حوصلہ نہ ہارو، اللہ دی رحمت توں مایوس نہ تھیوو۔","مشکل ویلا وی لنگھ ویندا اے، صبر تے ہمت رکھو۔","محنت جاری رکھو، رب کریم کامیابی عطا کریسی۔","اللہ پاک تہاݙے واسطے آسانیاں پیدا فرمائے۔"),
+                          "📚 کاروبار تے روزگار" to listOf("اللہ پاک تہاݙے روزگار وچ حلال برکت عطا فرمائے۔","تہاݙے کاروبار دی ترقی کیتے دعاگو ہاں۔","تہاݙے اعتماد تے تعاون دا دلوں شکریہ۔","رب کریم تہاݙی محنت قبول فرمائے۔"),
+                          "📚 دعوت تے تقریبات" to listOf("تہاکوں خوشی دے ایہہ پروگرام وچ شرکت دی دعوت ݙتی ویندی اے۔","تہاݙی آمد ساݙے کیتے عزت تے خوشی دا باعث ہوسی۔","تہاݙے پروگرام دی کامیابی کیتے نیک تمنائیں۔","دعوت ݙیوݨ دا بہت شکریہ۔"),
+                          "📚 سماجی پیغام" to listOf("آپس وچ محبت، عزت تے بھائی چارہ قائم رکھو۔","اللہ پاک ساݙے شہر تے ملک وچ امن قائم فرمائے۔","سچائی تے نیکی انسان دی اصل پہچان ہن۔","سبھناں کیتے صحت، سلامتی تے خوشحالی دیاں دعائیں۔")
                       )
-                      else -> Phrases.categories
+                      else -> Phrases.categories + listOf(
+                          "📚 روزمرہ گفتگو" to listOf("السلام علیکم ورحمۃ اللہ وبرکاتہ۔ اللہ پاک آپ کو خوش رکھے۔","صبح بخیر! دعا ہے آج کا دن آپ کے لیے خیر و برکت لائے۔","آپ کیسے ہیں؟ امید ہے آپ اور اہلِ خانہ خیریت سے ہوں گے۔","آپ سے بات کرکے خوشی ہوئی، اپنا خیال رکھیے گا۔"),
+                          "📚 شکریہ اور تعریف" to listOf("آپ کی محبت، خلوص اور تعاون کا دل سے شکریہ۔","آپ کی محنت اور اچھے اخلاق قابلِ تعریف ہیں۔","آپ نے مشکل وقت میں ساتھ دیا، یہ احسان یاد رہے گا۔","اللہ پاک آپ کو اس نیکی کا بہترین اجر عطا فرمائے۔"),
+                          "📚 معذرت اور معافی" to listOf("اگر میری کسی بات سے آپ کا دل دکھا ہو تو معاف کر دیجیے۔","مجھ سے غلطی ہوئی، میں دل سے معذرت خواہ ہوں۔","آپ کو ہونے والی تکلیف پر مجھے افسوس ہے۔","آئندہ ایسی غلطی نہ دہرانے کی پوری کوشش کروں گا۔"),
+                          "📚 دینی اور اسلامی جملے" to listOf("جزاکم اللہ خیراً کثیراً۔","اللہ تعالیٰ ہم سب کو دین پر استقامت عطا فرمائے۔","اللہ پاک ہماری دعاؤں کو شرفِ قبولیت عطا فرمائے۔","اللہ تعالیٰ آپ کے رزق، عمر اور عمل میں برکت عطا فرمائے۔"),
+                          "📚 شادی اور خاندان" to listOf("نکاح کی دلی مبارکباد، اللہ تعالیٰ اس رشتے میں برکت عطا فرمائے۔","اللہ پاک اس نئے سفر کو محبت، سکون اور خیر کا ذریعہ بنائے۔","دونوں خاندانوں کو اس خوشی کے موقع پر بہت مبارک ہو۔","اللہ تعالیٰ آپ کے گھر کو خوشیوں سے آباد رکھے۔"),
+                          "📚 دعوت اور تقریبات" to listOf("آپ کو اس بابرکت تقریب میں شرکت کی دعوت دی جاتی ہے۔","آپ کی تشریف آوری ہمارے لیے باعثِ عزت ہوگی۔","اللہ تعالیٰ اس پروگرام کو کامیاب اور بابرکت فرمائے۔","دعوت دینے کا بہت شکریہ، ان شاء اللہ شرکت کی کوشش کروں گا۔"),
+                          "📚 سوشل میڈیا پیغامات" to listOf("اللہ پاک سب کے لیے آسانیاں پیدا فرمائے۔ آمین۔","خوش رہیں، سلامت رہیں اور دوسروں کے لیے آسانی پیدا کریں۔","اچھے الفاظ اور اچھا اخلاق دل جیت لیتے ہیں۔","اپنی دعاؤں میں یاد رکھیے گا۔")
+                      )
                   }
+                  val localized: List<Pair<String, List<String>>> = extraLibrary
                   val cats = localized + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
                   if (cat >= cats.size) cat = 0
                   root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, cat + 1) { i ->
