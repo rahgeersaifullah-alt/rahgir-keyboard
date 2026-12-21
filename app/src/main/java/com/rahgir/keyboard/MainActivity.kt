@@ -1,6 +1,7 @@
 package com.rahgir.keyboard
 
 import android.app.Activity
+import android.Manifest
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -232,6 +233,14 @@ class MainActivity : Activity() {
             listOf(t("کم", "Low"), t("درمیانی", "Medium"), t("زیادہ", "High")), idx(3), 1)
         switchRow(f, t("دبانے پر کلید کا رنگ بدلے", "Key changes colour when pressed"),
             t("پتا چلتا ہے کہ کون سی کلید دب گئی۔", "Shows which key was pressed."), "flash", true)
+        switchRow(f, t("موسمی معلومات دکھائیں", "Show live weather"), t("مقام کی اجازت کے بعد آج کا درجہ حرارت، موسم کی کیفیت اور موسمِ بہار/گرمی/خزاں/سردی دکھائے گا۔", "Shows today's temperature, conditions and season after location permission."), "weather_on", true)
+        action(f, t("📍 موسم کے لیے مقام کی اجازت دیں", "📍 Allow location for weather")) {
+            if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 91)
+            } else say(t("مقام کی اجازت پہلے سے موجود ہے۔ کی بورڈ دوبارہ کھولیں۔", "Location permission is already available. Reopen the keyboard."))
+        }
+        choiceRow(f, t("ٹائپنگ اینیمیشن", "Typing animation"), t("ہر بٹن دبانے پر مختصر اثر؛ بند، دل، آگ، چمک یا بلبلے۔", "A short effect on each key: off, hearts, flames, sparkles or bubbles."), "typing_fx",
+            listOf(t("بند", "Off"), t("دل ❤️", "Hearts ❤️"), t("آگ 🔥", "Flames 🔥"), t("چمک ✨", "Sparkles ✨"), t("بلبلے 🫧", "Bubbles 🫧")), idx(5), 0)
         col.addView(f)
 
         // ۴) شکل و صورت
