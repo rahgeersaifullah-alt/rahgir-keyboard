@@ -1375,8 +1375,8 @@ class RahgirIME : InputMethodService() {
     }
 
     private fun phraseBtn(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
-        text = t; isAllCaps = false; textSize = 13f; minHeight = 0; minimumHeight = 0
-        setPadding(dp(8), dp(3), dp(8), dp(3)); gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        text = t; isAllCaps = false; textSize = 11f; minHeight = 0; minimumHeight = 0
+        setPadding(dp(6), dp(4), dp(6), dp(4)); gravity = Gravity.START or Gravity.CENTER_VERTICAL
         if (nast) nastaliq?.let { typeface = it }
         setTextColor(fg); background = shape(bg)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -1435,8 +1435,19 @@ class RahgirIME : InputMethodService() {
         if (visiblePhrases.isEmpty()) {
             list.addView(phraseBtn(if (isFav) "ابھی کوئی پسندیدہ جملہ محفوظ نہیں۔ کسی جملے کو دیر تک دباکر ⭐ منتخب کریں۔" else "اس زمرے میں ابھی کوئی جملہ موجود نہیں۔", cBar, cFg) {})
         }
-        visiblePhrases.forEach { ph ->
-            list.addView(phraseBtn(ph) { put(ph) }.apply {
+        // ہر جملے کے لیے الگ رنگ؛ دو کالموں کی گرڈ میں تیزی سے پہچان آسان۔
+        val tileColors = intArrayOf(
+            Color.rgb(38, 58, 78), Color.rgb(67, 48, 72),
+            Color.rgb(35, 70, 62), Color.rgb(78, 57, 39),
+            Color.rgb(43, 57, 82), Color.rgb(76, 47, 55)
+        )
+        visiblePhrases.forEachIndexed { index, ph ->
+            val tile = phraseBtn(ph, tileColors[index % tileColors.size]) { put(ph) }.apply {
+                textSize = 10.5f
+                maxLines = 8
+                setLineSpacing(dp(1).toFloat(), 1f)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                 setOnLongClickListener { v ->
                     val fav = favorites()
                     val options = mutableListOf<Pair<String, () -> Unit>>()
@@ -1452,7 +1463,40 @@ class RahgirIME : InputMethodService() {
                     showMenu(v, options)
                     true
                 }
-            })
+            }
+            if (index % 2 == 0) {
+                list.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    addView(tile)
+                    if (index + 1 < visiblePhrases.size) {
+                        val next = visiblePhrases[index + 1]
+                        val nextTile = phraseBtn(next, tileColors[(index + 1) % tileColors.size]) { put(next) }.apply {
+                            textSize = 10.5f
+                            maxLines = 8
+                            setLineSpacing(dp(1).toFloat(), 1f)
+                            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                                .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                            setOnLongClickListener { v ->
+                                val fav = favorites()
+                                val options = mutableListOf<Pair<String, () -> Unit>>()
+                                options.add("📋 جملہ کاپی کریں" to { copyPhrase(next) })
+                                options.add(if (next in fav) "★ پسندیدہ سے ہٹائیں" to { saveFavorites(fav - next); render() }
+                                    else "☆ پسندیدہ میں محفوظ کریں" to { saveFavorites(fav + next); render() })
+                                options.add("↗ جملہ شیئر کریں" to { sharePhrase(next) })
+                                if (isMine) {
+                                    options.add("⬆️ اوپر منتقل کریں" to { val l = mine(); val i = l.indexOf(next); if (i > 0) { l.removeAt(i); l.add(i - 1, next); saveMine(l); render() } })
+                                    options.add("✏️ ایڈٹ کریں" to { saveMine(mine() - next); put(next); render() })
+                                    options.add("🗑 حذف کریں" to { saveMine(mine() - next); render() })
+                                }
+                                showMenu(v, options)
+                                true
+                            }
+                        }
+                        addView(nextTile)
+                    }
+                })
+            }
         }
         addList(list)
     }
