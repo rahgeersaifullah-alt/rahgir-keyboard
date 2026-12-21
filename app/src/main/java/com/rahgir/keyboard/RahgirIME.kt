@@ -48,6 +48,8 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.location.Location
 import android.location.LocationManager
+import android.location.Geocoder
+import java.util.Locale
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -189,6 +191,8 @@ class RahgirIME : InputMethodService() {
     private var lastSpaceAt = 0L
     private var statusDate: TextView? = null
     private var statusWeather: TextView? = null
+    private var statusArea: TextView? = null
+    private var areaText = "📍 مقام دستیاب نہیں"
     private var weatherText = "🌡 موسم کا ڈیٹا دستیاب نہیں"
     private var lastWeatherFetch = 0L
     @Volatile private var weatherFetchInFlight = false
@@ -901,7 +905,7 @@ class RahgirIME : InputMethodService() {
         popup?.dismiss()
         h.removeCallbacks(titleTick)
         titleView = null; titleCol = null; subBox = null; logoView = null
-        statusWeather = null
+        statusWeather = null; statusArea = null
         root.removeAllViews()
         root.setBackgroundColor(cBg)
         try {
@@ -1533,6 +1537,19 @@ class RahgirIME : InputMethodService() {
                     h.post { weatherFetchInFlight = false; weatherText = "📍 مقام کی اجازت دیں"; statusWeather?.text = weatherText }
                     return@Thread
                 }
+                var area = prefs.getString("weather_area", null).orEmpty()
+                try {
+                    if (Geocoder.isPresent()) {
+                        val geocoder = Geocoder(this, Locale("ur", "PK"))
+                        @Suppress("DEPRECATION")
+                        val addresses = geocoder.getFromLocation(latitude, longitude, 1)
+                        val address = addresses?.firstOrNull()
+                        val parts = listOf(address?.subLocality, address?.locality, address?.subAdminArea, address?.adminArea)
+                            .filterNotNull().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                        if (parts.isNotEmpty()) area = parts.take(2).joinToString("، ")
+                    }
+                } catch (e: Exception) {}
+                if (area.isBlank()) area = "علاقہ معلوم نہیں"
                 val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=temperature_2m,weather_code&timezone=auto")
                 val conn = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET" }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
@@ -1542,8 +1559,8 @@ class RahgirIME : InputMethodService() {
                 val code = current.optInt("weather_code", -1)
                 val cal = Calendar.getInstance()
                 val result = "🌡 ${temp.toInt()}°C · ${weatherCondition(code)} · ${seasonName(cal.get(Calendar.MONTH))}"
-                prefs.edit().putString("weather_lat", latitude.toString()).putString("weather_lon", longitude.toString()).apply()
-                h.post { weatherFetchInFlight = false; weatherText = result; statusWeather?.text = result }
+                prefs.edit().putString("weather_lat", latitude.toString()).putString("weather_lon", longitude.toString()).putString("weather_area", area).apply()
+                h.post { weatherFetchInFlight = false; areaText = "📍 $area"; statusArea?.text = areaText; weatherText = result; statusWeather?.text = result }
             } catch (e: Exception) {
                 lastWeatherFetch = 0L
                 h.post { weatherFetchInFlight = false; weatherText = "🌐 موسم دستیاب نہیں؛ دوبارہ ٹیپ کریں"; statusWeather?.text = weatherText }
@@ -1564,6 +1581,7 @@ class RahgirIME : InputMethodService() {
         statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
         statusDate?.text = fullDates()
         statusWeather?.text = weatherText
+        statusArea?.text = areaText
     }
 
     // پوری تحریر کے کل الفاظ اور حروف (کرسر سے پہلے اور بعد کا سارا متن)
@@ -1616,6 +1634,14 @@ class RahgirIME : InputMethodService() {
             addView(weather, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), 0, 0, 0) })
         }
         addView(dateLine)
+        val areaLine = TextView(this@RahgirIME).apply {
+            textSize = 9.5f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setTextColor(Color.parseColor("#64748B")); setPadding(dp(4), dp(2), dp(4), dp(2))
+            setOnClickListener { fetchWeather(true); toast("مقام اور موسم کی تازہ معلومات حاصل کی جا رہی ہیں") }
+        }
+        statusArea = areaLine
+        addView(areaLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         updateStatus(); updateCount(); fetchWeather()
         h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
     }
