@@ -248,7 +248,7 @@ class RahgirIME : InputMethodService() {
     private val blRows = listOf("قوعرتےءیپچ", "اسدفگھژکگ", "زڑشٹڈںھ")
     private val faRows = listOf("ضصثقفغعهخح", "شسیبلاتنمک", "ظطزرذدپوژ")
     // دوسرے صفحے پر وہ اضافی حروف جو بنیادی تین قطاروں میں نہیں سما سکے۔
-    private val sdExtraRows = listOf("ڀٿٺثڃجھڇخڌڏ", "ڍذڙصضطظعغڱ", "لمنڻوهءيؤئ")
+    private val sdExtraRows = listOf("ڀٿٺثڃجھڇخڌڏ", "ڍذڙصضطظعغڱب", "لمنڻوهءيؤئح")
     private val psExtraRows = listOf("بپتثجځڅحخدذ", "زژږسښشفغقکګ", "منڼوهءيېۍ")
     private val blExtraRows = listOf("بپتثجحخدذڑ", "زژسشصضطظعغ", "فقلمنںوہءی")
     private val faExtraRows = listOf("آأإؤئءةۀ", "گچپژکی", "يى")
