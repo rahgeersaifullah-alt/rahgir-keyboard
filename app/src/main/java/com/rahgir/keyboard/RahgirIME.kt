@@ -191,6 +191,7 @@ class RahgirIME : InputMethodService() {
     private var statusWeather: TextView? = null
     private var weatherText = "🌡 موسم کا ڈیٹا دستیاب نہیں"
     private var lastWeatherFetch = 0L
+    @Volatile private var weatherFetchInFlight = false
     private var typingFx = 0
     private var bgBmp: Bitmap? = null
     private var bgStamp = 0L
@@ -446,6 +447,9 @@ class RahgirIME : InputMethodService() {
     }
 
     override fun onDestroy() {
+        h.removeCallbacks(clockRun)
+        try { fxPopup?.dismiss() } catch (e: Exception) {}
+        fxPopup = null
         try { clickTrack?.release() } catch (e: Exception) {}
         sr?.destroy()
         super.onDestroy()
@@ -1488,7 +1492,7 @@ class RahgirIME : InputMethodService() {
     }
 
     private fun seasonName(month: Int): String = when (month) {
-        Calendar.MARCH, Calendar.APRIL -> "بہار"
+        Calendar.FEBRUARY, Calendar.MARCH, Calendar.APRIL -> "بہار"
         Calendar.MAY, Calendar.JUNE, Calendar.JULY, Calendar.AUGUST -> "گرمی"
         Calendar.SEPTEMBER, Calendar.OCTOBER, Calendar.NOVEMBER -> "خزاں"
         else -> "سردی"
@@ -1505,8 +1509,10 @@ class RahgirIME : InputMethodService() {
         if (!prefs.getBoolean("weather_on", true)) {
             weatherText = "🌡 موسم بند ہے"; statusWeather?.text = weatherText; return
         }
+        if (weatherFetchInFlight) return
         if (!force && System.currentTimeMillis() - lastWeatherFetch < 30 * 60 * 1000L) return
         lastWeatherFetch = System.currentTimeMillis()
+        weatherFetchInFlight = true
         Thread {
             try {
                 val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -1524,7 +1530,7 @@ class RahgirIME : InputMethodService() {
                 val longitude = loc?.longitude ?: prefs.getString("weather_lon", null)?.toDoubleOrNull()
                 if (latitude == null || longitude == null) {
                     lastWeatherFetch = 0L
-                    h.post { weatherText = "📍 مقام کی اجازت دیں"; statusWeather?.text = weatherText }
+                    h.post { weatherFetchInFlight = false; weatherText = "📍 مقام کی اجازت دیں"; statusWeather?.text = weatherText }
                     return@Thread
                 }
                 val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=temperature_2m,weather_code&timezone=auto")
@@ -1537,9 +1543,10 @@ class RahgirIME : InputMethodService() {
                 val cal = Calendar.getInstance()
                 val result = "🌡 ${temp.toInt()}°C · ${weatherCondition(code)} · ${seasonName(cal.get(Calendar.MONTH))}"
                 prefs.edit().putString("weather_lat", latitude.toString()).putString("weather_lon", longitude.toString()).apply()
-                h.post { weatherText = result; statusWeather?.text = result }
+                h.post { weatherFetchInFlight = false; weatherText = result; statusWeather?.text = result }
             } catch (e: Exception) {
-                h.post { if (weatherText.contains("دستیاب نہیں")) statusWeather?.text = "🌡 موسم: نیٹ ورک دستیاب نہیں" }
+                lastWeatherFetch = 0L
+                h.post { weatherFetchInFlight = false; weatherText = "🌐 موسم دستیاب نہیں؛ دوبارہ ٹیپ کریں"; statusWeather?.text = weatherText }
             }
         }.start()
     }
@@ -1598,7 +1605,9 @@ class RahgirIME : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(d, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val weather = TextView(this@RahgirIME).apply {
-                textSize = 10.5f; setTextColor(Color.parseColor("#0F766E")); gravity = Gravity.CENTER
+                textSize = 9.5f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(Color.parseColor("#0F766E")); gravity = Gravity.CENTER
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
                 setPadding(dp(7), dp(4), dp(7), dp(4))
                 background = GradientDrawable().apply { setColor(Color.parseColor("#D9F5EE")); cornerRadius = dp(10).toFloat(); setStroke(dp(1), Color.parseColor("#8ADBC6")) }
                 setOnClickListener { fetchWeather(true); toast("موسم کی تازہ معلومات حاصل کی جا رہی ہیں") }
