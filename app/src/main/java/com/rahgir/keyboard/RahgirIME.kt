@@ -209,6 +209,9 @@ class RahgirIME : InputMethodService() {
     private val nastaliq: Typeface? by lazy {
         try { Typeface.createFromAsset(assets, "NotoNastaliqUrdu.ttf") } catch (e: Exception) { null }
     }
+    private val arabicNaskh: Typeface? by lazy {
+        try { Typeface.createFromAsset(assets, "NotoNaskhArabic.ttf") } catch (e: Exception) { null }
+    }
     private var titleIdx = 0
     private var titleView: TextView? = null
     private var titleCol: LinearLayout? = null
@@ -259,7 +262,7 @@ class RahgirIME : InputMethodService() {
     private val psRows = listOf("قوعرتېۍيپټ", "اسدفګحجکل", "زړښڅځډړڼ")
     private val blRows = listOf("قوعرتےءیپچ", "اسدفگھژکگ", "زڑشٹڈںھ")
     private val faRows = listOf("ضصثقفغعهخح", "شسیبلاتنمک", "ظطزرذدپوژ")
-    private val arRows = listOf("ضصثقفغعهخ", "شسيبلاتنم", "ظطزرذدپو")
+    private val arRows = listOf("ضصثقفغعهخح", "شسيبلاتنمك", "ظطزرذدوج")
     private val hiRows = listOf("अआइईउऊऋएऐओऔ", "कखगघङचछजझञ", "टठडढणतथदधन")
     // دوسرے صفحے پر وہ اضافی حروف جو بنیادی تین قطاروں میں نہیں سما سکے۔
     private val sdExtraRows = listOf("ڀٿٺثڃجھڇخڌڏ", "ڍذڙصضطظعغڱب", "لمنڻوهءيؤئح")
@@ -267,7 +270,7 @@ class RahgirIME : InputMethodService() {
     private val blExtraRows = listOf("بپتثجحخدذڑ", "زژسشصضطظعغ", "فقلمنںوہءی")
     private val faExtraRows = listOf("آأإؤئءةۀ", "گچپژکی", "يى")
     private val arExtraRows = listOf("ءأإآةىئؤ", "لاﻻًٌٍَُِّْٰ", "ـ٠١٢٣٤٥٦٧٨٩")
-    private val hiExtraRows = listOf("पफबभमयरलवश", "षसहक़ख़ग़ज़ड़ढ़", "ंःँ़ािीुूृेैोौ")
+    private val hiExtraRows = listOf("पफबभमयरलवश", "षसहक़ख़ग़ज़ड़ढ़", "क्षत्रज्ञश्रऌॠॡंःँ़ािीुूृेैोौ")
     private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
     private val urAlt = mapOf(
@@ -489,6 +492,7 @@ class RahgirIME : InputMethodService() {
     private fun btn(label: String, w: Float = 1f, bg: Int = cKey, fg: Int = cFg,
                     alts: String? = null, onClick: () -> Unit): Button = KeyButton(this).apply {
         text = label; textSize = 22f; isAllCaps = false
+        if (lang == "ar") arabicNaskh?.let { typeface = it }
         setTextColor(fg); background = keyShape(bg)
         if (hints && alts != null && alts.isNotEmpty()) {
             keyHint = (if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)).let { if (isMark(it[0])) "\u0640" + it else it }
