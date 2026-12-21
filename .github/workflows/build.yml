@@ -1221,7 +1221,7 @@ jobs:
 
               private lateinit var root: LinearLayout
               private val h = Handler(Looper.getMainLooper())
-              private var lang = "ur"          // ur | sk | en
+              private var lang = "ur"          // ur | sk | sd | en
               private var shift = false
               private var mode = 0             // 0 حروف 1 فقرے 2 تلاش 3 ایموجی 4 کلپ بورڈ 5 علامات 6 AI
               private var cat = 0
@@ -1309,6 +1309,8 @@ jobs:
 
               private val ur = listOf("قوعرتےءیہپ", "اسدفگحجکل", "زشچطبنمںھ", "ٹڈڑثذضظغخص")
               private val sarExtra = "ٻڄڳݙڱݨ"
+              // Sindhi-specific letters, shown in their own extra row; the Urdu base layout remains intact.
+              private val sindhiExtra = "ٻڀٿٽٺڄڃڇڌڏڙڙڳڪگھڻ"
               private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
               private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
               private val urAlt = mapOf(
@@ -1678,7 +1680,7 @@ jobs:
                   render()
               }
 
-              private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "en"; else -> "ur" }; shift = false; caps = false; page = 0; mode = 0; render() }
+              private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "sd"; "sd" -> "en"; else -> "ur" }; shift = false; caps = false; page = 0; mode = 0; render() }
               private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
 
               private fun altOf(c: Char): String? {
@@ -1748,6 +1750,7 @@ jobs:
                   }
                   if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("اس فون پر آواز پہچاننے کی سروس موجود نہیں"); return }
                   if (lang == "sk") toast("سرائیکی کی آواز پہچان دستیاب نہیں، اردو استعمال ہو رہی ہے")
+                  if (lang == "sd") toast("سنڌي آواز کی شناخت فون کی سروس کے مطابق دستیاب ہوگی")
                   sr?.destroy()
                   val r = SpeechRecognizer.createSpeechRecognizer(this)
                   r.setRecognitionListener(object : RecognitionListener {
@@ -1876,7 +1879,7 @@ jobs:
                           addView(titlesView(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
                           addView(chipsScroll(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
                       }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                      listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
+                      listOf("اردو" to "ur", "سرائیکی" to "sk", "سنڌي" to "sd", "English" to "en").forEach { (n, c) ->
                           addView(pill(n, lang == c) { lang = c; shift = false; caps = false; page = 0; mode = 0; render() })
                       }
                   })
@@ -2112,6 +2115,12 @@ jobs:
                                   layoutParams = LinearLayout.LayoutParams(0, dp(kh * 3 / 4), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
                               }
                           }))
+                          if (lang == "sd") root.addView(row(sindhiExtra.distinct().map { c ->
+                              btn("$c", 1f, cKey, cSar) { put("$c") }.apply {
+                                  nq(this, 17f); (this as? KeyButton)?.centerInk = true
+                                  layoutParams = LinearLayout.LayoutParams(0, dp(kh * 3 / 4), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
+                              }
+                          }))
                       } else {
                           root.addView(row(ur[3].map { uletter(it) } + backBtn(1.2f)))
                           root.addView(row("آئۓۃؤأ۔؟؛".map { uletter(it) }))
@@ -2130,7 +2139,7 @@ jobs:
                           textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
                       } else null,
                       btn(comma, 1f, cAlt) { put(comma) },
-                      btn("اردو / English / سرائیکی", 3.8f, cAlt) { spaceTap() }.apply {
+                      btn("اردو / سرائیکی / سنڌي / English", 3.8f, cAlt) { spaceTap() }.apply {
                           textSize = 10.5f; maxLines = 1; setOnLongClickListener { cycleLang(); true }
                       },
                       btn(dot, 1f, cAlt) { put(dot) },
@@ -2484,6 +2493,38 @@ jobs:
                               "Wishing you honesty, growth, and success in your business.",
                               "Thank you for your trust. We value your time and continued support.",
                               "May your hard work lead to lasting success and new opportunities."
+                          )
+                      )
+                      "sd" -> listOf(
+                          "تعزيت" to listOf(
+                              "توهان جي پياري جي وڇوڙي جو ڏک ٿيو. الله پاڪ اوهان کي صبر ۽ همت عطا فرمائي.",
+                              "الله پاڪ مرحوم جي مغفرت فرمائي ۽ اوهان جي خاندان کي صبر جميل عطا ڪري.",
+                              "هن ڏکئي وقت ۾ اسان اوهان سان گڏ آهيون. الله اوهان کي حوصلو ڏئي."
+                          ),
+                          "عيادت" to listOf(
+                              "الله پاڪ اوهان کي جلد صحتيابي عطا فرمائي. اسان اوهان جي صحت لاءِ دعاگو آهيون.",
+                              "الله سائين هر تڪليف دور ڪري ۽ اوهان کي مڪمل شفا عطا فرمائي.",
+                              "پنهنجو خيال رکو، دعا آهي ته اوهان جلد صحتياب ٿيو."
+                          ),
+                          "مبارڪون" to listOf(
+                              "اوهان کي هن خوشيءَ جي موقعي تي دل جي گهراين سان مبارڪون.",
+                              "الله پاڪ اوهان جي ڪاميابيءَ ۾ وڌيڪ برڪت وجهي.",
+                              "اوهان ۽ اوهان جي خاندان کي کوڙ ساريون مبارڪون."
+                          ),
+                          "حوصلو افزائي" to listOf(
+                              "همت نه هاريو، ڏکيا ڏينهن هميشه ناهن رهندا.",
+                              "محنت جاري رکو، انشاءَالله ڪاميابي ضرور ملندي.",
+                              "هر آزمائش کان پوءِ آساني اچي ٿي، صبر ۽ حوصلو رکو."
+                          ),
+                          "روزمره" to listOf(
+                              "السلام عليڪم، اوهان جو حال احوال ڪيئن آهي؟",
+                              "اوهان جي مهرباني، الله اوهان کي خوش رکي.",
+                              "جيڪڏهن منهنجي ڳالهه سان اوهان کي ڏک پهتو هجي ته معاف ڪجو."
+                          ),
+                          "ڪاروبار" to listOf(
+                              "الله پاڪ اوهان جي ڪاروبار ۾ حلال رزق ۽ برڪت عطا فرمائي.",
+                              "اوهان جي اعتماد ۽ سهڪار جو تمام گهڻو شڪريو.",
+                              "الله اوهان جي محنت قبول ڪري ۽ ڪاروبار ۾ ترقي ڏئي."
                           )
                       )
                       "sk" -> listOf(
