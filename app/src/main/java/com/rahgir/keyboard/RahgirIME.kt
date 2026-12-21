@@ -247,6 +247,11 @@ class RahgirIME : InputMethodService() {
     private val psRows = listOf("قوعرتېۍيپټ", "اسدفګحجکل", "زړښڅځډړڼ")
     private val blRows = listOf("قوعرتےءیپچ", "اسدفگھژکگ", "زڑشٹڈںھ")
     private val faRows = listOf("ضصثقفغعهخح", "شسیبلاتنمک", "ظطزرذدپوژ")
+    // دوسرے صفحے پر وہ اضافی حروف جو بنیادی تین قطاروں میں نہیں سما سکے۔
+    private val sdExtraRows = listOf("ڀٿٺثڃجھڇخڌڏ", "ڍذڙصضطظعغڱ", "لمنڻوهءيؤئ")
+    private val psExtraRows = listOf("بپتثجځڅحخدذ", "زژږسښشفغقکګ", "منڼوهءيېۍ")
+    private val blExtraRows = listOf("بپتثجحخدذڑ", "زژسشصضطظعغ", "فقلمنںوہءی")
+    private val faExtraRows = listOf("آأإؤئءةۀ", "گچپژک ی".replace(" ", ""), "يى")
     private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
     private val urAlt = mapOf(
@@ -1178,9 +1183,16 @@ class RahgirIME : InputMethodService() {
                     root.addView(row(localeRows[1].map { uletter(it) }))
                     root.addView(row(listOf(pg) + localeRows[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
                 } else {
-                    root.addView(row("آئۓۃؤأ۔؟؛".map { uletter(it) } + backBtn(1.2f)))
-                    root.addView(row(listOf("،", "٪", "ژ", "گ", "ک", "ی", "ہ", "ء").map { uletter(it) }))
-                    root.addView(row(listOf(pg) + listOf("۔", "؟", "!", "؛", ":", "\"", "'", "_").map { uletter(it) } +
+                    val extraRows = when (lang) {
+                        "sd" -> sdExtraRows
+                        "ps" -> psExtraRows
+                        "bl" -> blExtraRows
+                        "fa" -> faExtraRows
+                        else -> emptyList()
+                    }
+                    root.addView(row(extraRows[0].map { uletter(it) } + backBtn(1.2f)))
+                    root.addView(row(extraRows[1].map { uletter(it) }))
+                    root.addView(row(listOf(pg) + extraRows[2].map { uletter(it) } +
                         btn("اعراب", 1.4f, cAlt) { marksTab = 0; mode = 7; render() }.apply { textSize = 12f }))
                 }
             } else if (page == 0) {
