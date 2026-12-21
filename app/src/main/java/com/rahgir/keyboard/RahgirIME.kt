@@ -133,13 +133,24 @@ class KeyButton(ctx: Context) : Button(ctx) {
             p.color = currentTextColor
             p.textAlign = Paint.Align.LEFT
             val dn = resources.displayMetrics.density
-            val maxW = width - 6f * dn
-            val measured = p.measureText(s)
-            if (measured > maxW && measured > 0f) p.textSize = oldSize * (maxW / measured)
-            // ہر حرف کے لیے ایک ہی font-metric baseline؛ نقطوں/لمبی شکلوں کے باعث بٹن میں اوپر نیچے نہیں ہوگا۔
-            val fm = p.fontMetrics
-            val baseline = strip + (height - strip) / 2f - (fm.ascent + fm.descent) / 2f
-            canvas.drawText(s, width / 2f - p.measureText(s) / 2f, baseline, p)
+            val maxW = (width - 8f * dn).coerceAtLeast(1f)
+            val maxH = (height - strip - 6f * dn).coerceAtLeast(1f)
+            // Measure visible glyph bounds, including dots and diacritics.
+            val bounds = android.graphics.Rect()
+            p.getTextBounds(s, 0, s.length, bounds)
+            val measuredW = p.measureText(s).coerceAtLeast(1f)
+            val measuredH = bounds.height().toFloat().coerceAtLeast(1f)
+            val scale = minOf(1f, maxW / measuredW, maxH / measuredH)
+            if (scale < 1f) p.textSize = oldSize * scale
+            p.getTextBounds(s, 0, s.length, bounds)
+            p.textAlign = Paint.Align.CENTER
+            // Center the painted ink, not the font's abstract line box.
+            val centerY = strip + (height - strip) / 2f
+            val baseline = centerY - (bounds.top + bounds.bottom) / 2f
+            canvas.save()
+            canvas.clipRect(3f * dn, strip, width - 3f * dn, height - 2f * dn)
+            canvas.drawText(s, width / 2f, baseline, p)
+            canvas.restore()
             p.textSize = oldSize
             p.textAlign = oldAlign
         } else super.onDraw(canvas)
@@ -154,7 +165,8 @@ class RahgirIME : InputMethodService() {
 
     private lateinit var root: LinearLayout
     private val h = Handler(Looper.getMainLooper())
-    private var lang = "ur"          // ur | sk | en
+    private var lang = "ur"          // active keyboard language
+    private var selectedExtraLangs = listOf("sk", "sd", "ps", "bl")
     private var shift = false
     private var mode = 0             // 0 حروف 1 فقرے 2 تلاش 3 ایموجی 4 کلپ بورڈ 5 علامات 6 AI
     private var cat = 0
@@ -247,11 +259,15 @@ class RahgirIME : InputMethodService() {
     private val psRows = listOf("قوعرتېۍيپټ", "اسدفګحجکل", "زړښڅځډړڼ")
     private val blRows = listOf("قوعرتےءیپچ", "اسدفگھژکگ", "زڑشٹڈںھ")
     private val faRows = listOf("ضصثقفغعهخح", "شسیبلاتنمک", "ظطزرذدپوژ")
+    private val arRows = listOf("ضصثقفغعهخ", "شسيبلاتنم", "ظطزرذدپو")
+    private val hiRows = listOf("अआइईउऊऋएऐओऔ", "कखगघङचछजझञ", "टठडढणतथदधन")
     // دوسرے صفحے پر وہ اضافی حروف جو بنیادی تین قطاروں میں نہیں سما سکے۔
     private val sdExtraRows = listOf("ڀٿٺثڃجھڇخڌڏ", "ڍذڙصضطظعغڱب", "لمنڻوهءيؤئح")
     private val psExtraRows = listOf("بپتثجځڅحخدذ", "زژږسښشفغقکګ", "منڼوهءيېۍ")
     private val blExtraRows = listOf("بپتثجحخدذڑ", "زژسشصضطظعغ", "فقلمنںوہءی")
     private val faExtraRows = listOf("آأإؤئءةۀ", "گچپژکی", "يى")
+    private val arExtraRows = listOf("ءأإآةىئؤ", "لاﻻًٌٍَُِّْٰ", "ـ٠١٢٣٤٥٦٧٨٩")
+    private val hiExtraRows = listOf("पफबभमयरलवश", "षसहक़ख़ग़ज़ड़ढ़", "ंःँ़ािीुूृेैोौ")
     private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
     private val urAlt = mapOf(
@@ -390,6 +406,7 @@ class RahgirIME : InputMethodService() {
         one = prefs.getInt("one", 0)
         accent = prefs.getInt("accent", 0)
         nast = prefs.getBoolean("nast", true)
+        selectedExtraLangs = prefs.getString("visible_extra_langs", "sk,sd,ps,bl")!!.split(",").filter { it.isNotBlank() && it in listOf("sk","sd","ps","bl","fa","ar","hi") }.distinct().take(4)
         val accs = listOf("#16A34A" to "#15803D", "#3B82F6" to "#1D4ED8", "#A855F7" to "#7E22CE", "#EF4444" to "#B91C1C")
         cBg = p(if (dark) "#0A1220" else "#E8EDF3")
         cKey = p(if (dark) "#1A2437" else "#FFFFFF")
@@ -621,13 +638,44 @@ class RahgirIME : InputMethodService() {
         render()
     }
 
-    private val supportedLangs = listOf("ur", "en", "sk", "sd", "ps", "bl", "fa")
+    private val supportedLangs = listOf("ur", "en", "sk", "sd", "ps", "bl", "fa", "ar", "hi")
     private fun cycleLang() {
         val i = supportedLangs.indexOf(lang).let { if (it < 0) 0 else it }
         lang = supportedLangs[(i + 1) % supportedLangs.size]
         shift = false; caps = false; page = 0; mode = 0; render()
     }
     private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
+
+    private fun languageName(code: String) = when (code) {
+        "ur" -> "اردو"; "en" -> "English"; "sk" -> "سرائیکی"; "sd" -> "سنڌي"
+        "ps" -> "پښتو"; "bl" -> "بلوچی"; "fa" -> "فارسی"; "ar" -> "العربية"; "hi" -> "हिन्दी"; else -> code
+    }
+
+    private fun showLanguagePicker(anchor: View) {
+        popup?.dismiss()
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
+        val pw = PopupWindow(scroll, dp(190), dp(300), true)
+        listOf("sk","sd","ps","bl","fa","ar","hi").forEach { code ->
+            val chosen = code in selectedExtraLangs
+            list.addView(Button(this).apply {
+                text = (if (chosen) "✓  " else "+  ") + languageName(code)
+                textSize = 14f; isAllCaps = false; setTextColor(cFg); background = shape(if (chosen) cAcc else cKey)
+                minHeight = dp(42); minimumHeight = dp(42); setPadding(dp(10), 0, dp(10), 0)
+                setOnClickListener {
+                    val next = selectedExtraLangs.toMutableList()
+                    if (code in next) next.remove(code)
+                    else if (next.size < 4) next.add(code)
+                    else { toast("زیادہ سے زیادہ چار اضافی زبانیں منتخب ہو سکتی ہیں"); return@setOnClickListener }
+                    selectedExtraLangs = next
+                    prefs.edit().putString("visible_extra_langs", next.joinToString(",")).apply()
+                    pw.dismiss(); render()
+                }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { setMargins(0, dp(2), 0, dp(2)) })
+        }
+        scroll.addView(list); pw.setBackgroundDrawable(ColorDrawable(cAlt)); pw.isOutsideTouchable = true
+        pw.showAsDropDown(anchor, -dp(120), -(anchor.height + dp(300))); popup = pw
+    }
 
     private fun altOf(c: Char): String? {
         if (lang == "en") { val a = enAlt[c] ?: return null; return if (shift) a.uppercase() else a }
@@ -824,15 +872,14 @@ class RahgirIME : InputMethodService() {
                 addView(titlesView(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
                 addView(chipsScroll(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            val languagePills = listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk", "سنڌي" to "sd",
-                "پښتو" to "ps", "بلوچی" to "bl", "فارسی" to "fa")
             val languageScroll = HorizontalScrollView(this@RahgirIME).apply {
                 isHorizontalScrollBarEnabled = false
                 addView(LinearLayout(this@RahgirIME).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    languagePills.forEach { (n, c) ->
-                        addView(pill(n, lang == c) { lang = c; shift = false; caps = false; page = 0; mode = 0; render() })
+                    (listOf("ur", "en") + selectedExtraLangs).forEach { code ->
+                        addView(pill(languageName(code), lang == code) { lang = code; shift = false; caps = false; page = 0; mode = 0; render() })
                     }
+                    addView(pill("＋ زبان", false) { showLanguagePicker(this@RahgirIME.root) })
                 })
             }
             addView(languageScroll)
@@ -1160,7 +1207,7 @@ class RahgirIME : InputMethodService() {
         val ch = if (shift) c.uppercaseChar() else c
         return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift && !caps) { shift = false; render() } }
     }
-    private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { nq(it, 21f); (it as? KeyButton)?.centerInk = true }
+    private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { if (lang != "hi") nq(it, 21f) else it.textSize = 20f; (it as? KeyButton)?.centerInk = true }
 
     private fun renderKeys() {
         if (lang == "en") {
@@ -1175,6 +1222,8 @@ class RahgirIME : InputMethodService() {
                 "ps" -> psRows
                 "bl" -> blRows
                 "fa" -> faRows
+                "ar" -> arRows
+                "hi" -> hiRows
                 else -> null
             }
             if (localeRows != null) {
@@ -1188,6 +1237,8 @@ class RahgirIME : InputMethodService() {
                         "ps" -> psExtraRows
                         "bl" -> blExtraRows
                         "fa" -> faExtraRows
+                        "ar" -> arExtraRows
+                        "hi" -> hiExtraRows
                         else -> emptyList()
                     }
                     root.addView(row(extraRows[0].map { uletter(it) } + backBtn(1.2f)))
@@ -1232,7 +1283,7 @@ class RahgirIME : InputMethodService() {
                 textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
             } else null,
             btn(comma, 1f, cAlt) { put(comma) },
-            btn(when (lang) { "en" -> "English"; "sk" -> "سرائیکی"; "sd" -> "سنڌي"; "ps" -> "پښتو"; "bl" -> "بلوچی"; "fa" -> "فارسی"; else -> "اردو" }, 3.8f, cAlt) { spaceTap() }.apply {
+            btn(languageName(lang), 3.8f, cAlt) { spaceTap() }.apply {
                 textSize = 10.5f; maxLines = 1; setOnLongClickListener { cycleLang(); true }
             },
             btn(dot, 1f, cAlt) { put(dot) },
