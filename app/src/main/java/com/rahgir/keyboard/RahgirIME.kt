@@ -726,7 +726,7 @@ class RahgirIME : InputMethodService() {
         shell.addView(title)
         val search = android.widget.EditText(this).apply {
             hint = "ملک یا زبان تلاش کریں  ·  Search"
-            textSize = 14f; isSingleLine = true
+            textSize = 14f; setSingleLine(true)
             setTextColor(cFg); setHintTextColor(cFg)
             setPadding(dp(12), dp(9), dp(12), dp(9))
             background = shape(cKey, cStroke, 12)
@@ -742,7 +742,7 @@ class RahgirIME : InputMethodService() {
         val allButton = Button(this).apply {
             text = "تمام زبانیں"; isAllCaps = false; textSize = 11f
             setTextColor(cFg); background = shape(cKey)
-            setOnClickListener { countryCode = null; showCountries = false; search.setText(""); refreshList() }
+            setOnClickListener { countryCode = null; showCountries = false; search.setText(""); refreshList(search.text.toString()) }
         }
         actions.addView(countryButton, LinearLayout.LayoutParams(0, dp(40), 1f))
         actions.addView(allButton, LinearLayout.LayoutParams(0, dp(40), 1f))
