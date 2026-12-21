@@ -1180,7 +1180,7 @@ class RahgirIME : InputMethodService() {
                 } else {
                     root.addView(row("آئۓۃؤأ۔؟؛".map { uletter(it) } + backBtn(1.2f)))
                     root.addView(row(listOf("،", "٪", "ژ", "گ", "ک", "ی", "ہ", "ء").map { uletter(it) }))
-                    root.addView(row(listOf(pg) + listOf("۔", "؟", "!", "؛", ":", """, "'", "_").map { uletter(it) } +
+                    root.addView(row(listOf(pg) + listOf("۔", "؟", "!", "؛", ":", "\"", "'", "_").map { uletter(it) } +
                         btn("اعراب", 1.4f, cAlt) { marksTab = 0; mode = 7; render() }.apply { textSize = 12f }))
                 }
             } else if (page == 0) {
