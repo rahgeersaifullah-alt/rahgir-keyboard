@@ -939,7 +939,7 @@ class RahgirIME : InputMethodService() {
             addView(languageScroll)
         })
         if (expanded) root.addView(toolbar())
-        if (expanded && (clk || cnt)) root.addView(statusRow())
+        if (expanded && (clk || cnt || prefs.getBoolean("weather_on", true))) root.addView(statusRow())
         when (mode) {
             0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
             3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); else -> renderAi()
@@ -1594,7 +1594,7 @@ class RahgirIME : InputMethodService() {
         val d = TextView(this@RahgirIME).apply {
             textSize = 10f; setTextColor(cGold); maxLines = 2; gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            if (!clk) visibility = View.GONE
+            if (!clk && !prefs.getBoolean("weather_on", true)) visibility = View.GONE
             setOnClickListener(open)
         }
         statusCounts = a; statusClock = b; statusDate = d
