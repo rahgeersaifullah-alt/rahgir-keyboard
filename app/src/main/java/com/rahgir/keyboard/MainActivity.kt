@@ -169,7 +169,7 @@ class MainActivity : Activity() {
         }
         val search = EditText(this).apply {
             hint = "ملک یا زبان تلاش کریں / Search country or language"
-            singleLine = true
+            isSingleLine = true
         }
         val back = Button(this).apply { text = "← ممالک / Countries"; isAllCaps = false }
         val list = android.widget.ListView(this)
