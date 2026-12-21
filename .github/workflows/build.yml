@@ -2468,7 +2468,8 @@ jobs:
 
               // ---------- فقرے ----------
               private fun renderPhrases() {
-                  val phraseCats = phraseCategories()\n                  val cats = phraseCats + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
+                  val phraseCats = phraseCategories()
+                  val cats = phraseCats + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
                   if (cat >= cats.size) cat = 0
                   root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, cat + 1) { i ->
                       if (i == 0) { mode = 2; sq = "" } else { cat = i - 1; mode = 1 }
