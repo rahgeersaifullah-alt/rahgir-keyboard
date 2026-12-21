@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private var updStatus: TextView? = null
     private var updInstall: Button? = null
     private var updBrowser: Button? = null
+    private var downloadProgress: android.widget.ProgressBar? = null
     private var autoInstall = false
     private var step1: TextView? = null
     private var step2: TextView? = null
@@ -211,6 +212,15 @@ class MainActivity : Activity() {
             t("نیا ورژن آئے تو یہیں سے انسٹال ہو جاتا ہے؛ کہیں اور جانے کی ضرورت نہیں۔", "When a new version is out, install it right here."))
         updStatus = tv(t("ورژن چیک ہو رہا ہے…", "Checking…"), 14f)
         u.addView(updStatus)
+        downloadProgress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0; visibility = View.GONE
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#138A45"))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#DCE7DF"))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(9)).apply {
+                setMargins(0, dp(8), 0, dp(10))
+            }
+        }
+        u.addView(downloadProgress)
         updInstall = action(u, t("اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں", "Download and install update"), true) { installUpdate() }.apply { visibility = View.GONE }
         updBrowser = action(u, t("براؤزر سے ڈاؤن لوڈ کریں (متبادل)", "Download with browser (alternative)")) {
             updUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
@@ -346,7 +356,7 @@ class MainActivity : Activity() {
                         @Suppress("DEPRECATION") val x = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                         if (x != null) { x.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(x) }
                     }
-                    PackageInstaller.STATUS_SUCCESS -> status(t("اپ ڈیٹ مکمل ہو گیا ✓", "Update installed ✓"))
+                    PackageInstaller.STATUS_SUCCESS -> showInstallSuccess()
                     PackageInstaller.STATUS_FAILURE_ABORTED -> status(t("انسٹال منسوخ کر دیا گیا۔", "Installation cancelled."))
                     else -> {
                         val m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
@@ -431,6 +441,45 @@ class MainActivity : Activity() {
     // ---------- اپ ڈیٹ ----------
     private fun status(m: String) = runOnUiThread { updStatus?.text = m }
 
+    // Show a waving-style Pakistan flag celebration inside Rahgeer after a confirmed successful update.
+    private fun showInstallSuccess() = runOnUiThread {
+        downloadProgress?.visibility = View.GONE
+        status(t("اپ ڈیٹ کامیابی سے مکمل ہو گیا ✓", "Update installed successfully ✓"))
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(22), dp(24), dp(20))
+            background = rounded(Color.WHITE, 22, "#B8D8C3")
+        }
+        val flag = TextView(this).apply {
+            text = "🇵🇰"
+            textSize = 76f
+            gravity = Gravity.CENTER
+            contentDescription = t("پاکستانی پرچم", "Pakistan flag")
+        }
+        panel.addView(flag, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(112)))
+        val heading = TextView(this).apply {
+            text = t("الحمدللہ! اپ ڈیٹ مکمل ہو گئی", "Alhamdulillah! Update complete")
+            textSize = 19f; setTypeface(null, Typeface.BOLD); setTextColor(ACC)
+            gravity = Gravity.CENTER
+        }
+        panel.addView(heading)
+        val detail = TextView(this).apply {
+            text = t("رہگیر کی بورڈ کامیابی سے اپ ڈیٹ ہو گیا ہے۔ پاکستان زندہ باد! 🇵🇰",
+                "Rahgeer Keyboard has been updated successfully. Long live Pakistan! 🇵🇰")
+            textSize = 14f; setTextColor(SUB); gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(8))
+        }
+        panel.addView(detail)
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel).setCancelable(true).create()
+        panel.animate().alpha(1f).setDuration(250).start()
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        flag.animate().translationY(-dp(9).toFloat()).setDuration(650).withEndAction {
+            flag.animate().translationY(0f).setDuration(650).start()
+        }.start()
+    }
+
     private fun installedCode(): Int {
         val pi = packageManager.getPackageInfo(packageName, 0)
         @Suppress("DEPRECATION")
@@ -494,13 +543,33 @@ class MainActivity : Activity() {
             return
         }
         status(t("ڈاؤن لوڈ ہو رہا ہے…", "Downloading…"))
+        runOnUiThread { downloadProgress?.apply { progress = 0; visibility = View.VISIBLE } }
         Thread {
             try {
                 val c = URL(url).openConnection() as HttpURLConnection
                 c.connectTimeout = 20000; c.readTimeout = 60000
                 if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode)
                 val f = File(cacheDir, "update.apk")
-                c.inputStream.use { ins -> f.outputStream().use { ins.copyTo(it) } }
+                val total = c.contentLengthLong
+                c.inputStream.use { ins ->
+                    f.outputStream().use { out ->
+                        val buffer = ByteArray(16 * 1024)
+                        var copied = 0L
+                        while (true) {
+                            val n = ins.read(buffer)
+                            if (n < 0) break
+                            out.write(buffer, 0, n)
+                            copied += n
+                            if (total > 0) {
+                                val pct = ((copied * 100) / total).toInt().coerceIn(0, 100)
+                                runOnUiThread {
+                                    downloadProgress?.progress = pct
+                                    updStatus?.text = t("ڈاؤن لوڈ ہو رہا ہے: $pct٪", "Downloading: $pct%")
+                                }
+                            }
+                        }
+                    }
+                }
                 if (f.length() < 500000) throw Exception(t("فائل چھوٹی ہے: ", "file too small: ") + f.length())
                 if (!sameSigner(f)) {
                     status(t("نئی ایپ کے دستخط پرانی سے مختلف ہیں، اس لیے اس کے اوپر انسٹال نہیں ہو گی۔ پرانی ایپ ایک بار ہٹا کر انسٹال کریں (یا نیچے براؤزر والا بٹن)، پھر اپ ڈیٹ یہیں سے چلیں گے۔",
@@ -508,7 +577,8 @@ class MainActivity : Activity() {
                     runOnUiThread { updBrowser?.visibility = View.VISIBLE }
                     return@Thread
                 }
-                status(t("انسٹالر کھل رہا ہے…", "Opening installer…"))
+                runOnUiThread { downloadProgress?.visibility = View.GONE }
+                status(t("اینڈرائیڈ انسٹالر کھل رہا ہے…", "Opening Android installer…"))
                 val inst = packageManager.packageInstaller
                 val id = inst.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
                 val s = inst.openSession(id)
