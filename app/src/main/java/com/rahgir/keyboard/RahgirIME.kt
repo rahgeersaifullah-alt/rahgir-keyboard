@@ -242,6 +242,11 @@ class RahgirIME : InputMethodService() {
 
     private val ur = listOf("قوعرتےءیہپ", "اسدفگحجکل", "زشچطبنمںھ", "ٹڈڑثذضظغخص")
     private val sarExtra = "ٻڄڳݙڱݨ"
+    // الگ مقامی حروفی قطاریں؛ سندھی، پشتو، بلوچی اور فارسی کے بنیادی/رائج حروف۔
+    private val sdRows = listOf("قوعرتےءيپٻ", "اسدفگھڄچڪک", "زڙشڇٽٺٿڊڏڻ")
+    private val psRows = listOf("قوعرتېۍيپټ", "اسدفګحجکل", "زړښڅځډړڼ")
+    private val blRows = listOf("قوعرتےءیپچ", "اسدفگھژکگ", "زڑشٹڈںھ")
+    private val faRows = listOf("ضصثقفغعهخح", "شسیبلاتنمک", "ظطزرذدپوژ")
     private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
     private val urAlt = mapOf(
@@ -611,7 +616,12 @@ class RahgirIME : InputMethodService() {
         render()
     }
 
-    private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "en"; else -> "ur" }; shift = false; caps = false; page = 0; mode = 0; render() }
+    private val supportedLangs = listOf("ur", "en", "sk", "sd", "ps", "bl", "fa")
+    private fun cycleLang() {
+        val i = supportedLangs.indexOf(lang).let { if (it < 0) 0 else it }
+        lang = supportedLangs[(i + 1) % supportedLangs.size]
+        shift = false; caps = false; page = 0; mode = 0; render()
+    }
     private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
 
     private fun altOf(c: Char): String? {
@@ -809,9 +819,18 @@ class RahgirIME : InputMethodService() {
                 addView(titlesView(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
                 addView(chipsScroll(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk", "سنڌي" to "sd").forEach { (n, c) ->
-                addView(pill(n, lang == c) { lang = c; shift = false; caps = false; page = 0; mode = 0; render() })
+            val languagePills = listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk", "سنڌي" to "sd",
+                "پښتو" to "ps", "بلوچی" to "bl", "فارسی" to "fa")
+            val languageScroll = HorizontalScrollView(this@RahgirIME).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(LinearLayout(this@RahgirIME).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    languagePills.forEach { (n, c) ->
+                        addView(pill(n, lang == c) { lang = c; shift = false; caps = false; page = 0; mode = 0; render() })
+                    }
+                })
             }
+            addView(languageScroll)
         })
         if (expanded) root.addView(toolbar())
         if (expanded && (clk || cnt)) root.addView(statusRow())
@@ -1031,7 +1050,22 @@ class RahgirIME : InputMethodService() {
         }
     }
     private fun phraseCategories(): List<Pair<String, List<String>>> =
-        if (lang == "sd") listOf(
+        if (lang == "ps") listOf(
+            "مبارکي" to listOf("ستاسو د بریا مبارکي وایو، الله دې تل بریالي لره۔", "د واده مبارکي، الله دې ستاسو ژوند له خوښیو ډک کړي۔", "د نوي کور مبارکي، الله دې برکت پکې واچوي۔"),
+            "روغتیا" to listOf("الله دې ژر بشپړه روغتیا درکړي۔", "ستاسو د روغتیا لپاره دعا کوو، الله دې هره ستونزه اسانه کړي۔", "الله دې ناروغي لرې او روغتیا درپه برخه کړي۔"),
+            "مننه" to listOf("ستاسو له مینې او مرستې څخه ډېره مننه۔", "ستاسو مهرباني به هېره نه کړو، الله دې اجر درکړي۔", "ستاسو هڅې او ښه اخلاق د ستاینې وړ دي۔"),
+            "تعزیت" to listOf("إنا لله وإنا إليه راجعون۔ الله دې مرحوم وبخښي او کورنۍ ته صبر ورکړي۔", "په دې غم کې ستاسو شریک یو، الله دې جنت الفردوس ور په برخه کړي۔", "الله دې تاسو او کورنۍ ته حوصله او صبر درکړي۔")
+        ) else if (lang == "bl") listOf(
+            "مبارکباد" to listOf("شما را مبارک باد، اللہ تعالیٰ شما را ہمیشہ کامیاب بداریت۔", "شادی مبارک، اللہ تعالیٰ شما را خوش و آباد بداریت۔", "نوکیں گھر مبارک، اللہ تعالیٰ برکت بدات۔"),
+            "سلامتی" to listOf("اللہ تعالیٰ شما را زوت صحت و تندرستی بدات۔", "شما ءِ صحت ءِ واستا دعا کنان، اللہ ہر تکلیف آسان بکنت۔", "اللہ تعالیٰ شما را شفا کامل بدات۔"),
+            "تشکر" to listOf("شما ءِ محبت و مدد ءَ دِل ءَ تشکر کنان۔", "شما ءِ مہربانی ءَ اللہ بہترین اجر بدات۔", "شما ءِ محنت و نیک اخلاق قابلِ تعریف انت۔"),
+            "تعزیت" to listOf("إنا لله وإنا إليه راجعون۔ اللہ مرحوم ءَ ببخشیت و خاندان ءَ صبر بدات۔", "ما شما ءِ غم ءَ شریک انت۔ اللہ مرحوم ءَ جنت نصیب بکنت۔", "اللہ شما ءَ ہمت و صبر بدات۔")
+        ) else if (lang == "fa") listOf(
+            "تبریک" to listOf("موفقیت شما را صمیمانه تبریک می‌گویم؛ همیشه پیروز و سربلند باشید۔", "پیوندتان مبارک؛ خداوند زندگی‌تان را سرشار از عشق و آرامش کند۔", "خانهٔ نو مبارک؛ امیدوارم پر از خیر و برکت باشد۔"),
+            "سلامتی" to listOf("برای شما آرزوی سلامتی و بهبودی کامل دارم۔", "امیدوارم خداوند هرچه زودتر سلامتی را به شما بازگرداند۔", "از شنیدن بیماری شما ناراحت شدم؛ برایتان شفای عاجل آرزو می‌کنم۔"),
+            "سپاسگزاری" to listOf("از محبت و همراهی صمیمانهٔ شما بسیار سپاسگزارم۔", "از کمک ارزشمند شما ممنونم؛ خداوند به شما پاداش نیک دهد۔", "اخلاق خوب و تلاش شما شایستهٔ قدردانی است۔"),
+            "تسلیت" to listOf("إنا لله وإنا إليه راجعون۔ خداوند آن مرحوم را بیامرزد و به خانواده صبر عطا کند۔", "در این غم خود را شریک شما می‌دانیم؛ یادشان گرامی باد۔", "برای شما و خانواده‌تان صبر و آرامش آرزو می‌کنم۔")
+        ) else if (lang == "sd") listOf(
             "تعزيت" to listOf(
                 "إِنَّا لِلَّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ۔ الله پاڪ مرحوم جي مغفرت فرمائي ۽ وارثن کي صبر عطا فرمائي۔",
                 "توهان جي ڏک ۾ برابر جا شريڪ آهيون۔ الله پاڪ مرحوم کي جنت الفردوس ۾ جاءِ عطا فرمائي۔",
@@ -1131,7 +1165,25 @@ class RahgirIME : InputMethodService() {
                 en[2].map { letter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
         } else {
             val pg = btn("⇆", 1.2f, if (page == 1) cAcc else cAlt, if (page == 1) cAccFg else cFg) { page = 1 - page; render() }.apply { setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
-            if (page == 0) {
+            val localeRows = when (lang) {
+                "sd" -> sdRows
+                "ps" -> psRows
+                "bl" -> blRows
+                "fa" -> faRows
+                else -> null
+            }
+            if (localeRows != null) {
+                if (page == 0) {
+                    root.addView(row(localeRows[0].map { uletter(it) } + backBtn(1.2f)))
+                    root.addView(row(localeRows[1].map { uletter(it) }))
+                    root.addView(row(listOf(pg) + localeRows[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                } else {
+                    root.addView(row("آئۓۃؤأ۔؟؛".map { uletter(it) } + backBtn(1.2f)))
+                    root.addView(row(listOf("،", "٪", "ژ", "گ", "ک", "ی", "ہ", "ء").map { uletter(it) }))
+                    root.addView(row(listOf(pg) + listOf("۔", "؟", "!", "؛", ":", """, "'", "_").map { uletter(it) } +
+                        btn("اعراب", 1.4f, cAlt) { marksTab = 0; mode = 7; render() }.apply { textSize = 12f }))
+                }
+            } else if (page == 0) {
                 if (honor) {
                     val signs = listOf("\uFDFA" to "صلی اللہ علیہ وسلم", "\u0611" to "علیہ السلام", "\u0613" to "رضی اللہ تعالیٰ عنہ",
                         "\u0612" to "رحمۃ اللہ علیہ", "\uFDFB" to "جل جلالہ", "\uFDF2" to "اللہ")
@@ -1168,7 +1220,7 @@ class RahgirIME : InputMethodService() {
                 textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
             } else null,
             btn(comma, 1f, cAlt) { put(comma) },
-            btn("اردو / English / سرائیکی", 3.8f, cAlt) { spaceTap() }.apply {
+            btn(when (lang) { "en" -> "English"; "sk" -> "سرائیکی"; "sd" -> "سنڌي"; "ps" -> "پښتو"; "bl" -> "بلوچی"; "fa" -> "فارسی"; else -> "اردو" }, 3.8f, cAlt) { spaceTap() }.apply {
                 textSize = 10.5f; maxLines = 1; setOnLongClickListener { cycleLang(); true }
             },
             btn(dot, 1f, cAlt) { put(dot) },
