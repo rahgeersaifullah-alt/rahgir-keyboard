@@ -46,6 +46,11 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.location.Location
+import android.location.LocationManager
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -183,6 +188,10 @@ class RahgirIME : InputMethodService() {
     private var calcExpr = ""
     private var lastSpaceAt = 0L
     private var statusDate: TextView? = null
+    private var statusWeather: TextView? = null
+    private var weatherText = "🌡 موسم کا ڈیٹا دستیاب نہیں"
+    private var lastWeatherFetch = 0L
+    private var typingFx = 0
     private var bgBmp: Bitmap? = null
     private var bgStamp = 0L
     private var vibLvl = 1               // 0 بند، 1 ہلکی، 2 درمیانی، 3 تیز
@@ -242,6 +251,7 @@ class RahgirIME : InputMethodService() {
     }
     private var page = 0            // اردو/سرائیکی: 0 مرکزی حروف، 1 باقی حروف
     private var popup: PopupWindow? = null
+    private var fxPopup: PopupWindow? = null
     private var isPw = false
     private var aiBackup: String? = null
     private var aiResult: String? = null
@@ -410,6 +420,7 @@ class RahgirIME : InputMethodService() {
         accent = prefs.getInt("accent", 0)
         nast = prefs.getBoolean("nast", true)
         selectedExtraLangs = prefs.getString("visible_extra_langs", "sk,sd,ps,bl")!!.split(",").filter { it.isNotBlank() && it in listOf("sk","sd","ps","bl","fa","ar","hi") }.distinct().take(4)
+        typingFx = prefs.getInt("typing_fx", 0).coerceIn(0, 4)
         val accs = listOf("#16A34A" to "#15803D", "#3B82F6" to "#1D4ED8", "#A855F7" to "#7E22CE", "#EF4444" to "#B91C1C")
         cBg = p(if (dark) "#0A1220" else "#E8EDF3")
         cKey = p(if (dark) "#1A2437" else "#FFFFFF")
@@ -502,16 +513,50 @@ class RahgirIME : InputMethodService() {
         layoutParams = LinearLayout.LayoutParams(0, dp(kh), w).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
         setOnClickListener {
             feedback(it)
+            showTypingEffect(it)
             onClick()
         }
         if (alts != null) setOnLongClickListener { showAlts(it, alts); true }
         if (flash) setOnTouchListener { v, e ->
             when (e.action) {
-                MotionEvent.ACTION_DOWN -> { v.background = keyShape(cAcc); (v as Button).setTextColor(cAccFg) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.background = keyShape(bg); (v as Button).setTextColor(fg) }
+                MotionEvent.ACTION_DOWN -> {
+                    v.background = keyShape(blend(cAcc, Color.WHITE, 0.18f)); (v as Button).setTextColor(cAccFg)
+                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(65).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.background = keyShape(bg); (v as Button).setTextColor(fg)
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
+                }
             }
             false
         }
+    }
+
+    private fun showTypingEffect(anchor: View) {
+        if (typingFx !in 1..4 || !::root.isInitialized || !anchor.isAttachedToWindow) return
+        val glyph = when (typingFx) { 1 -> "❤️ 💕"; 2 -> "🔥"; 3 -> "✨ ⭐"; else -> "🫧 💫" }
+        try {
+            fxPopup?.dismiss()
+            val label = TextView(this).apply {
+                text = glyph; textSize = 22f; gravity = Gravity.CENTER
+                setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
+            }
+            val win = PopupWindow(label, dp(76), dp(42), false).apply {
+                isClippingEnabled = false
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            }
+            val pos = IntArray(2); anchor.getLocationOnScreen(pos)
+            win.showAtLocation(root, Gravity.TOP or Gravity.LEFT,
+                (pos[0] + anchor.width / 2 - dp(38)).coerceAtLeast(0),
+                (pos[1] - dp(36)).coerceAtLeast(0))
+            fxPopup = win
+            label.alpha = 0.15f; label.scaleX = 0.55f; label.scaleY = 0.55f
+            label.animate().alpha(1f).scaleX(1.15f).scaleY(1.15f).translationY(-dp(22).toFloat())
+                .setDuration(180).withEndAction {
+                    label.animate().alpha(0f).translationY(-dp(42).toFloat()).setDuration(360)
+                        .withEndAction { if (fxPopup === win) fxPopup = null; win.dismiss() }.start()
+                }.start()
+        } catch (e: Exception) {}
     }
 
     private fun row(views: List<View>) = LinearLayout(this).apply {
@@ -852,6 +897,7 @@ class RahgirIME : InputMethodService() {
         popup?.dismiss()
         h.removeCallbacks(titleTick)
         titleView = null; titleCol = null; subBox = null; logoView = null
+        statusWeather = null
         root.removeAllViews()
         root.setBackgroundColor(cBg)
         try {
@@ -1441,6 +1487,62 @@ class RahgirIME : InputMethodService() {
             " عیسوی · " + hijriText(c) + " · " + bikramiText(c)
     }
 
+    private fun seasonName(month: Int): String = when (month) {
+        Calendar.MARCH, Calendar.APRIL -> "بہار"
+        Calendar.MAY, Calendar.JUNE, Calendar.JULY, Calendar.AUGUST -> "گرمی"
+        Calendar.SEPTEMBER, Calendar.OCTOBER, Calendar.NOVEMBER -> "خزاں"
+        else -> "سردی"
+    }
+
+    private fun weatherCondition(code: Int): String = when (code) {
+        0 -> "صاف"; 1, 2 -> "جزوی ابر"; 3 -> "ابر آلود"
+        45, 48 -> "دھند"; in 51..67 -> "بارش"; in 71..77 -> "برف"
+        in 80..82 -> "بارش"; in 85..86 -> "برف"; in 95..99 -> "گرج چمک"
+        else -> "موسم"
+    }
+
+    private fun fetchWeather(force: Boolean = false) {
+        if (!prefs.getBoolean("weather_on", true)) {
+            weatherText = "🌡 موسم بند ہے"; statusWeather?.text = weatherText; return
+        }
+        if (!force && System.currentTimeMillis() - lastWeatherFetch < 30 * 60 * 1000L) return
+        lastWeatherFetch = System.currentTimeMillis()
+        Thread {
+            try {
+                val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                var loc: Location? = null
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    for (provider in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
+                        try {
+                            val candidate = lm.getLastKnownLocation(provider)
+                            if (candidate != null && (loc == null || candidate.time > loc!!.time)) loc = candidate
+                        } catch (e: Exception) {}
+                    }
+                }
+                val latitude = loc?.latitude ?: prefs.getString("weather_lat", null)?.toDoubleOrNull()
+                val longitude = loc?.longitude ?: prefs.getString("weather_lon", null)?.toDoubleOrNull()
+                if (latitude == null || longitude == null) {
+                    h.post { weatherText = "📍 مقام کی اجازت دیں"; statusWeather?.text = weatherText }
+                    return@Thread
+                }
+                val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=temperature_2m,weather_code&timezone=auto")
+                val conn = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET" }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val current = JSONObject(body).getJSONObject("current")
+                val temp = current.getDouble("temperature_2m")
+                val code = current.optInt("weather_code", -1)
+                val cal = Calendar.getInstance()
+                val result = "🌡 ${temp.toInt()}°C · ${weatherCondition(code)} · ${seasonName(cal.get(Calendar.MONTH))}"
+                prefs.edit().putString("weather_lat", latitude.toString()).putString("weather_lon", longitude.toString()).apply()
+                h.post { weatherText = result; statusWeather?.text = result }
+            } catch (e: Exception) {
+                h.post { if (weatherText.contains("دستیاب نہیں")) statusWeather?.text = "🌡 موسم: نیٹ ورک دستیاب نہیں" }
+            }
+        }.start()
+    }
+
     private val clockRun = object : Runnable {
         override fun run() {
             val b = statusClock ?: return
@@ -1453,6 +1555,7 @@ class RahgirIME : InputMethodService() {
     private fun updateStatus() {
         statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
         statusDate?.text = fullDates()
+        statusWeather?.text = weatherText
     }
 
     // پوری تحریر کے کل الفاظ اور حروف (کرسر سے پہلے اور بعد کا سارا متن)
@@ -1490,8 +1593,20 @@ class RahgirIME : InputMethodService() {
         top.addView(a, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         top.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(top)
-        addView(d, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        updateStatus(); updateCount()
+        val dateLine = LinearLayout(this@RahgirIME).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(d, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val weather = TextView(this@RahgirIME).apply {
+                textSize = 10.5f; setTextColor(Color.parseColor("#0F766E")); gravity = Gravity.CENTER
+                setPadding(dp(7), dp(4), dp(7), dp(4))
+                background = GradientDrawable().apply { setColor(Color.parseColor("#D9F5EE")); cornerRadius = dp(10).toFloat(); setStroke(dp(1), Color.parseColor("#8ADBC6")) }
+                setOnClickListener { fetchWeather(true); toast("موسم کی تازہ معلومات حاصل کی جا رہی ہیں") }
+            }
+            statusWeather = weather
+            addView(weather, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), 0, 0, 0) })
+        }
+        addView(dateLine)
+        updateStatus(); updateCount(); fetchWeather()
         h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
     }
 
