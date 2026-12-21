@@ -64,6 +64,12 @@ class MainActivity : Activity() {
     private val GOLD = Color.parseColor("#E8C46A")
 
     private fun t(u: String, e: String) = if (ur) u else e
+    private fun uiTypeface(bold: Boolean = false): Typeface {
+        val base = if (ur) {
+            try { Typeface.createFromAsset(assets, "NotoNastaliqUrdu.ttf") } catch (e: Exception) { Typeface.DEFAULT }
+        } else Typeface.create("sans-serif", Typeface.NORMAL)
+        return Typeface.create(base, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun say(m: String) = runOnUiThread { Toast.makeText(this, m, Toast.LENGTH_LONG).show() }
 
@@ -75,7 +81,7 @@ class MainActivity : Activity() {
 
     private fun tv(text: String, size: Float, bold: Boolean = false, color: Int = INK) = TextView(this).apply {
         this.text = text; textSize = size; setTextColor(color)
-        if (bold) setTypeface(null, Typeface.BOLD)
+        setTypeface(uiTypeface(bold))
         setPadding(0, 0, 0, dp(6))
     }
 
@@ -100,7 +106,7 @@ class MainActivity : Activity() {
             background = if (primary) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(ACC, Color.parseColor("#167B78"))).apply { cornerRadius = dp(15).toFloat() }
                 else rounded(Color.parseColor("#E8F2F2"), 15, "#D5E6E4")
-            setTypeface(typeface, Typeface.BOLD)
+            setTypeface(uiTypeface(true))
             letterSpacing = 0.01f
             elevation = dp(if (primary) 3 else 1).toFloat()
             minHeight = 0; minimumHeight = dp(50)
@@ -179,9 +185,9 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(dp(62), dp(62)).apply { setMargins(dp(2), 0, dp(12), 0) })
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(TextView(this@MainActivity).apply { text = "RAHGEER KEYBOARD"; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(GOLD); letterSpacing = 0.025f })
+                addView(TextView(this@MainActivity).apply { text = "RAHGEER KEYBOARD"; textSize = 18f; setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); setTextColor(GOLD); letterSpacing = 0.025f })
                 addView(TextView(this@MainActivity).apply {
-                    text = t("ہر زبان، ہر لفظ، ہر احساس۔", "Every language, every word, every feeling."); textSize = 12f; setTextColor(Color.parseColor("#C9D6E3"))
+                    text = t("ہر زبان، ہر لفظ، ہر احساس۔", "Every language, every word, every feeling."); textSize = 12f; setTypeface(uiTypeface()); setTextColor(Color.parseColor("#C9D6E3"))
                 })
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(LinearLayout(this@MainActivity).apply {
