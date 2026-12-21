@@ -160,6 +160,74 @@ class MainActivity : Activity() {
 
     private fun idx(n: Int) = (0 until n).toList()
 
+    private fun showSetupLanguagePicker() {
+        var countryCode: String? = null
+        var countryMode = true
+        val dialogView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(8))
+        }
+        val search = EditText(this).apply {
+            hint = "ملک یا زبان تلاش کریں / Search country or language"
+            singleLine = true
+        }
+        val back = Button(this).apply { text = "← ممالک / Countries"; isAllCaps = false }
+        val list = android.widget.ListView(this)
+        dialogView.addView(search)
+        dialogView.addView(back)
+        dialogView.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360)))
+        val entries = ArrayList<Pair<String, String>>()
+        val adapter = android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, ArrayList())
+        list.adapter = adapter
+        fun refresh(query: String = search.text.toString()) {
+            entries.clear(); adapter.clear()
+            if (countryMode) {
+                GlobalLanguageCatalog.countries().filter {
+                    query.isBlank() || it.name.contains(query, true) || it.code.contains(query, true)
+                }.take(250).forEach { entries.add(it.name to it.code); adapter.add("🌍 ${it.name}  ·  ${it.code}") }
+                back.visibility = View.GONE
+            } else {
+                back.visibility = View.VISIBLE
+                GlobalLanguageCatalog.languages(countryCode).filter {
+                    query.isBlank() || it.name.contains(query, true) || it.nativeName.contains(query, true) || it.code.contains(query, true)
+                }.take(300).forEach {
+                    val ready = GlobalLanguageCatalog.supportedKeyboardCode(it.code) != null
+                    val label = "${it.nativeName} · ${it.name}  [${if (ready) "Keyboard ready" else "layout pending"}]"
+                    entries.add(label to it.code); adapter.add(label)
+                }
+            }
+        }
+        back.setOnClickListener { countryCode = null; countryMode = true; search.setText(""); refresh() }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refresh(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("🌐  ملک اور ٹائپنگ زبان منتخب کریں")
+            .setView(dialogView)
+            .setNegativeButton("بند کریں", null)
+            .create()
+        list.setOnItemClickListener { _, _, position, _ ->
+            val entry = entries.getOrNull(position) ?: return@setOnItemClickListener
+            if (countryMode) {
+                countryCode = entry.second; countryMode = false; search.setText("")
+                refresh()
+            } else {
+                val code = GlobalLanguageCatalog.supportedKeyboardCode(entry.second)
+                if (code == null) {
+                    Toast.makeText(this, "اس زبان کا مخصوص کی بورڈ لے آؤٹ ابھی تیار نہیں؛ اسے غلط لے آؤٹ پر نہیں بدلا گیا۔", Toast.LENGTH_LONG).show()
+                } else {
+                    prefs.edit().putString("keyboard_lang", code).apply()
+                    Toast.makeText(this, "ٹائپنگ زبان منتخب ہوگئی: ${entry.first}", Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
+            }
+        }
+        refresh()
+        dialog.show()
+    }
+
     // ---------- بنیادی ----------
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -205,6 +273,14 @@ class MainActivity : Activity() {
                 }
             })
         })
+
+        // عالمی زبان منتخب کریں، پھر کی بورڈ فعال کریں
+        val languageCard = card(t("🌍 اپنی ٹائپنگ زبان منتخب کریں", "🌍 Choose your typing language"),
+            t("پہلے ملک تلاش کریں، پھر اس ملک کی زبان منتخب کریں۔ دستیاب لے آؤٹ ہی فعال ہوگا۔", "Search a country first, then choose a language. Only implemented keyboard layouts can be activated."))
+        val currentKeyboardLang = prefs.getString("keyboard_lang", "ur") ?: "ur"
+        languageCard.addView(tv("منتخب زبان: $currentKeyboardLang", 13f, true, ACC))
+        action(languageCard, t("ملک اور زبان تلاش کریں", "Search country and language"), true) { showSetupLanguagePicker() }
+        col.addView(languageCard)
 
         // ۱) شروع کیسے کریں
         val s = card(t("🚀 شروع کیسے کریں", "🚀 Getting started"),
