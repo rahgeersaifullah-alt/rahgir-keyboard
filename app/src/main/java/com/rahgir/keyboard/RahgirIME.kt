@@ -975,11 +975,13 @@ class RahgirIME : InputMethodService() {
 
     // زبان کے تین چھوٹے بٹن (جگہ کم لیتے ہیں تاکہ نام پورا نظر آئے)
     private fun pill(t: String, on: Boolean, onClick: () -> Unit) = Button(this).apply {
-        text = t; textSize = 11f; isAllCaps = false; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
-        setPadding(dp(5), 0, dp(5), 0)
+        text = t; textSize = 11.5f; isAllCaps = false; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(dp(7), 0, dp(7), 0)
         setTextColor(if (on) cAccFg else cFg)
         background = shape(if (on) cAcc else cKey, if (on) cAcc else cStroke, 16)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply { setMargins(dp(1), 0, dp(1), 0) }
+        elevation = dp(if (on) 2 else 0).toFloat()
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { setMargins(dp(2), 0, dp(2), 0) }
         setOnClickListener { onClick() }
     }
 
