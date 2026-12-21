@@ -726,17 +726,18 @@ class RahgirIME : InputMethodService() {
         shell.addView(title)
         val search = android.widget.EditText(this).apply {
             hint = "ملک یا زبان تلاش کریں  ·  Search"
-            textSize = 14f; singleLine = true
+            textSize = 14f; isSingleLine = true
             setTextColor(cFg); setHintTextColor(cFg)
             setPadding(dp(12), dp(9), dp(12), dp(9))
             background = shape(cKey, cStroke, 12)
         }
         shell.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
+        var refreshList: (String) -> Unit = { }
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val countryButton = Button(this).apply {
             text = "🌐 ممالک"; isAllCaps = false; textSize = 11f
             setTextColor(cFg); background = shape(cKey)
-            setOnClickListener { countryCode = null; showCountries = true; search.setText(""); refreshList() }
+            setOnClickListener { countryCode = null; showCountries = true; search.setText(""); refreshList(search.text.toString()) }
         }
         val allButton = Button(this).apply {
             text = "تمام زبانیں"; isAllCaps = false; textSize = 11f
@@ -773,7 +774,7 @@ class RahgirIME : InputMethodService() {
                 setMargins(0, dp(2), 0, dp(2))
             })
         }
-        fun refreshList(query: String = search.text.toString()) {
+        refreshList = { query ->
             items.removeAllViews()
             if (showCountries) {
                 chosenCountry.text = "تمام ممالک  ·  All countries"
@@ -810,7 +811,7 @@ class RahgirIME : InputMethodService() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshList(s?.toString().orEmpty()) }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        refreshList()
+        refreshList(search.text.toString())
         pw.showAsDropDown(anchor, -dp(250), -(anchor.height + dp(410)))
         popup = pw
     }
