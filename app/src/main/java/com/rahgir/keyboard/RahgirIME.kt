@@ -1396,9 +1396,9 @@ class RahgirIME : InputMethodService() {
             btn("⌨", 1f, cAlt) { requestHideSelf(0) }.apply {
                 setOnLongClickListener { one = (one + 1) % 3; prefs.edit().putInt("one", one).apply(); render(); true }
             },
-            btn(if (actionCode() == 0) "↵" else (actionLabel(actionCode()) ?: "↵"), 1.25f, cAcc, cAccFg) { if (actionCode() == 0) enter() else doAction() }.apply {
+            btn("↵", 1.25f, cAcc, cAccFg) { enter() }.apply {
                 textSize = 17f
-                contentDescription = "Enter / Send"
+                contentDescription = "New line / Enter"
             }
         )))
     }
