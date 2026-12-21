@@ -879,7 +879,7 @@ class RahgirIME : InputMethodService() {
                     (listOf("ur", "en") + selectedExtraLangs).forEach { code ->
                         addView(pill(languageName(code), lang == code) { lang = code; shift = false; caps = false; page = 0; mode = 0; render() })
                     }
-                    addView(pill("＋ زبان", false) { showLanguagePicker(this@RahgirIME.root) })
+                    addView(pill("＋ زبان", false) { showLanguagePicker(root) })
                 })
             }
             addView(languageScroll)
