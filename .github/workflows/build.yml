@@ -1876,7 +1876,7 @@ jobs:
                           addView(titlesView(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
                           addView(chipsScroll(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
                       }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                      listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
+                      listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk", "سنڌي" to "sd").forEach { (n, c) ->
                           addView(pill(n, lang == c) { lang = c; shift = false; caps = false; page = 0; mode = 0; render() })
                       }
                   })
@@ -2080,7 +2080,19 @@ jobs:
                       android.widget.Toast.makeText(this, "شیئر نہیں ہو سکا", android.widget.Toast.LENGTH_SHORT).show()
                   }
               }
-              private fun allPhrases() = Phrases.categories.flatMap { it.second } + mine()
+              private fun phraseCategories(): List<Pair<String, List<String>>> =
+                  if (lang == "sd") listOf(
+                      "تعزيت" to listOf("إِنَّا لِلَّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ۔ الله پاڪ مرحوم جي مغفرت فرمائي ۽ وارثن کي صبر عطا فرمائي۔", "توهان جي ڏک ۾ برابر جا شريڪ آهيون۔ الله پاڪ مرحوم کي جنت الفردوس ۾ جاءِ عطا فرمائي۔", "الله پاڪ اوهان جي خاندان کي هن ڏک جي گهڙي ۾ همت ۽ صبر عطا فرمائي۔"),
+                      "عيادت" to listOf("الله پاڪ اوهان کي جلد مڪمل صحتيابي عطا فرمائي۔", "توهان جي طبيعت ٻڌي ڏک ٿيو، دعا آهي ته رب ڪريم اوهان کي صحت ۽ عافيت ڏئي۔", "الله پاڪ هر تڪليف آسان ڪري ۽ اوهان کي جلد تندرست فرمائي۔"),
+                      "تعريف ۽ ٿورا" to listOf("اوهان جي محبت، خلوص ۽ سهڪار لاءِ دل جي گهراين سان مهرباني۔", "اوهان جو اخلاق ۽ محنت واقعي ساراهه جوڳو آهي۔", "الله پاڪ اوهان کي هن نيڪي جو بهترين اجر عطا فرمائي۔"),
+                      "شادي جون مبارڪون" to listOf("نئين جوڙي کي شادي جون لک لک مبارڪون، الله پاڪ سندن زندگي خوشين سان ڀري۔", "الله پاڪ هن رشتي ۾ محبت، سڪون ۽ برڪت عطا فرمائي۔", "ٻنهي خاندانن کي هن خوشي جي موقعي تي دل جي گهراين سان مبارڪون۔"),
+                      "حج ۽ عمرو" to listOf("حج ۽ عمري جي سعادت حاصل ڪرڻ تي لک لک مبارڪون۔", "الله پاڪ اوهان جو حج ۽ عبادتون قبول فرمائي۔", "حرمين شريفين جي حاضري نصيب ٿيڻ تي مبارڪون، دعائن ۾ ياد رکجو۔"),
+                      "ڪاروبار ۽ روزگار" to listOf("الله پاڪ اوهان جي ڪاروبار ۾ حلال رزق ۽ برڪت عطا فرمائي۔", "اوهان جي محنت ۽ ڪاروباري ڪاميابي لاءِ نيڪ تمنائون۔", "الله پاڪ روزگار جا نوان ۽ آسان رستا کولي۔"),
+                      "همت ۽ حوصلو" to listOf("همت نه هاريو، الله جي رحمت کان ڪڏهن به مايوس نه ٿيو۔", "ڏکيا وقت به گذري ويندا آهن، صبر ۽ حوصلو رکو۔", "الله پاڪ اوهان لاءِ آسانيون ۽ ڪاميابيون پيدا فرمائي۔"),
+                      "دعوتون ۽ تقريبون" to listOf("اوهان جي آمد اسان لاءِ عزت ۽ خوشي جو سبب ٿيندي۔", "هن خوبصورت تقريب ۾ شرڪت جي دعوت قبول ڪرڻ لاءِ مهرباني۔", "الله پاڪ اوهان جي پروگرام کي ڪامياب ۽ بابرڪت فرمائي۔")
+                  ) else Phrases.categories
+
+              private fun allPhrases() = phraseCategories().flatMap { it.second } + mine()
 
               // ---------- حروف ----------
               private fun letter(c: Char): Button {
@@ -2456,14 +2468,14 @@ jobs:
 
               // ---------- فقرے ----------
               private fun renderPhrases() {
-                  val cats = Phrases.categories + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
+                  val phraseCats = phraseCategories()\n                  val cats = phraseCats + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
                   if (cat >= cats.size) cat = 0
                   root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, cat + 1) { i ->
                       if (i == 0) { mode = 2; sq = "" } else { cat = i - 1; mode = 1 }
                       render()
                   })
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  val favIndex = Phrases.categories.size
+                  val favIndex = phraseCats.size
                   val isFav = cat == favIndex
                   val isMine = cat == cats.size - 1
                   val visiblePhrases = cats[cat].second
