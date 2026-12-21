@@ -424,7 +424,8 @@ class RahgirIME : InputMethodService() {
         one = prefs.getInt("one", 0)
         accent = prefs.getInt("accent", 0)
         nast = prefs.getBoolean("nast", true)
-        selectedExtraLangs = prefs.getString("visible_extra_langs", "sk,sd,ps,bl")!!.split(",").filter { it.isNotBlank() && it in listOf("sk","sd","ps","bl","fa","ar","hi") }.distinct().take(4)
+        lang = prefs.getString("keyboard_lang", lang) ?: lang
+        if (lang !in listOf("ur", "en", "sk", "sd", "ps", "bl", "fa", "ar", "hi")) lang = "ur"
         typingFx = prefs.getInt("typing_fx", 0).coerceIn(0, 4)
         val accs = listOf("#16A34A" to "#15803D", "#3B82F6" to "#1D4ED8", "#A855F7" to "#7E22CE", "#EF4444" to "#B91C1C")
         cBg = p(if (dark) "#0A1220" else "#E8EDF3")
@@ -710,29 +711,108 @@ class RahgirIME : InputMethodService() {
 
     private fun showLanguagePicker(anchor: View) {
         popup?.dismiss()
-        val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)) }
-        val pw = PopupWindow(scroll, dp(196), dp(320), true)
-        list.addView(TextView(this).apply {
-            text = "مزید زبانیں  ·  More languages"; textSize = 12f; setTextColor(cGold)
-            gravity = Gravity.CENTER; setPadding(dp(6), dp(6), dp(6), dp(10))
-        })
-        listOf("sd","ps","bl","fa","ar","hi").forEach { code ->
-            val chosen = lang == code
-            list.addView(Button(this).apply {
-                text = (if (chosen) "✓  " else "＋  ") + languageName(code)
-                textSize = 14f; isAllCaps = false; setTextColor(if (chosen) cFg else cAcc)
-                background = shape(if (chosen) cAcc else cKey)
-                minHeight = dp(44); minimumHeight = dp(44); setPadding(dp(12), 0, dp(12), 0)
-                setOnClickListener {
-                    lang = code; shift = false; caps = false; page = 0; mode = 0
-                    pw.dismiss(); render()
-                }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { setMargins(0, dp(3), 0, dp(3)) })
+        var countryCode: String? = null
+        var showCountries = true
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(cAlt)
         }
-        scroll.addView(list); pw.setBackgroundDrawable(ColorDrawable(cAlt)); pw.isOutsideTouchable = true
-        pw.elevation = dp(12).toFloat()
-        pw.showAsDropDown(anchor, -dp(132), -(anchor.height + dp(320))); popup = pw
+        val title = TextView(this).apply {
+            text = "🌍  ملک اور زبان منتخب کریں"
+            textSize = 15f; setTextColor(cGold); gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(10))
+        }
+        shell.addView(title)
+        val search = android.widget.EditText(this).apply {
+            hint = "ملک یا زبان تلاش کریں  ·  Search"
+            textSize = 14f; singleLine = true
+            setTextColor(cFg); setHintTextColor(cFg)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = shape(cKey, cStroke, 12)
+        }
+        shell.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val countryButton = Button(this).apply {
+            text = "🌐 ممالک"; isAllCaps = false; textSize = 11f
+            setTextColor(cFg); background = shape(cKey)
+            setOnClickListener { countryCode = null; showCountries = true; search.setText(""); refreshList() }
+        }
+        val allButton = Button(this).apply {
+            text = "تمام زبانیں"; isAllCaps = false; textSize = 11f
+            setTextColor(cFg); background = shape(cKey)
+            setOnClickListener { countryCode = null; showCountries = false; search.setText(""); refreshList() }
+        }
+        actions.addView(countryButton, LinearLayout.LayoutParams(0, dp(40), 1f))
+        actions.addView(allButton, LinearLayout.LayoutParams(0, dp(40), 1f))
+        shell.addView(actions)
+        val chosenCountry = TextView(this).apply {
+            textSize = 12f; setTextColor(cGold); setPadding(dp(4), dp(5), dp(4), dp(5))
+        }
+        shell.addView(chosenCountry)
+        val scroll = ScrollView(this)
+        val items = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(items)
+        shell.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(260)))
+        val pw = PopupWindow(shell, dp(300), dp(410), true)
+        pw.setBackgroundDrawable(ColorDrawable(cAlt))
+        pw.isOutsideTouchable = true
+        pw.elevation = dp(14).toFloat()
+
+        fun addItem(label: String, detail: String = "", enabled: Boolean = true, click: () -> Unit) {
+            items.addView(Button(this).apply {
+                text = if (detail.isBlank()) label else "$label\n$detail"
+                textSize = 13f; isAllCaps = false; gravity = Gravity.CENTER_VERTICAL
+                setTextColor(if (enabled) cFg else Color.GRAY)
+                background = shape(cKey, cStroke, 10)
+                alpha = if (enabled) 1f else 0.65f
+                minHeight = dp(46); setPadding(dp(12), dp(5), dp(12), dp(5))
+                isEnabled = enabled
+                setOnClickListener { click() }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, dp(2), 0, dp(2))
+            })
+        }
+        fun refreshList(query: String = search.text.toString()) {
+            items.removeAllViews()
+            if (showCountries) {
+                chosenCountry.text = "تمام ممالک  ·  All countries"
+                GlobalLanguageCatalog.countries().filter {
+                    query.isBlank() || it.name.contains(query, true) || it.code.contains(query, true)
+                }.take(250).forEach { country ->
+                    addItem("🇺🇳  ${country.name}", country.code) {
+                        countryCode = country.code; showCountries = false
+                        search.setText(""); chosenCountry.text = "ملک: ${country.name}  ·  منتخب زبان"
+                        refreshList()
+                    }
+                }
+            } else {
+                val cc = countryCode
+                chosenCountry.text = if (cc == null) "تمام دستیاب زبانیں  ·  All languages"
+                    else "ملک: ${GlobalLanguageCatalog.countryName(cc)}"
+                GlobalLanguageCatalog.languages(cc).filter {
+                    query.isBlank() || it.name.contains(query, true) || it.nativeName.contains(query, true) || it.code.contains(query, true)
+                }.take(300).forEach { item ->
+                    val keyboardCode = GlobalLanguageCatalog.supportedKeyboardCode(item.code)
+                    val supported = keyboardCode != null
+                    val status = if (supported) "کی بورڈ دستیاب ✓" else "لے آؤٹ ابھی شامل نہیں"
+                    addItem("${item.nativeName}  ·  ${item.name}", "${item.code}  •  $status", supported) {
+                        lang = keyboardCode!!
+                        prefs.edit().putString("keyboard_lang", lang).apply()
+                        shift = false; caps = false; page = 0; mode = 0
+                        pw.dismiss(); render()
+                    }
+                }
+            }
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshList(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        refreshList()
+        pw.showAsDropDown(anchor, -dp(250), -(anchor.height + dp(410)))
+        popup = pw
     }
 
     private fun altOf(c: Char): String? {
@@ -936,9 +1016,9 @@ class RahgirIME : InputMethodService() {
                 addView(LinearLayout(this@RahgirIME).apply {
                     orientation = LinearLayout.HORIZONTAL
                     listOf("ur", "en", "sk").forEach { code ->
-                        addView(pill(languageName(code), lang == code) { lang = code; shift = false; caps = false; page = 0; mode = 0; render() })
+                        addView(pill(languageName(code), lang == code) { lang = code; prefs.edit().putString("keyboard_lang", lang).apply(); shift = false; caps = false; page = 0; mode = 0; render() })
                     }
-                    addView(pill("＋", false) { showLanguagePicker(root) })
+                    addView(pill("🌍", false) { showLanguagePicker(root) })
                 })
             }
             addView(languageScroll)
