@@ -711,27 +711,28 @@ class RahgirIME : InputMethodService() {
     private fun showLanguagePicker(anchor: View) {
         popup?.dismiss()
         val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
-        val pw = PopupWindow(scroll, dp(190), dp(300), true)
-        listOf("sk","sd","ps","bl","fa","ar","hi").forEach { code ->
-            val chosen = code in selectedExtraLangs
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        val pw = PopupWindow(scroll, dp(196), dp(320), true)
+        list.addView(TextView(this).apply {
+            text = "مزید زبانیں  ·  More languages"; textSize = 12f; setTextColor(cGold)
+            gravity = Gravity.CENTER; setPadding(dp(6), dp(6), dp(6), dp(10))
+        })
+        listOf("sd","ps","bl","fa","ar","hi").forEach { code ->
+            val chosen = lang == code
             list.addView(Button(this).apply {
-                text = (if (chosen) "✓  " else "+  ") + languageName(code)
-                textSize = 14f; isAllCaps = false; setTextColor(cFg); background = shape(if (chosen) cAcc else cKey)
-                minHeight = dp(42); minimumHeight = dp(42); setPadding(dp(10), 0, dp(10), 0)
+                text = (if (chosen) "✓  " else "＋  ") + languageName(code)
+                textSize = 14f; isAllCaps = false; setTextColor(if (chosen) cFg else cAcc)
+                background = shape(if (chosen) cAcc else cKey)
+                minHeight = dp(44); minimumHeight = dp(44); setPadding(dp(12), 0, dp(12), 0)
                 setOnClickListener {
-                    val next = selectedExtraLangs.toMutableList()
-                    if (code in next) next.remove(code)
-                    else if (next.size < 4) next.add(code)
-                    else { toast("زیادہ سے زیادہ چار اضافی زبانیں منتخب ہو سکتی ہیں"); return@setOnClickListener }
-                    selectedExtraLangs = next
-                    prefs.edit().putString("visible_extra_langs", next.joinToString(",")).apply()
+                    lang = code; shift = false; caps = false; page = 0; mode = 0
                     pw.dismiss(); render()
                 }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { setMargins(0, dp(2), 0, dp(2)) })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { setMargins(0, dp(3), 0, dp(3)) })
         }
         scroll.addView(list); pw.setBackgroundDrawable(ColorDrawable(cAlt)); pw.isOutsideTouchable = true
-        pw.showAsDropDown(anchor, -dp(120), -(anchor.height + dp(300))); popup = pw
+        pw.elevation = dp(12).toFloat()
+        pw.showAsDropDown(anchor, -dp(132), -(anchor.height + dp(320))); popup = pw
     }
 
     private fun altOf(c: Char): String? {
@@ -921,7 +922,7 @@ class RahgirIME : InputMethodService() {
         } catch (e: Exception) {}
         val extra = if (one == 0) 0 else (resources.displayMetrics.widthPixels * 0.2f).toInt()
         root.setPadding(dp(4) + (if (one == 2) extra else 0), dp(4), dp(4) + (if (one == 1) extra else 0), dp(4))
-        // اوپر کی پٹی: لوگو + (بدلتا نام یا لفظ تجاویز) + اردو / English / سرائیکی کے تین بٹن
+        // اوپر کی پٹی: لوگو + عنوان + تین مستقل زبانیں؛ باقی زبانیں الگ مینو میں
         root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -934,10 +935,10 @@ class RahgirIME : InputMethodService() {
                 isHorizontalScrollBarEnabled = false
                 addView(LinearLayout(this@RahgirIME).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    (listOf("ur", "en") + selectedExtraLangs).forEach { code ->
+                    listOf("ur", "en", "sk").forEach { code ->
                         addView(pill(languageName(code), lang == code) { lang = code; shift = false; caps = false; page = 0; mode = 0; render() })
                     }
-                    addView(pill("＋ زبان", false) { showLanguagePicker(root) })
+                    addView(pill("＋", false) { showLanguagePicker(root) })
                 })
             }
             addView(languageScroll)
@@ -1632,16 +1633,17 @@ class RahgirIME : InputMethodService() {
             }
             statusWeather = weather
             addView(weather, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), 0, 0, 0) })
+            val areaLine = TextView(this@RahgirIME).apply {
+                textSize = 8.5f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                maxWidth = dp(92); gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setTextColor(Color.parseColor("#64748B")); setPadding(dp(6), dp(4), dp(6), dp(4))
+                background = GradientDrawable().apply { setColor(Color.parseColor("#EEF2F6")); cornerRadius = dp(9).toFloat(); setStroke(dp(1), Color.parseColor("#D7E0E8")) }
+                setOnClickListener { fetchWeather(true); toast("مقام اور موسم کی تازہ معلومات حاصل کی جا رہی ہیں") }
+            }
+            statusArea = areaLine
+            addView(areaLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), 0, 0, 0) })
         }
         addView(dateLine)
-        val areaLine = TextView(this@RahgirIME).apply {
-            textSize = 9.5f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setTextColor(Color.parseColor("#64748B")); setPadding(dp(4), dp(2), dp(4), dp(2))
-            setOnClickListener { fetchWeather(true); toast("مقام اور موسم کی تازہ معلومات حاصل کی جا رہی ہیں") }
-        }
-        statusArea = areaLine
-        addView(areaLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         updateStatus(); updateCount(); fetchWeather()
         h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
     }
