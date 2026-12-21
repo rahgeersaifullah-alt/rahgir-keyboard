@@ -209,8 +209,6 @@ class MainActivity : Activity() {
             max = 100; progress = 0
             progressTintList = android.content.res.ColorStateList.valueOf(ACC)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E4ECEF"))
-            progressDrawable = android.graphics.drawable.ClipDrawable(
-                GradientDrawable().apply { setColor(ACC); cornerRadius = dp(8).toFloat() }, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply { setMargins(0, dp(2), 0, dp(12)) }
         }
         s.addView(setupProgress)
