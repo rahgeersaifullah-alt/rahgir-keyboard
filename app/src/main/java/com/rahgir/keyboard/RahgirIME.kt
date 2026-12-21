@@ -1014,28 +1014,6 @@ class RahgirIME : InputMethodService() {
             0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
             3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); else -> renderAi()
         }
-        // چھوٹا مستقل ایکشن بٹن: ایپ کے Send/Search/Done عمل کے مطابق علامت، دائیں کنارے پر۔
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            val symbol = actionLabel(actionCode()) ?: "↵"
-            addView(btn(symbol, 1f, cAcc, cAccFg) { doAction() }.apply {
-                textSize = 19f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                contentDescription = when (actionCode()) {
-                    EditorInfo.IME_ACTION_SEND -> "Send"
-                    EditorInfo.IME_ACTION_SEARCH -> "Search"
-                    EditorInfo.IME_ACTION_GO -> "Go"
-                    EditorInfo.IME_ACTION_NEXT -> "Next"
-                    EditorInfo.IME_ACTION_DONE -> "Done"
-                    else -> "Enter"
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(42), dp(36)).apply {
-                    setMargins(dp(2), dp(2), dp(2), dp(2))
-                }
-            })
-        })
     }
 
     // زبان کے تین چھوٹے بٹن (جگہ کم لیتے ہیں تاکہ نام پورا نظر آئے)
@@ -1340,7 +1318,7 @@ class RahgirIME : InputMethodService() {
             root.addView(row(en[0].map { letter(it) } + backBtn(1.4f)))
             root.addView(row(en[1].map { letter(it) }))
             root.addView(row(listOf(btn(if (caps) "⇪" else "⇧", 1.4f, if (caps) cGold else if (shift) cAcc else cAlt, if (caps) cBg else if (shift) cAccFg else cFg) { shiftTap() }) +
-                en[2].map { letter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                en[2].map { letter(it) }))
         } else {
             val pg = btn("⇆", 1.2f, if (page == 1) cAcc else cAlt, if (page == 1) cAccFg else cFg) { page = 1 - page; render() }.apply { setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
             val localeRows = when (lang) {
@@ -1356,7 +1334,7 @@ class RahgirIME : InputMethodService() {
                 if (page == 0) {
                     root.addView(row(localeRows[0].map { uletter(it) } + backBtn(1.2f)))
                     root.addView(row(localeRows[1].map { uletter(it) }))
-                    root.addView(row(listOf(pg) + localeRows[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                    root.addView(row(listOf(pg) + localeRows[2].map { uletter(it) }))
                 } else {
                     val extraRows = when (lang) {
                         "sd" -> sdExtraRows
@@ -1384,7 +1362,7 @@ class RahgirIME : InputMethodService() {
                 }
                 root.addView(row(ur[0].map { uletter(it) } + backBtn(1.2f)))
                 root.addView(row(ur[1].map { uletter(it) }))
-                root.addView(row(listOf(pg) + ur[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                root.addView(row(listOf(pg) + ur[2].map { uletter(it) }))
                 if (lang == "sk") root.addView(row(sarExtra.map { c ->
                     btn("$c", 1f, cKey, cSar) { put("$c") }.apply {
                         nq(this, 17f); (this as? KeyButton)?.centerInk = true
@@ -1418,7 +1396,7 @@ class RahgirIME : InputMethodService() {
             btn("⌨", 1f, cAlt) { requestHideSelf(0) }.apply {
                 setOnLongClickListener { one = (one + 1) % 3; prefs.edit().putInt("one", one).apply(); render(); true }
             },
-            btn(if (actionCode() == 0) "↵" else (actionLabel(actionCode()) ?: "↵"), 1.25f, cAcc, cAccFg) { doAction() }.apply {
+            btn(if (actionCode() == 0) "↵" else (actionLabel(actionCode()) ?: "↵"), 1.25f, cAcc, cAccFg) { if (actionCode() == 0) enter() else doAction() }.apply {
                 textSize = 17f
                 contentDescription = "Enter / Send"
             }
