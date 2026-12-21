@@ -16,6 +16,15 @@ Use this checklist for every release. A successful GitHub Actions build confirms
 - [ ] Open the plus-language picker, select Sindhi/Pashto/Balochi/Persian/Arabic/Hindi, and verify it closes and activates the selected layout.
 - [ ] Confirm the location label is a compact chip beside date/weather rather than a full-width row.
 
+## Global country/language picker checks
+- [ ] Search for Pakistan and verify its regional language list includes Urdu, Saraiki, Punjabi, Sindhi, Pashto, Balochi, Brahui, Kashmiri, Hindko, Khowar, Shina, Balti, Wakhi and Burushaski.
+- [ ] Search for India and verify its scheduled languages are available in the country-filtered catalog.
+- [ ] Search countries by localized name and ISO country code.
+- [ ] Search all languages by English name, native name, or language code.
+- [ ] Verify a supported layout (Urdu, English, Saraiki, Sindhi, Pashto, Balochi, Persian, Arabic, Hindi) activates and remains selected after reopening the keyboard.
+- [ ] Verify catalog-only entries are clearly marked as awaiting a dedicated layout and cannot silently switch to an unrelated keyboard.
+- [ ] Confirm country/language picker does not change the three pinned language shortcuts or existing keyboard preferences.
+
 ## Manual device checks required
 - [ ] Install the APK over the previous version and confirm existing preferences remain.
 - [ ] Enable Rahgeer Keyboard in Android input-method settings and select it in a text field.
