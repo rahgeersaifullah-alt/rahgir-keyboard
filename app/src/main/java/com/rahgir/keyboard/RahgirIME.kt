@@ -1402,20 +1402,25 @@ class RahgirIME : InputMethodService() {
         val comma = if (lang == "en") "," else "،"
         val dot = if (lang == "en") "." else "۔"
         root.addView(row(listOfNotNull(
-            btn("123", 1.4f, cAlt) { mode = 5; render() }.apply { textSize = 14f },
-            btn("😊", 1f, cAlt) { mode = 3; render() },
+            btn("123", 1.35f, cAlt) { mode = 5; render() }.apply { textSize = 14f },
             btn("📋", 1f, cAlt) { pasteNewest() }.apply { setOnLongClickListener { mode = 4; render(); true } },
             if (lang != "en") btn("\uFDFA", 1f, cAlt, cGold) { put("\uFDFA") }.apply {
                 textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
             } else null,
             btn(comma, 1f, cAlt) { put(comma) },
-            btn(languageName(lang), 3.8f, cAlt) { spaceTap() }.apply {
+            btn(languageName(lang), 3.5f, cAlt) { spaceTap() }.apply {
                 textSize = 10.5f; maxLines = 1; setOnLongClickListener { cycleLang(); true }
             },
-            btn(dot, 1f, cAlt) { put(dot) },
-            btn(if (listening) "⏹" else "🎤", 1f, if (listening) cAcc else cAlt, if (listening) cAccFg else cFg) { startVoice() },
+            btn(dot, 1f, cAlt) { put(dot) }.apply {
+                setOnLongClickListener { mode = 3; emojiSel = 1; render(); true }
+                contentDescription = "ایموجی کے لیے دیر تک دبائیں"
+            },
             btn("⌨", 1f, cAlt) { requestHideSelf(0) }.apply {
                 setOnLongClickListener { one = (one + 1) % 3; prefs.edit().putInt("one", one).apply(); render(); true }
+            },
+            btn(if (actionCode() == 0) "↵" else (actionLabel(actionCode()) ?: "↵"), 1.25f, cAcc, cAccFg) { doAction() }.apply {
+                textSize = 17f
+                contentDescription = "Enter / Send"
             }
         )))
     }
