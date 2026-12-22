@@ -29,26 +29,30 @@ object LanguageKeyboardLayouts {
     private const val LATIN_3 = "zxcvbnm"
     private const val IPA = "ɑɐɒæɓʙβɔɕçɗɖðəɘɚɛɜɞɟɠɡɢɣɤɥɦɧɨɪʝɭɬɮɯɰɱɲɳŋɴɵɸɹɺɻɽɾɿʀʁʂʃʄʈʉʊʋⱱʌʍχʎʏʐʑʒʔʕʡʢ"
     private const val ARABIC_MARKS = "ًٌٍَُِّْٰٖٜٟٓٔٗ٘ٙٚٛٝٞ"
+    private fun phoneticRows(extra: String = ""): List<String> {
+        val chunks = (IPA + ARABIC_MARKS + extra).chunked(12)
+        return (0 until 9).map { chunks.getOrElse(it) { "" } }
+    }
 
     private fun arabic(code: String, name: String, extra: String, provisional: Boolean = false) = Profile(
         code, name, if (provisional) "عربی بنیاد + مقامی/صوتی اضافے (عبوری)" else "عربی/فارسی رسم الخط",
         listOf(ARABIC_BASE_1, ARABIC_BASE_2, ARABIC_BASE_3),
         listOf((ARABIC_BASE_4 + extra).take(12), (ARABIC_BASE_4 + extra).drop(12).take(12), (ARABIC_BASE_4 + extra).drop(24)),
-        listOf(IPA.take(12), IPA.drop(12).take(12), IPA.drop(24) + ARABIC_MARKS), true, provisional
+        phoneticRows(), true, provisional
     )
 
     private fun latin(code: String, name: String, provisional: Boolean = true) = Profile(
         code, name, "Latin + IPA صوتی حروف (عبوری)",
         listOf(LATIN_1, LATIN_2, LATIN_3),
-        listOf(IPA.take(12), IPA.drop(12).take(12), IPA.drop(24)),
-        listOf("áàâäãåāăąǎæǽɓčćĉċçďđéèêëēĕėęěɡǧğģíìîïīĭįı", "ĺľłńňñóòôöõōŏőøœŕřśšşťţŧúùûüūŭůűųýÿžźż", "ɐɒʌɜɞɘɚɝɤɯɨʉʊʋʍʎʏʑʒʔʕʡʢ"),
+        listOf("áàâäãåāăąǎæǽɓčćċçďđ", "éèêëēĕėęěɡǧğģíìîïī", "ĭįıĺľłńňñóòôöõōŏőøœ"),
+        phoneticRows("ŕřśšşťţŧúùûüūŭůűųýÿžźżɐɒʌʑʒʔʕʡʢ"),
         false, provisional
     )
 
     private val profiles: Map<String, Profile> = listOf(
         // FLI's 32-language northern Pakistan target list; established scripts
         // are used where documented, and provisional profiles are explicit.
-        Profile("bft", "Balti", "عربی/فارسی؛ تبتی متبادل", listOf(ARABIC_BASE_1, ARABIC_BASE_2, ARABIC_BASE_3), listOf("ڃڇݜڗژݜཀཁགངཅཆ", "ཇཉཏཐདནཔཕབམ", "ཙཚཛཝཞཟའཡརལཤསཧཨ"), listOf("ིེོུགྲགླགས", IPA.take(12), IPA.drop(12).take(12)), false, false),
+        Profile("bft", "Balti", "عربی/فارسی؛ تبتی متبادل", listOf(ARABIC_BASE_1, ARABIC_BASE_2, ARABIC_BASE_3), listOf("ڃڇݜڗژݜཀཁགངཅཆ", "ཇཉཏཐདནཔཕབམ", "ཙཚཛཝཞཟའཡརལཤསཧཨ"), phoneticRows("ིེོུགྲགླགས"), false, false),
         arabic("btv", "Bateri", "ټډړږښګڼېۍݜݯݮݱݰ", true),
         latin("bkk", "Brokskat"),
         arabic("bsk", "Burushaski", "ڎڞݣݳݴݵݶݷݸݹݺݻݼݽ", false),
