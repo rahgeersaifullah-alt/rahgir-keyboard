@@ -24,8 +24,8 @@ jobs:
           gradle-version: 8.7
       - name: Restore app assets
         run: |
-          test -s app/src/main/res/drawable/rahgeer_keyboard_logo.b64
-          base64 -d app/src/main/res/drawable/rahgeer_keyboard_logo.b64 > app/src/main/res/drawable/rahgeer_keyboard_logo.png
+          test -s .github/assets/rahgeer_keyboard_logo.b64
+          base64 -d .github/assets/rahgeer_keyboard_logo.b64 > app/src/main/res/drawable/rahgeer_keyboard_logo.png
           mkdir -p app/src/main/assets
           curl -fL --retry 3 --retry-delay 2 "https://github.com/google/fonts/raw/main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o app/src/main/assets/NotoNastaliqUrdu.ttf
           test -s app/src/main/res/drawable/rahgeer_keyboard_logo.png
