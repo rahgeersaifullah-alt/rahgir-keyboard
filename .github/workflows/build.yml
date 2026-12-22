@@ -2371,11 +2371,10 @@ jobs:
                   val dot = if (lang == "en") "." else "۔"
                   root.addView(row(listOfNotNull(
                       btn("123", 1.4f, cAlt) { mode = 5; render() }.apply { textSize = 14f },
-                      btn("😊", 1f, cAlt) { mode = 3; render() },
-                      btn(if (actionCode() == EditorInfo.IME_ACTION_SEND) "بھیجیں\nSEND" else actionLabel(actionCode()) ?: "ENTER\n↵",
-                           1f, Color.rgb(190, 35, 45), Color.WHITE) { doAction() }.apply {
-                           textSize = 10.5f; maxLines = 2; includeFontPadding = false
-                       },
+                      btn(if (actionCode() == EditorInfo.IME_ACTION_SEND) "➤ SEND" else actionLabel(actionCode()) ?: "➤ SEND",
+                           1.35f, Color.rgb(190, 35, 45), Color.WHITE) { doAction() }.apply {
+                           textSize = 12f; maxLines = 1; includeFontPadding = false
+                        },
                       if (lang != "en") btn("\uFDFA", 1f, cAlt, cGold) { put("\uFDFA") }.apply {
                           textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
                       } else null,
@@ -2600,10 +2599,7 @@ jobs:
                }
 
                private fun updateStatus() {
-                   val season = if (prefs.getBoolean("show_season", true)) " · موسم: " + seasonText() else ""
-                   fetchWeatherIfNeeded()
-                   val weather = if (prefs.getBoolean("show_weather", false)) weatherDisplay else ""
-                   statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1] + season + weather
+                   statusClock?.text = daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1] + "   ·   🕐 " + clockText()
                   statusDate?.text = fullDates()
                   calendarTicker?.apply {
                        text = "✦ " + extraCalendars.firstOrNull { it.first == selectedExtraCalendar() }?.second.orEmpty() +
@@ -2615,13 +2611,15 @@ jobs:
               // پوری تحریر کے کل الفاظ اور حروف (کرسر سے پہلے اور بعد کا سارا متن)
               private fun updateCount() {
                   val badge = countBadge
-                  if (!cnt || isPw) { badge?.visibility = View.GONE; statusCounts?.text = ""; return }
-                  val ic = currentInputConnection ?: return
-                  val all = ic.getTextBeforeCursor(50000, 0)?.toString().orEmpty() + ic.getTextAfterCursor(50000, 0)?.toString().orEmpty()
-                  val words = all.split(Regex("\\s+")).count { it.isNotEmpty() }
-                  badge?.visibility = View.GONE
-                  val paragraphs = all.split(Regex("\\n+")).count { it.isNotBlank() }
-                   statusCounts?.text = "الفاظ: " + words + " · حروف: " + all.length + " · پیرا: " + paragraphs
+                  if (isPw) { badge?.visibility = View.GONE; statusCounts?.text = ""; return }
+                    val ic = currentInputConnection
+                    val all = ic?.getTextBeforeCursor(50000, 0)?.toString().orEmpty() + ic?.getTextAfterCursor(50000, 0)?.toString().orEmpty()
+                    val words = all.split(Regex("\\s+")).count { it.isNotEmpty() }
+                    badge?.visibility = View.GONE
+                    val paragraphs = all.split(Regex("\\n+")).count { it.isNotBlank() }
+                    val countText = if (cnt) "الفاظ: " + words + " · حروف: " + all.length + " · پیرا: " + paragraphs else ""
+                    val seasonTextLine = if (prefs.getBoolean("show_season", true)) "موسم: " + seasonText() else ""
+                    statusCounts?.text = listOf(countText, seasonTextLine).filter { it.isNotBlank() }.joinToString("   ·   ")
               }
 
               private fun statusRow(): View = LinearLayout(this).apply {
