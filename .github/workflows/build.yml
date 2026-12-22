@@ -1672,6 +1672,8 @@ jobs:
                   text = label; textSize = 22f; isAllCaps = false
                   setTextColor(fg); background = keyShape(bg)
                   elevation = dp(6).toFloat(); translationZ = 0f; stateListAnimator = null
+                  // Keep key bounds and position identical in pressed and released states.
+                  scaleX = 1f; scaleY = 1f; translationY = 0f
                   if (hints && alts != null && alts.isNotEmpty()) {
                       keyHint = (if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)).let { if (isMark(it[0])) "\u0640" + it else it }
                       keyHintColor = cGold
@@ -1825,55 +1827,85 @@ jobs:
               // Searchable selector for keyboard layouts that are actually implemented.
               // A language is never activated unless its own alphabet/layout exists.
               private fun languagePicker() {
+                  // Only layouts with verified alphabets are selectable. Other Pakistani
+                  // languages are listed transparently as not yet implemented.
                   val options = listOf(
-                      Triple("اردو", "Urdu", "ur"),
-                      Triple("سرائیکی", "Saraiki", "sk"),
-                      Triple("English", "English", "en")
+                      Triple("اردو", "Urdu", "ur" to true),
+                      Triple("سرائیکی", "Saraiki", "sk" to true),
+                      Triple("English", "English", "en" to true),
+                      Triple("سندھی", "Sindhi", "sd" to false),
+                      Triple("پنجابی (شاہ مکھی)", "Punjabi (Shahmukhi)", "pa" to false),
+                      Triple("پشتو", "Pashto", "ps" to false),
+                      Triple("بلوچی", "Balochi", "bal" to false),
+                      Triple("ہندکو", "Hindko", "hnd" to false),
+                      Triple("براہوی", "Brahui", "brh" to false),
+                      Triple("کشمیری", "Kashmiri", "ks" to false),
+                      Triple("فارسی", "Persian", "fa" to false)
                   )
-                  val dialog = android.app.AlertDialog.Builder(this)
-                  val wrap = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(14), dp(8), dp(14), dp(4))
-                  }
-                  val search = EditText(this).apply {
-                      hint = "زبان تلاش کریں / Search language"
-                      isSingleLine = true
-                  }
-                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  val scroll = ScrollView(this).apply { addView(list) }
-                  var activeDialog: android.app.AlertDialog? = null
-                  fun fill(query: String) {
-                      list.removeAllViews()
-                      options.filter { (urName, enName, _) ->
-                          query.isBlank() || urName.contains(query, true) || enName.contains(query, true)
-                      }.forEach { (urName, enName, code) ->
-                          val b = Button(this).apply {
-                              text = (if (lang == code) "✓  " else "") + urName + "  ·  " + enName
-                              isAllCaps = false
-                              setTextColor(cFg)
-                              background = keyShape(if (lang == code) cAcc else cKey)
-                              setOnClickListener {
-                                  lang = code; prefs.edit().putString("keyboard_lang", code).apply()
-                                  shift = false; caps = false; page = 0; mode = 0
-                                  activeDialog?.dismiss()
-                                  render()
-                              }
-                          }
-                          list.addView(b)
+                  try {
+                      val wrap = LinearLayout(this).apply {
+                          orientation = LinearLayout.VERTICAL
+                          setPadding(dp(14), dp(8), dp(14), dp(4))
                       }
-                      if (list.childCount == 0) list.addView(note("کوئی دستیاب کی بورڈ زبان نہیں ملی۔"))
+                      val search = EditText(this).apply {
+                          hint = "زبان یا ملک تلاش کریں / Search"
+                          isSingleLine = true
+                      }
+                      val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                      val scroll = ScrollView(this).apply { addView(list) }
+                      val dialog = android.app.AlertDialog.Builder(this)
+                          .setTitle("پاکستانی زبانیں / Keyboard language")
+                          .setView(wrap)
+                          .setNegativeButton("بند کریں / Close", null)
+                          .create()
+                      fun fill(query: String) {
+                          list.removeAllViews()
+                          val q = query.trim()
+                          options.filter { (urName, enName, _) ->
+                              q.isBlank() || urName.contains(q, true) || enName.contains(q, true) ||
+                                  ("پاکستان پاکستان".contains(q, true) && q.isNotBlank())
+                          }.forEach { (urName, enName, pair) ->
+                              val code = pair.first
+                              val enabled = pair.second
+                              val b = Button(this).apply {
+                                  text = (if (lang == code) "✓  " else "") + urName + " · " + enName +
+                                      if (enabled) "" else "  (تیاری جاری ہے)"
+                                  isAllCaps = false
+                                  isEnabled = enabled
+                                  alpha = if (enabled) 1f else 0.58f
+                                  setTextColor(cFg)
+                                  background = keyShape(if (lang == code) cAcc else cKey)
+                                  setOnClickListener {
+                                      if (!enabled) {
+                                          toast("اس زبان کے مکمل حروفی بٹن ابھی تیار نہیں؛ موجودہ زبان برقرار ہے۔")
+                                      } else {
+                                          lang = code
+                                          prefs.edit().putString("keyboard_lang", code).apply()
+                                          shift = false; caps = false; page = 0; mode = 0
+                                          dialog.dismiss()
+                                          render()
+                                      }
+                                  }
+                              }
+                              list.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+                                  setMargins(0, dp(2), 0, dp(2))
+                              })
+                          }
+                          if (list.childCount == 0) list.addView(note("کوئی زبان نہیں ملی۔"))
+                      }
+                      wrap.addView(search)
+                      wrap.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(280)))
+                      dialog.setOnShowListener { fill(search.text?.toString().orEmpty()) }
+                      dialog.show()
+                      search.addTextChangedListener(object : TextWatcher {
+                          override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                          override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { fill(s?.toString().orEmpty()) }
+                          override fun afterTextChanged(s: Editable?) {}
+                      })
+                  } catch (e: Exception) {
+                      android.util.Log.e("RahgeerIME", "Language picker failed", e)
+                      toast("زبانوں کی فہرست کھولنے میں مسئلہ؛ کی بورڈ کی موجودہ زبان برقرار ہے۔")
                   }
-                  search.addTextChangedListener(object : TextWatcher {
-                      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { fill(s?.toString().orEmpty()) }
-                      override fun afterTextChanged(s: Editable?) {}
-                  })
-                  wrap.addView(search)
-                  wrap.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240)))
-                  fill("")
-                  activeDialog = dialog.setTitle("کی بورڈ کی زبان منتخب کریں")
-                      .setView(wrap).setNegativeButton("بند کریں", null).create()
-                  activeDialog?.show()
               }
               private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
 
@@ -1918,16 +1950,18 @@ jobs:
               }
 
               private fun backBtn(w: Float) = btn("⌫", w, cAlt) {}.apply {
+                  stateListAnimator = null; elevation = dp(6).toFloat(); translationZ = 0f
+                  scaleX = 1f; scaleY = 1f; translationY = 0f
                   val rep = object : Runnable { override fun run() { del(); h.postDelayed(this, 60) } }
                   setOnTouchListener { _, e ->
                       when (e.action) {
                           MotionEvent.ACTION_DOWN -> {
                               feedback(this); del(); h.postDelayed(rep, 400)
-                              if (flash) { background = keyShape(cAcc); setTextColor(cAccFg) }
+                              if (flash) { background = keyShape(cAcc); setTextColor(cAccFg); scaleX = 1f; scaleY = 1f; translationY = 0f; elevation = dp(6).toFloat() }
                           }
                           MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                               h.removeCallbacks(rep)
-                              if (flash) { background = keyShape(cAlt); setTextColor(cFg) }
+                              if (flash) { background = keyShape(cAlt); setTextColor(cFg); scaleX = 1f; scaleY = 1f; translationY = 0f; elevation = dp(6).toFloat() }
                           }
                       }
                       true
