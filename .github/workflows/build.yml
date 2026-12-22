@@ -597,6 +597,7 @@ jobs:
                   choiceRow(l, t("ایک ہاتھ کا موڈ", "One-handed mode"), t("کی بورڈ میں ⌨ کو دیر تک دبانے سے بھی بدلتا ہے۔", "Also changes by long-pressing ⌨ on the keyboard."), "one",
                       listOf(t("عام", "Off"), t("بایاں", "Left"), t("دایاں", "Right")), idx(3), 0)
                   switchRow(l, t("گھڑی اور تاریخ دکھائیں", "Show clock and date"), t("تاریخ پر ٹیپ کریں تو کیلنڈر کھلتا ہے۔", "Tap the date to open the calendar."), "clk", true)
+                  switchRow(l, t("اضافی کیلنڈر کی تاریخ دکھائیں", "Show optional calendar date"), t("فارسی شمسی اور دوسرے اضافی کیلنڈر صرف اس اختیار کو چالو کرنے پر اوپر دکھیں گے۔", "Persian Solar Hijri and other extra calendars stay hidden unless enabled."), "show_extra_calendar", false)
                   choiceRow(l, t("ہجری تاریخ میں فرق (دن)", "Hijri date adjustment (days)"),
                       t("پاکستان میں چاند کی رویت سے ہجری تاریخ سعودی حساب سے عموماً ایک دن بعد ہوتی ہے؛ فرق نظر آئے تو −1 چنیں۔ عیسوی تاریخ اور وقت فون کی گھڑی سے آتے ہیں، جو انٹرنیٹ سے خود درست ہو جاتی ہے۔",
                         "In Pakistan the Hijri date is often one day after the Saudi calculation; choose −1 if it looks ahead. Gregorian date and time come from the phone clock, which syncs with the network."),
@@ -1627,6 +1628,7 @@ jobs:
                               alts: String? = null, onClick: () -> Unit): Button = KeyButton(this).apply {
                   text = label; textSize = 22f; isAllCaps = false
                   setTextColor(fg); background = keyShape(bg)
+                  elevation = dp(3).toFloat(); translationZ = dp(1).toFloat()
                   if (hints && alts != null && alts.isNotEmpty()) {
                       keyHint = (if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)).let { if (isMark(it[0])) "\u0640" + it else it }
                       keyHintColor = cGold
@@ -1751,7 +1753,7 @@ jobs:
                   return if ((io and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) 0 else (io and EditorInfo.IME_MASK_ACTION)
               }
               private fun actionLabel(a: Int): String? = when (a) {
-                  EditorInfo.IME_ACTION_SEND -> "➤"
+                  EditorInfo.IME_ACTION_SEND -> "بھیجیں"
                   EditorInfo.IME_ACTION_SEARCH -> "🔍"
                   EditorInfo.IME_ACTION_GO -> "➜"
                   EditorInfo.IME_ACTION_NEXT -> "⇥"
@@ -2348,10 +2350,10 @@ jobs:
                   root.addView(row(listOfNotNull(
                       btn("123", 1.4f, cAlt) { mode = 5; render() }.apply { textSize = 14f },
                       btn("😊", 1f, cAlt) { mode = 3; render() },
-                      btn(if (actionCode() == EditorInfo.IME_ACTION_SEND) "SEND\n➤" else actionLabel(actionCode()) ?: "↵",
-                          1f, Color.rgb(190, 35, 45), Color.WHITE) { doAction() }.apply {
-                          textSize = 11f; maxLines = 2; includeFontPadding = false
-                      },
+                      btn(if (actionCode() == EditorInfo.IME_ACTION_SEND) "بھیجیں\nSEND" else actionLabel(actionCode()) ?: "ENTER\n↵",
+                           1f, Color.rgb(190, 35, 45), Color.WHITE) { doAction() }.apply {
+                           textSize = 10.5f; maxLines = 2; includeFontPadding = false
+                       },
                       if (lang != "en") btn("\uFDFA", 1f, cAlt, cGold) { put("\uFDFA") }.apply {
                           textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
                       } else null,
@@ -2523,8 +2525,11 @@ jobs:
               private fun updateStatus() {
                   statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
                   statusDate?.text = fullDates()
-                  calendarTicker?.text = "✦ " + extraCalendars.firstOrNull { it.first == selectedExtraCalendar() }?.second.orEmpty() +
-                      "  ·  " + extraCalendarText() + "  　　▾"
+                  calendarTicker?.apply {
+                       text = "✦ " + extraCalendars.firstOrNull { it.first == selectedExtraCalendar() }?.second.orEmpty() +
+                           "  ·  " + extraCalendarText() + "  　　▾"
+                       visibility = if (prefs.getBoolean("show_extra_calendar", false)) View.VISIBLE else View.GONE
+                   }
               }
 
               // پوری تحریر کے کل الفاظ اور حروف (کرسر سے پہلے اور بعد کا سارا متن)
@@ -2535,7 +2540,8 @@ jobs:
                   val all = ic.getTextBeforeCursor(50000, 0)?.toString().orEmpty() + ic.getTextAfterCursor(50000, 0)?.toString().orEmpty()
                   val words = all.split(Regex("\\s+")).count { it.isNotEmpty() }
                   badge?.visibility = View.GONE
-                  statusCounts?.text = "الفاظ: " + words + " · حروف: " + all.length
+                  val paragraphs = all.split(Regex("\\n+")).count { it.isNotBlank() }
+                   statusCounts?.text = "الفاظ: " + words + " · حروف: " + all.length + " · پیرا: " + paragraphs
               }
 
               private fun statusRow(): View = LinearLayout(this).apply {
@@ -2590,6 +2596,7 @@ jobs:
                   addView(ticker, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)).apply {
                       setMargins(dp(2), dp(1), dp(2), dp(1))
                   })
+                   ticker.visibility = if (prefs.getBoolean("show_extra_calendar", false)) View.VISIBLE else View.GONE
                   d.visibility = View.VISIBLE
                   updateStatus(); updateCount()
                   h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
