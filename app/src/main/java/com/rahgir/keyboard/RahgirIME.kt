@@ -804,6 +804,12 @@ class RahgirIME : InputMethodService() {
     private fun altOf(c: Char): String? {
         if (lang == "en") { val a = enAlt[c] ?: return null; return if (shift) a.uppercase() else a }
         if (lang == "sd" && c == 'ه') return "ھ"
+        if (lang == "bl") return when (c) {
+            'ا' -> "آإ"
+            'د' -> "ڈ"
+            'گ' -> "ڴ"
+            else -> urAlt[c]
+        }
         return urAlt[c]
     }
 
