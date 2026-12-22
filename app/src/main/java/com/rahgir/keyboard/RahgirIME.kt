@@ -1327,7 +1327,11 @@ class RahgirIME : InputMethodService() {
     private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { if (lang != "hi") nq(it, 21f) else it.textSize = 20f; (it as? KeyButton)?.centerInk = true }
 
     private fun profileKey(text: String, profile: LanguageKeyboardLayouts.Profile): Button =
-        btn(text) { put(text) }.apply {
+        btn(text) {
+            val output = if (!profile.isArabic && (shift || caps)) text.uppercase() else text
+            put(output)
+            if (shift && !caps) shift = false
+        }.apply {
             if (profile.isArabic) nq(this, 19f) else textSize = 18f
             (this as? KeyButton)?.centerInk = true
             contentDescription = profile.name + ": " + text
