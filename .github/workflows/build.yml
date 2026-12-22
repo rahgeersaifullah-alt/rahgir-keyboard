@@ -1770,11 +1770,9 @@ jobs:
                   val pre = if (mode == 0) currentPrefix() else ""
                   val sug = if (pre.isEmpty()) nextWords() else suggestionsFor(pre)
                   sug.forEach { w -> box.addView(chip(w) { pickWord(pre, w) }) }
-                  var show = sug.isNotEmpty()
-                  if (!show && mode == 0 && !isPw && prefs.getInt("upd_remote", 0) > installedCode()) {
-                      box.addView(chip("⬆️ نیا ورژن موجود — اپ ڈیٹ", cAcc, cAccFg) { openUpdate() })
-                      show = true
-                  }
+                  // Update notices belong only in the app's Updates screen.
+                  // Keep the keyboard suggestion row reserved for actual word suggestions.
+                  val show = sug.isNotEmpty
                   sugScroll?.visibility = if (show) View.VISIBLE else View.GONE
                   titlesWrap?.visibility = if (show) View.INVISIBLE else View.VISIBLE
               }
