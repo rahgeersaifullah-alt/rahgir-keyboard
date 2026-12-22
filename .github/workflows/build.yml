@@ -1793,6 +1793,7 @@ jobs:
                   }
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   val scroll = ScrollView(this).apply { addView(list) }
+                  var activeDialog: android.app.AlertDialog? = null
                   fun fill(query: String) {
                       list.removeAllViews()
                       options.filter { (urName, enName, _) ->
@@ -1806,7 +1807,7 @@ jobs:
                               setOnClickListener {
                                   lang = code; prefs.edit().putString("keyboard_lang", code).apply()
                                   shift = false; caps = false; page = 0; mode = 0
-                                  dialog.create().dismiss()
+                                  activeDialog?.dismiss()
                                   render()
                               }
                           }
@@ -1822,9 +1823,9 @@ jobs:
                   wrap.addView(search)
                   wrap.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240)))
                   fill("")
-                  val dlg = dialog.setTitle("کی بورڈ کی زبان منتخب کریں")
+                  activeDialog = dialog.setTitle("کی بورڈ کی زبان منتخب کریں")
                       .setView(wrap).setNegativeButton("بند کریں", null).create()
-                  dlg.show()
+                  activeDialog?.show()
               }
               private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
 
