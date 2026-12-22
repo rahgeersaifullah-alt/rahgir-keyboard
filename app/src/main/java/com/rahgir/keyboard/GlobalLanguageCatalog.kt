@@ -61,7 +61,15 @@ object GlobalLanguageCatalog {
             Language("lrk", "Loarki", "لوارکی", ""),
             Language("odk", "Oadki", "اوڈکی", ""),
             Language("gjk", "Kachhi / Kachi", "کچھی", "Arab"),
-            Language("nlm", "Mankiyali", "منکیالی", "")
+            Language("nlm", "Mankiyali", "منکیالی", ""),
+            Language("aeq", "Aer", "ایر", ""),
+            Language("bgq", "Bagri", "باگڑی", ""),
+            Language("bhb", "Bhaya", "بھایا", ""),
+            Language("doi", "Dogri", "ڈوگری", ""),
+            Language("gu", "Gujarati", "گجراتی", "Gujr"),
+            Language("srh", "Sarikoli", "سریکولی", ""),
+            Language("ssi", "Sansi", "سانسی", ""),
+            Language("ug", "Uyghur", "اویغور", "Arab")
         ),
         "IN" to listOf(
             Language("hi", "Hindi", "हिन्दी", "Deva"),
