@@ -1335,10 +1335,10 @@ class RahgirIME : InputMethodService() {
                 1 -> profile.extraRows
                 else -> profile.phoneticRows.drop((page - 2) * 3).take(3)
             }
-            val pg = btn("⇄ " + (page + 1) + "/6", 1.2f, if (page != 0) cAcc else cAlt, if (page != 0) cAccFg else cFg) {
-                page = (page + 1) % 6
+            val pg = btn("⇄ " + (page + 1) + "/7", 1.2f, if (page != 0) cAcc else cAlt, if (page != 0) cAccFg else cFg) {
+                page = (page + 1) % 7
                 render()
-            }.apply { setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
+            }.apply { textSize = 11f; setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
             root.addView(row(rows[0].map { profileKey(it.toString(), profile) } + backBtn(1.2f)))
             root.addView(row(rows[1].map { profileKey(it.toString(), profile) }))
             root.addView(row(listOf(pg) + rows[2].map { profileKey(it.toString(), profile) }))
