@@ -37,7 +37,7 @@ object LanguageKeyboardLayouts {
     private fun arabic(code: String, name: String, extra: String, provisional: Boolean = false) = Profile(
         code, name, if (provisional) "عربی بنیاد + مقامی/صوتی اضافے (عبوری)" else "عربی/فارسی رسم الخط",
         listOf(ARABIC_BASE_1, ARABIC_BASE_2, ARABIC_BASE_3),
-        listOf((ARABIC_BASE_4 + extra).take(9), (ARABIC_BASE_4 + extra).drop(9).take(9), (ARABIC_BASE_4 + extra).drop(18)),
+        (ARABIC_BASE_4 + extra).chunked(10),
         phoneticRows(), true, provisional
     )
 
