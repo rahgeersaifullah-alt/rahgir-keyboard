@@ -183,6 +183,7 @@ class RahgirIME : InputMethodService() {
     private var hints = true
     private var honor = true
     private var sq = ""
+    private var languagePickerCountry: String? = null
     private var autoFix = true
     private var autoCap = true
     private var dblSpace = true
@@ -577,7 +578,7 @@ class RahgirIME : InputMethodService() {
     }
 
     // ---------- ان پٹ ----------
-    private fun searching() = mode == 2 || (mode == 3 && emojiSel == emojiCats.size + 1)
+    private fun searching() = mode == 2 || mode == 10 || (mode == 3 && emojiSel == emojiCats.size + 1)
     private fun norm(s: String) = s.filter { !isMark(it) }
 
     private fun put(t: String) {
@@ -656,6 +657,7 @@ class RahgirIME : InputMethodService() {
     }
     // نئی سطر: ہمیشہ نیچے کی سطر بناتا ہے (بھیجنا نہیں)
     private fun enter() {
+        if (mode == 10) return
         if (searching()) { if (mode == 2) mode = 1 else emojiSel = 1; sq = ""; render(); return }
         learnWord(); put("\n")
     }
@@ -703,101 +705,89 @@ class RahgirIME : InputMethodService() {
         "ps" -> "پښتو"; "bl" -> "بلوچی"; "fa" -> "فارسی"; "ar" -> "العربية"; "hi" -> "हिन्दी"; else -> code
     }
 
+    // Language search uses this IME's own key handling, not an EditText inside a popup.
     private fun showLanguagePicker(anchor: View) {
         popup?.dismiss()
-        var countryCode: String? = null
-        var showCountries = true
-        val shell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            setBackgroundColor(cAlt)
-        }
-        val title = TextView(this).apply {
-            text = "🌍  ملک اور زبان منتخب کریں"
-            textSize = 15f; setTextColor(cGold); gravity = Gravity.CENTER
-            setPadding(dp(4), dp(5), dp(4), dp(10))
-        }
-        shell.addView(title)
-        val search = android.widget.EditText(this).apply {
-            hint = "ملک یا زبان تلاش کریں  ·  Search"
-            textSize = 14f; setSingleLine(true)
-            setTextColor(cFg); setHintTextColor(cFg)
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = shape(cKey, cStroke, 12)
-        }
-        shell.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
-        var refreshList: (String) -> Unit = { }
-        val chosenCountry = TextView(this).apply {
-            textSize = 12f; setTextColor(cGold); setPadding(dp(4), dp(5), dp(4), dp(5))
-        }
-        shell.addView(chosenCountry)
-        val scroll = ScrollView(this)
-        val items = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(items)
-        shell.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(260)))
-        val pw = PopupWindow(shell, dp(320), dp(410), true)
-        pw.setBackgroundDrawable(ColorDrawable(cAlt))
-        pw.isOutsideTouchable = true
-        pw.inputMethodMode = PopupWindow.INPUT_METHOD_NEEDED
-        pw.softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-        pw.elevation = dp(14).toFloat()
+        languagePickerCountry = null
+        sq = ""
+        mode = 10
+        render()
+    }
 
-        fun addItem(label: String, detail: String = "", enabled: Boolean = true, click: () -> Unit) {
-            items.addView(Button(this).apply {
-                text = if (detail.isBlank()) label else "$label\n$detail"
-                textSize = 13f; isAllCaps = false; gravity = Gravity.CENTER_VERTICAL
-                setTextColor(if (enabled) cFg else Color.GRAY)
-                background = shape(cKey, cStroke, 10)
-                alpha = if (enabled) 1f else 0.65f
-                minHeight = dp(46); setPadding(dp(12), dp(5), dp(12), dp(5))
-                isEnabled = enabled
-                setOnClickListener { click() }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, dp(2), 0, dp(2))
-            })
+    private fun renderLanguagePicker() {
+        val country = languagePickerCountry
+        if (country != null) {
+            root.addView(row(listOf(
+                smallBtn("← ممالک", 0.34f, 34, cAlt, cFg, 11f) {
+                    languagePickerCountry = null
+                    sq = ""
+                    render()
+                },
+                TextView(this).apply {
+                    text = "🌍  ${GlobalLanguageCatalog.countryName(country)}"
+                    textSize = 13f
+                    setTextColor(cGold)
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
+                }
+            )))
+        } else {
+            root.addView(note("ملک تلاش کریں، یا نیچے تمام ممالک دیکھیں۔"))
         }
-        refreshList = { query ->
-            items.removeAllViews()
-            if (showCountries) {
-                chosenCountry.text = "تمام ممالک  ·  All countries"
-                GlobalLanguageCatalog.countries().filter {
-                    query.isBlank() || it.name.contains(query, true) || it.code.contains(query, true)
-                }.take(250).forEach { country ->
-                    addItem("🇺🇳  ${country.name}", country.code) {
-                        countryCode = country.code; showCountries = false
-                        search.setText(""); chosenCountry.text = "ملک: ${country.name}  ·  منتخب زبان"
-                        refreshList(search.text.toString())
-                    }
-                }
-            } else {
-                val cc = countryCode
-                chosenCountry.text = if (cc == null) "تمام دستیاب زبانیں  ·  All languages"
-                    else "ملک: ${GlobalLanguageCatalog.countryName(cc)}"
-                GlobalLanguageCatalog.languages(cc).filter {
-                    query.isBlank() || it.name.contains(query, true) || it.nativeName.contains(query, true) || it.code.contains(query, true)
-                }.take(300).forEach { item ->
-                    val keyboardCode = GlobalLanguageCatalog.supportedKeyboardCode(item.code)
-                    val supported = keyboardCode != null
-                    val status = if (supported) "کی بورڈ دستیاب ✓" else "لے آؤٹ ابھی شامل نہیں"
-                    addItem("${item.nativeName}  ·  ${item.name}", "${item.code}  •  $status", supported) {
-                        lang = keyboardCode!!
+
+        searchBar {
+            mode = 0
+            sq = ""
+            languagePickerCountry = null
+            render()
+        }
+
+        val query = norm(sq.trim())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (country == null) {
+            val countries = GlobalLanguageCatalog.countries().filter {
+                query.isBlank() || it.name.contains(query, true) || it.code.contains(query, true)
+            }.take(100)
+            if (countries.isEmpty()) list.addView(note("کوئی ملک نہیں ملا۔"))
+            countries.forEach { item ->
+                list.addView(phraseBtn("🌍  ${item.name}  ·  ${item.code}") {
+                    languagePickerCountry = item.code
+                    sq = ""
+                    render()
+                })
+            }
+        } else {
+            val languages = GlobalLanguageCatalog.languages(country).filter {
+                query.isBlank() || it.name.contains(query, true) ||
+                    it.nativeName.contains(query, true) || it.code.contains(query, true)
+            }.take(120)
+            if (languages.isEmpty()) list.addView(note("اس تلاش سے کوئی زبان نہیں ملی۔"))
+            languages.forEach { item ->
+                val keyboardCode = GlobalLanguageCatalog.supportedKeyboardCode(item.code)
+                val supported = keyboardCode != null
+                val status = if (supported) "کی بورڈ دستیاب ✓" else "لے آؤٹ ابھی شامل نہیں"
+                list.addView(phraseBtn(
+                    "${item.nativeName}  ·  ${item.name}  [${item.code}]  ·  $status",
+                    if (supported) cAcc else cBar,
+                    if (supported) cAccFg else cFg
+                ) {
+                    if (keyboardCode == null) {
+                        toast("اس زبان کا مخصوص لے آؤٹ ابھی دستیاب نہیں؛ موجودہ زبان تبدیل نہیں کی گئی۔")
+                    } else {
+                        lang = keyboardCode
                         prefs.edit().putString("keyboard_lang", lang).apply()
-                        shift = false; caps = false; page = 0; mode = 0
-                        pw.dismiss(); render()
+                        shift = false; caps = false; page = 0
+                        mode = 0; sq = ""; languagePickerCountry = null
+                        render()
                     }
-                }
+                })
             }
         }
-        search.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshList(s?.toString().orEmpty()) }
-            override fun afterTextChanged(s: android.text.Editable?) {}
-        })
-        refreshList(search.text.toString())
-        search.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-        search.setOnEditorActionListener { _, _, _ -> refreshList(search.text.toString()); true }
-        pw.showAsDropDown(anchor, -dp(250), -(anchor.height + dp(410)))
-        popup = pw
+        root.addView(ScrollView(this).apply {
+            isFillViewport = false
+            addView(list)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(104)))
+        renderKeys()
     }
 
     private fun altOf(c: Char): String? {
@@ -1012,7 +1002,8 @@ class RahgirIME : InputMethodService() {
         if (expanded && (clk || cnt)) root.addView(statusRow())
         when (mode) {
             0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
-            3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); else -> renderAi()
+            3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks()
+            8 -> renderCalendar(); 9 -> renderCalc(); 10 -> renderLanguagePicker(); else -> renderAi()
         }
     }
 
