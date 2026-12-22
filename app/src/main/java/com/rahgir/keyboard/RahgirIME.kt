@@ -173,6 +173,7 @@ class RahgirIME : InputMethodService() {
     private lateinit var root: LinearLayout
     private val h = Handler(Looper.getMainLooper())
     private var lang = "ur"          // active keyboard language
+    private var extraLang = "sd"      // user-selectable fourth language slot
     private var selectedExtraLangs = listOf("sk", "sd", "ps", "bl")
     private var shift = false
     private var mode = 0             // 0 حروف 1 فقرے 2 تلاش 3 ایموجی 4 کلپ بورڈ 5 علامات 6 AI
@@ -421,6 +422,8 @@ class RahgirIME : InputMethodService() {
         nast = prefs.getBoolean("nast", true)
         lang = prefs.getString("keyboard_lang", lang) ?: lang
         if (lang !in listOf("ur", "en", "sk", "sd", "ps", "bl", "fa", "ar", "hi")) lang = "ur"
+        extraLang = prefs.getString("keyboard_extra_lang", if (lang !in listOf("ur", "sk", "en")) lang else "sd") ?: "sd"
+        if (extraLang !in listOf("sd", "ps", "bl", "fa", "ar", "hi")) extraLang = "sd"
         typingFx = prefs.getInt("typing_fx", 0).coerceIn(0, 4)
         val accs = listOf("#16A34A" to "#15803D", "#3B82F6" to "#1D4ED8", "#A855F7" to "#7E22CE", "#EF4444" to "#B91C1C")
         cBg = p(if (dark) "#0A1220" else "#E8EDF3")
@@ -775,7 +778,8 @@ class RahgirIME : InputMethodService() {
                         toast("اس زبان کا مخصوص لے آؤٹ ابھی دستیاب نہیں؛ موجودہ زبان تبدیل نہیں کی گئی۔")
                     } else {
                         lang = keyboardCode
-                        prefs.edit().putString("keyboard_lang", lang).apply()
+                        extraLang = keyboardCode
+                        prefs.edit().putString("keyboard_lang", lang).putString("keyboard_extra_lang", extraLang).apply()
                         shift = false; caps = false; page = 0
                         mode = 0; sq = ""; languagePickerCountry = null
                         render()
@@ -989,11 +993,15 @@ class RahgirIME : InputMethodService() {
                 isHorizontalScrollBarEnabled = false
                 addView(LinearLayout(this@RahgirIME).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    listOf("ur", "en", "sk").forEach { code ->
+                    listOf("ur", "sk", "en").forEach { code ->
                         addView(pill(languageName(code), lang == code) { lang = code; prefs.edit().putString("keyboard_lang", lang).apply(); shift = false; caps = false; page = 0; mode = 0; render() })
                     }
-                    if (lang !in listOf("ur", "en", "sk")) addView(pill(languageName(lang), true) { showLanguagePicker(root) })
-                    addView(pill("🌍", false) { showLanguagePicker(root) })
+                    addView(pill(languageName(extraLang), lang == extraLang) {
+                        lang = extraLang
+                        prefs.edit().putString("keyboard_lang", lang).apply()
+                        shift = false; caps = false; page = 0; mode = 0; render()
+                    })
+                    addView(pill("＋", false) { showLanguagePicker(root) })
                 })
             }
             addView(languageScroll)
