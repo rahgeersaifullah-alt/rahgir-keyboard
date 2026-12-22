@@ -125,6 +125,8 @@ object GlobalLanguageCatalog {
             "ur", "en", "sd", "ps", "fa", "ar", "hi" -> key
             "skr" -> "sk"
             "bal" -> "bl"
+            "hno" -> "hnd"
+            "drl" -> "prs"
             else -> key.takeIf { LanguageKeyboardLayouts.get(it) != null }
         }
     }
