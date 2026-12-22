@@ -599,6 +599,21 @@ jobs:
                   switchRow(l, t("گھڑی اور تاریخ دکھائیں", "Show clock and date"), t("تاریخ پر ٹیپ کریں تو کیلنڈر کھلتا ہے۔", "Tap the date to open the calendar."), "clk", true)
                   switchRow(l, t("اضافی کیلنڈر کی تاریخ دکھائیں", "Show optional calendar date"), t("فارسی شمسی اور دوسرے اضافی کیلنڈر صرف اس اختیار کو چالو کرنے پر اوپر دکھیں گے۔", "Persian Solar Hijri and other extra calendars stay hidden unless enabled."), "show_extra_calendar", false)
                   switchRow(l, t("موسم کا نام دکھائیں", "Show season name"), t("موسم کا نام موجودہ مہینے کے مطابق دکھایا جائے گا۔", "Season name is based on the current month."), "show_season", true)
+                  switchRow(l, t("اصل موسم اور درجۂ حرارت دکھائیں", "Show live weather and temperature"), t("یہ اختیار آن کریں، اپنا شہر درج کریں؛ موسم کی معلومات Open-Meteo سے انٹرنیٹ پر حاصل ہوں گی۔ مقام کی اجازت درکار نہیں۔", "Enable this and enter your city. Live weather comes from Open-Meteo over the internet; no location permission is required."), "show_weather", false)
+                  val weatherCity = EditText(this).apply {
+                      setSingleLine(true); textSize = 14f
+                      hint = t("اپنا شہر لکھیں، مثلاً ملتان یا اسلام آباد", "Enter your city, e.g. Multan or Islamabad")
+                      setText(prefs.getString("weather_city", ""))
+                  }
+                  l.addView(weatherCity, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { setMargins(0, dp(4), 0, dp(4)) })
+                  action(l, t("شہر محفوظ کریں", "Save weather city")) {
+                      val city = weatherCity.text.toString().trim()
+                      if (city.length < 2) say(t("براہ کرم شہر کا نام لکھیں", "Please enter a city name"))
+                      else {
+                          prefs.edit().putString("weather_city", city).putLong("weather_last_fetch", 0L).apply()
+                          say(t("شہر محفوظ ہو گیا؛ کی بورڈ دوبارہ کھولیں", "City saved; reopen the keyboard to refresh weather"))
+                      }
+                  }
                   choiceRow(l, t("ہجری تاریخ میں فرق (دن)", "Hijri date adjustment (days)"),
                       t("پاکستان میں چاند کی رویت سے ہجری تاریخ سعودی حساب سے عموماً ایک دن بعد ہوتی ہے؛ فرق نظر آئے تو −1 چنیں۔ عیسوی تاریخ اور وقت فون کی گھڑی سے آتے ہیں، جو انٹرنیٹ سے خود درست ہو جاتی ہے۔",
                         "In Pakistan the Hijri date is often one day after the Saudi calculation; choose −1 if it looks ahead. Gregorian date and time come from the phone clock, which syncs with the network."),
@@ -1172,6 +1187,9 @@ jobs:
           import android.inputmethodservice.InputMethodService
           import android.os.Handler
           import android.os.Looper
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
           import android.text.Editable
           import android.text.TextWatcher
           import android.text.InputType
@@ -1332,6 +1350,9 @@ jobs:
               private var calY = 0
               private var calM = 0
               private var calendarTicker: TextView? = null
+              @Volatile private var weatherDisplay = ""
+              @Volatile private var weatherBusy = false
+              @Volatile private var weatherLastAttempt = 0L
               private val extraCalendars = listOf(
                   Triple("persian", "فارسی شمسی", "fa_IR@calendar=persian"),
                   Triple("hebrew", "یہودی", "he_IL@calendar=hebrew"),
@@ -2531,9 +2552,58 @@ jobs:
                    }
                }
 
+               private fun fetchWeatherIfNeeded() {
+                   if (!prefs.getBoolean("show_weather", false)) return
+                   val city = prefs.getString("weather_city", "")?.trim().orEmpty()
+                   if (city.length < 2) { weatherDisplay = " · شہر منتخب کریں"; return }
+                   val now = System.currentTimeMillis()
+                   if (weatherBusy || (now - weatherLastAttempt < 30 * 60 * 1000L && weatherDisplay.isNotEmpty())) return
+                   weatherBusy = true
+                   weatherLastAttempt = now
+                   Thread {
+                       var result = ""
+                       try {
+                           val q = java.net.URLEncoder.encode(city, "UTF-8")
+                           val geo = (URL("https://geocoding-api.open-meteo.com/v1/search?name=" + q + "&count=1&language=ur&format=json").openConnection() as HttpURLConnection).apply {
+                               connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
+                           }
+                           val geoJson = JSONObject(geo.inputStream.bufferedReader().use { it.readText() })
+                           geo.disconnect()
+                           val place = geoJson.optJSONArray("results")?.optJSONObject(0)
+                           if (place == null) throw IllegalArgumentException("شہر نہیں ملا")
+                           val lat = place.getDouble("latitude")
+                           val lon = place.getDouble("longitude")
+                           val placeName = place.optString("name", city)
+                           val wx = (URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&timezone=auto").openConnection() as HttpURLConnection).apply {
+                               connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
+                           }
+                           val wxJson = JSONObject(wx.inputStream.bufferedReader().use { it.readText() })
+                           wx.disconnect()
+                           val current = wxJson.getJSONObject("current")
+                           val temp = current.getDouble("temperature_2m")
+                           val code = current.getInt("weather_code")
+                           val desc = when (code) {
+                               0 -> "صاف"; 1, 2 -> "جزوی ابر"; 3 -> "ابر آلود"
+                               45, 48 -> "دھند"; 51, 53, 55, 56, 57 -> "بوندا باندی"
+                               61, 63, 65, 66, 67 -> "بارش"; 71, 73, 75, 77 -> "برف"
+                               80, 81, 82 -> "بارش کے چھینٹے"; 85, 86 -> "برف باری"
+                               95, 96, 99 -> "گرج چمک"; else -> "موسم دستیاب"
+                           }
+                           result = " · " + placeName + ": " + desc + " " + String.format(java.util.Locale.US, "%.1f", temp) + "°C"
+                       } catch (e: Exception) {
+                           result = " · موسم دستیاب نہیں"
+                       }
+                       weatherDisplay = result
+                       weatherBusy = false
+                       h.post { if (statusClock != null && prefs.getBoolean("show_weather", false)) updateStatus() }
+                   }.start()
+               }
+
                private fun updateStatus() {
                    val season = if (prefs.getBoolean("show_season", true)) " · موسم: " + seasonText() else ""
-                   statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1] + season
+                   fetchWeatherIfNeeded()
+                   val weather = if (prefs.getBoolean("show_weather", false)) weatherDisplay else ""
+                   statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1] + season + weather
                   statusDate?.text = fullDates()
                   calendarTicker?.apply {
                        text = "✦ " + extraCalendars.firstOrNull { it.first == selectedExtraCalendar() }?.second.orEmpty() +
