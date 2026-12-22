@@ -1336,13 +1336,14 @@ class RahgirIME : InputMethodService() {
     private fun renderKeys() {
         val profile = LanguageKeyboardLayouts.get(lang)
         if (profile != null) {
-            val rows = when (page) {
-                0 -> profile.rows
-                1 -> profile.extraRows
-                else -> profile.phoneticRows.drop((page - 2) * 3).take(3)
-            }
-            val pg = btn("⇄ " + (page + 1) + "/7", 1.2f, if (page != 0) cAcc else cAlt, if (page != 0) cAccFg else cFg) {
-                page = (page + 1) % 7
+            // Each screen is exactly three compact rows; every extra/phonetic
+            // character is reachable by paging, never truncated off-screen.
+            val allRows = profile.rows + profile.extraRows + profile.phoneticRows
+            val pageCount = ((allRows.size + 2) / 3).coerceAtLeast(1)
+            page = page.coerceIn(0, pageCount - 1)
+            val rows = (0..2).map { allRows.getOrNull(page * 3 + it).orEmpty() }
+            val pg = btn("⇄ " + (page + 1) + "/" + pageCount, 1.2f, if (page != 0) cAcc else cAlt, if (page != 0) cAccFg else cFg) {
+                page = (page + 1) % pageCount
                 render()
             }.apply { textSize = 11f; setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
             root.addView(row(rows[0].map { profileKey(it.toString(), profile) } + backBtn(1.2f)))
