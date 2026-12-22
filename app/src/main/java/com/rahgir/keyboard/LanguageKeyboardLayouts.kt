@@ -79,6 +79,17 @@ object LanguageKeyboardLayouts {
         arabic("scl", "Shina", "ݜݯݮݱݰښݽݾݿ", true),
         arabic("ydg", "Yadgha", "ӕӧүұғқҳҷӣӯ", false),
         arabic("ush", "Ushojo", "ݜݯݮݱݰښݽݾݿ", true),
+        // Other Pakistan regional languages in the country catalogue.
+        arabic("pa", "Punjabi (Shahmukhi)", "ٹڈڑھٻڄݙݨڱڳ", true),
+        arabic("brh", "Brahui", "ٹڈڑھڴݜݯݮ", true),
+        arabic("mki", "Dhatki", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
+        arabic("mve", "Marwari", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
+        arabic("kvx", "Parkari Koli", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
+        arabic("mym", "Memoni", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
+        arabic("wtm", "Mewati", "ٹڈڑھٻڄݙݨ", true),
+        arabic("lrk", "Loarki", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
+        arabic("odk", "Oadki", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
+        arabic("gjk", "Kachhi / Kachi", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
         // FLI's 32-list uses both Kateviri and Komviri; retain aliases too.
         latin("bsh", "Kateviri")
     ).associateBy { it.code }
