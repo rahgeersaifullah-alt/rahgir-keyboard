@@ -53,8 +53,8 @@ jobs:
                   applicationId = "com.rahgir.keyboard"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 2
-                  versionName = "2.0"
+                  versionCode = 3
+                  versionName = "2.1"
               }
               signingConfigs {
                   create("rahgir") {
@@ -899,7 +899,12 @@ jobs:
                           }
                           status(t("انسٹالر کھل رہا ہے…", "Opening installer…"))
                           val inst = packageManager.packageInstaller
-                          val id = inst.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+                          val sessionParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                          if (Build.VERSION.SDK_INT >= 31) {
+                              sessionParams.setInstallScenario(PackageManager.INSTALL_SCENARIO_FAST)
+                          }
+                          sessionParams.setAppPackageName(packageName)
+                          val id = inst.createSession(sessionParams)
                           val s = inst.openSession(id)
                           f.inputStream().use { ins -> s.openWrite("rahgir.apk", 0, f.length()).use { out -> ins.copyTo(out); s.fsync(out) } }
                           val pi = PendingIntent.getBroadcast(this, id, Intent(INSTALL_ACTION).setPackage(packageName),
