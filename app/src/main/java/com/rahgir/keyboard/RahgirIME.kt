@@ -606,6 +606,7 @@ class RahgirIME : InputMethodService() {
 
     private fun suggestionsFor(prefix: String): List<String> {
         if (prefix.isEmpty() || isPw) return emptyList()
+        if (lang !in listOf("ur", "en", "sk")) return emptyList()
         val en = lang == "en"
         val mineW = Dict.suggest(prefs, prefix, en)
         val built = (if (en) Words.en else if (lang == "sk") Words.sk + Words.ur else Words.ur).filter { it.length > prefix.length && it.startsWith(prefix, en) }
@@ -768,8 +769,13 @@ class RahgirIME : InputMethodService() {
             if (languages.isEmpty()) list.addView(note("اس تلاش سے کوئی زبان نہیں ملی۔"))
             languages.forEach { item ->
                 val keyboardCode = GlobalLanguageCatalog.supportedKeyboardCode(item.code)
+                val profile = keyboardCode?.let { LanguageKeyboardLayouts.get(it) }
                 val supported = keyboardCode != null
-                val status = if (supported) "کی بورڈ دستیاب ✓" else "لے آؤٹ ابھی شامل نہیں"
+                val status = when {
+                    !supported -> "لے آؤٹ دستیاب نہیں"
+                    profile?.provisional == true -> "عبوری لے آؤٹ · مزید مقامی تصدیق درکار"
+                    else -> "کی بورڈ دستیاب ✓"
+                }
                 list.addView(phraseBtn(
                     "${item.nativeName}  ·  ${item.name}  [${item.code}]  ·  $status",
                     if (supported) cAcc else cBar,
