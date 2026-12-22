@@ -73,6 +73,12 @@ object GlobalLanguageCatalog {
         } else {
             regional.values.flatten().forEach { if (!found.containsKey(it.code)) found[it.code] = it }
         }
+        // Pakistan's picker is intentionally limited to languages with a
+        // specific alphabet/layout in this app; ICU locale aliases must not
+        // reintroduce unsupported or provisional entries.
+        if (country == "PK") {
+            found.keys.retainAll(setOf("ur", "en", "skr", "pa", "sd", "ps", "bal", "brh"))
+        }
         return found.values.sortedWith(compareBy<Language> { it.name.lowercase(locale) }.thenBy { it.code })
     }
 
