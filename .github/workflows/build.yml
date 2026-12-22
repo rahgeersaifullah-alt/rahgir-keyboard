@@ -274,6 +274,67 @@ jobs:
               }
           }
           EOF
+          mkdir -p proj/app/src/main/java/com/rahgir/keyboard
+          cat > proj/app/src/main/java/com/rahgir/keyboard/Dict.kt <<'EOF'
+          package com.rahgir.keyboard
+          import android.content.SharedPreferences
+          object Dict {
+              private const val WORDS = "dict_words_v1"
+              private const val PAIRS = "dict_pairs_v1"
+              private fun words(p: SharedPreferences) = p.getStringSet(WORDS, emptySet())?.toMutableSet() ?: mutableSetOf()
+              private fun pairs(p: SharedPreferences) = p.getString(PAIRS, "")?.split("\u0001")?.filter { it.contains("\u0002") }?.toMutableList() ?: mutableListOf()
+              fun add(p: SharedPreferences, word: String) {
+                  val w = word.trim()
+                  if (w.length < 2 || w.length > 40) return
+                  val s = words(p); s.remove(w); s.add(w)
+                  p.edit().putStringSet(WORDS, s.toList().takeLast(2000).toSet()).apply()
+              }
+              fun addPair(p: SharedPreferences, previous: String, word: String) {
+                  val a = previous.trim(); val b = word.trim()
+                  if (a.length < 2 || b.length < 2) return
+                  val item = a + "\u0002" + b
+                  val s = pairs(p); s.remove(item); s.add(item)
+                  p.edit().putString(PAIRS, s.takeLast(1500).joinToString("\u0001")).apply()
+              }
+              fun suggest(p: SharedPreferences, prefix: String, english: Boolean): List<String> =
+                  words(p).filter { it.startsWith(prefix.trim(), ignoreCase = english) && it.length > prefix.trim().length }.take(6)
+              fun next(p: SharedPreferences, previous: String): List<String> =
+                  pairs(p).mapNotNull { item -> val a = item.split("\u0002", limit = 2); if (a.size == 2 && a[0] == previous.trim()) a[1] else null }.distinct().take(6)
+              fun clear(p: SharedPreferences) { p.edit().remove(WORDS).remove(PAIRS).apply() }
+          }
+          EOF
+          cat > proj/app/src/main/java/com/rahgir/keyboard/Words.kt <<'EOF'
+          package com.rahgir.keyboard
+          object Words {
+              val en = listOf("the","this","that","there","their","thanks","please","people","Pakistan","good","great","hello","how","what","when","where","with","will","would","you","your","friend","family","today","tomorrow","beautiful","important","because","Allah","Inshallah")
+              val ur = listOf("اور","آپ","آپکا","آپکی","آپکے","اللہ","السلام","پاکستان","بہت","بھی","براہ","خوش","خوبصورت","سلام","شکریہ","مہربانی","محبت","دوست","زندگی","صحت","عزت","کامیابی","انشاءاللہ","ماشاءاللہ","فرمائیں","کریں","ہے","ہیں","میں","ہم","یہ","وہ")
+              val sk = listOf("تے","تہاݙا","تہاݙی","تہاݙے","اساں","وݙا","وݙی","ݙیوے","ݙیو","ہاں","اے","کیتے","اللہ","پاکستان","شکریہ","سلام","محبت","خوشی","صحت","زندگی","کامیابی")
+              val next = mapOf("good" to listOf("morning","evening","luck","work"), "thank" to listOf("you"), "السلام" to listOf("علیکم"), "آپ" to listOf("کا","کی","کے","سے","کو"), "اللہ" to listOf("تعالیٰ","پاک","آپ","ہم"), "تہاݙے" to listOf("نال","واسطے","پیار"))
+              val fixEn = mapOf("teh" to "the", "thier" to "their", "recieve" to "receive")
+              val fixUr = mapOf("انشااللہ" to "ان شاء اللہ", "ماشااللہ" to "ما شاء اللہ")
+          }
+          EOF
+          cat > proj/app/src/main/java/com/rahgir/keyboard/VoiceActivity.kt <<'EOF'
+          package com.rahgir.keyboard
+          import android.Manifest
+          import android.app.Activity
+          import android.content.pm.PackageManager
+          import android.os.Bundle
+          import android.widget.Toast
+          class VoiceActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) finish()
+                  else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 410)
+              }
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  if (requestCode == 410 && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED)
+                      Toast.makeText(this, "مائیک کی اجازت کے بغیر آواز سے ٹائپنگ نہیں ہو سکتی", Toast.LENGTH_LONG).show()
+                  finish()
+              }
+          }
+          EOF
           mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/MainActivity.kt)
           cat > proj/app/src/main/java/com/rahgir/keyboard/MainActivity.kt <<'EOF'
           package com.rahgir.keyboard
@@ -439,7 +500,7 @@ jobs:
                       setPadding(dp(12), dp(12), dp(12), dp(12))
                       background = rounded(Color.parseColor("#0B1424"), 18)
                       addView(ImageView(this@MainActivity).apply {
-                          setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP
+                          setImageResource(R.drawable.ic_launcher); scaleType = ImageView.ScaleType.CENTER_CROP
                           background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.WHITE); setStroke(dp(2), GOLD) }
                           clipToOutline = true
                       }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { setMargins(dp(2), 0, dp(10), 0) })
@@ -1872,6 +1933,73 @@ jobs:
                   startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
               }
 
+              // ---------- الگ پینل ماڈیولز ----------
+              private fun panelButton(label: String, action: () -> Unit): Button =
+                  Button(this).apply {
+                      text = label; isAllCaps = false; textSize = 14f
+                      setOnClickListener { action() }
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                  }
+              private fun panelTitle(title: String) { root.addView(note(title)) }
+
+              private fun renderSearch() {
+                  panelTitle("تلاش — الفاظ اور تجاویز")
+                  val q = sq.trim()
+                  val matches = (Words.ur + Words.sk + Words.en).filter { q.isNotEmpty() && it.contains(q, true) }.distinct().take(24)
+                  if (q.isEmpty()) root.addView(note("حروف سے تلاش لکھیں۔"))
+                  matches.forEach { word -> root.addView(panelButton(word) { currentInputConnection?.commitText(word, 1); sq = ""; mode = 0; render() }) }
+                  root.addView(panelButton("تلاش صاف کریں") { sq = ""; render() })
+                  root.addView(panelButton("کی بورڈ پر واپس") { mode = 0; sq = ""; render() })
+              }
+
+              private fun renderEmoji() {
+                  panelTitle("ایموجی")
+                  val groups = listOf("😀 😃 😄 😁 😆 😅 😂 🙂 🙃 😉 😊 😍 🥰 😘 😎 🤔 😢 😭 😡", "👍 👎 👏 🙏 🤝 💪 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💯 ✨ 🔥", "🌹 🌷 🌸 🌺 🌻 🌼 🌙 ⭐ ☀️ 🌈 🌧️ ⚡ 🎉 🎊 🎁", "🍎 🍉 🍇 🍓 🍌 🍕 🍔 ☕ 🥤 ⚽ 🏏 🚗 ✈️ 🏠")
+                  groups.forEach { line ->
+                      val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                      line.split(" ").forEach { em -> r.addView(Button(this).apply {
+                          text = em; textSize = 22f; minWidth = 0; isAllCaps = false
+                          setOnClickListener { currentInputConnection?.commitText(em, 1) }
+                          layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
+                      }) }
+                      root.addView(r)
+                  }
+                  root.addView(panelButton("واپس") { mode = 0; render() })
+              }
+
+              private fun renderClip() {
+                  panelTitle("کلپ بورڈ — تازہ ترین پہلے")
+                  ClipStore.load(prefs)
+                  ClipStore.slots.forEachIndexed { index, value ->
+                      if (value != null) root.addView(panelButton("${index + 1}. $value") {
+                          currentInputConnection?.commitText(value, 1)
+                      }.apply { setOnLongClickListener { ClipStore.removeAt(prefs, index); render(); true } })
+                  }
+                  root.addView(panelButton("فہرست صاف کریں") { ClipStore.clear(prefs); render() })
+                  root.addView(panelButton("واپس") { mode = 0; render() })
+              }
+
+              private fun renderAi() {
+                  panelTitle("AI تحریری مدد — اختیاری")
+                  val result = aiResult
+                  if (!result.isNullOrBlank()) {
+                      root.addView(note(result))
+                      root.addView(panelButton("نتیجہ لکھیں") { currentInputConnection?.commitText(result, 1); aiResult = null; mode = 0; render() })
+                  } else {
+                      root.addView(note("منتخب متن یا کرسر سے پہلے لکھا ہوا متن استعمال ہوگا۔ AI صرف آپ کی اجازت اور API کلید کے ساتھ چلے گا۔"))
+                      listOf("تحریر بہتر کریں" to "Improve the wording while preserving meaning.", "مختصر کریں" to "Make the text concise.", "اردو میں ترجمہ" to "Translate the text into Urdu.").forEach { (label, instruction) ->
+                          root.addView(panelButton(label) {
+                              val key = prefs.getString("ai_key", "").orEmpty()
+                              val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
+                              val input = if (selected.isNotBlank()) selected else currentInputConnection?.getTextBeforeCursor(500, 0)?.toString().orEmpty()
+                              if (!prefs.getBoolean("ai_on", false) || key.isBlank() || input.isBlank()) toast("AI اجازت، API کلید اور متن درکار ہیں")
+                              else { toast("AI کام کر رہا ہے…"); AiHelper.run(key, instruction, input) { answer, error -> aiResult = answer ?: error ?: "جواب نہیں ملا"; render() } }
+                          })
+                      }
+                  }
+                  root.addView(panelButton("واپس") { aiResult = null; mode = 0; render() })
+              }
+
               // ---------- ڈرائنگ ----------
               private fun render() {
                   popup?.dismiss()
@@ -1929,7 +2057,7 @@ jobs:
                   val v = logoView ?: return
                   val u = if (tick % 4 != 3) userBmp else null
                   v.scaleType = if (u != null) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
-                  if (u != null) v.setImageBitmap(u) else v.setImageResource(R.drawable.app_icon)
+                  if (u != null) v.setImageBitmap(u) else v.setImageResource(R.drawable.ic_launcher)
               }
 
               // لوگو پر ٹیپ کرنے سے اوپر کے سارے اختیارات کھلتے اور بند ہوتے ہیں
