@@ -29,10 +29,8 @@ object LanguageKeyboardLayouts {
     private const val LATIN_3 = "zxcvbnm"
     private const val IPA = "ɑɐɒæɓʙβɔɕçɗɖðəɘɚɛɜɞɟɠɡɢɣɤɥɦɧɨɪʝɭɬɮɯɰɱɲɳŋɴɵɸɹɺɻɽɾɿʀʁʂʃʄʈʉʊʋⱱʌʍχʎʏʐʑʒʔʕʡʢ"
     private const val ARABIC_MARKS = "ًٌٍَُِّْٰٖٜٟٓٔٗ٘ٙٚٛٝٞ"
-    private fun phoneticRows(extra: String = ""): List<String> {
-        val chunks = (IPA + ARABIC_MARKS + extra).chunked(9)
-        return (0 until 15).map { chunks.getOrElse(it) { "" } }
-    }
+    private fun phoneticRows(extra: String = ""): List<String> =
+        (IPA + ARABIC_MARKS + extra).chunked(9)
 
     private fun arabic(code: String, name: String, extra: String, provisional: Boolean = false) = Profile(
         code, name, if (provisional) "عربی بنیاد + مقامی/صوتی اضافے (عبوری)" else "عربی/فارسی رسم الخط",
