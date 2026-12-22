@@ -2659,7 +2659,18 @@ jobs:
 
       - name: Compile and package APK
         run: |
-          gradle -p proj --no-daemon clean assembleDebug
+          set +e
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt ${attempt}/4"
+            gradle -p proj --no-daemon --max-workers=2 clean assembleDebug
+            result=$?
+            if [ "$result" -eq 0 ]; then
+              exit 0
+            fi
+            echo "Gradle failed with exit code $result; retrying after dependency throttling/backoff."
+            sleep $((attempt * 20))
+          done
+          exit "$result"
 
       - name: Verify APK output
         run: |
