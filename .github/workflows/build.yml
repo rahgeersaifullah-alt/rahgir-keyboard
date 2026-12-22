@@ -396,6 +396,7 @@ jobs:
               private var updBrowser: Button? = null
               private var autoInstall = false
               private var retryInstallAfterPermission = false
+              @Volatile private var updateInstalling = false
               private var step1: TextView? = null
               private var step2: TextView? = null
               private val repo = "rahgeersaifullah-alt/rahgir-keyboard"
@@ -702,8 +703,16 @@ jobs:
                                   @Suppress("DEPRECATION") val x = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                                   if (x != null) { x.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(x) }
                               }
-                              PackageInstaller.STATUS_SUCCESS -> status(t("اپ ڈیٹ مکمل ہو گیا ✓", "Update installed ✓"))
-                              PackageInstaller.STATUS_FAILURE_ABORTED -> status(t("انسٹال منسوخ کر دیا گیا۔", "Installation cancelled."))
+                              PackageInstaller.STATUS_SUCCESS -> {
+                                  updateInstalling = false
+                                  runOnUiThread { updInstall?.isEnabled = true }
+                                  status(t("اپ ڈیٹ مکمل ہو گیا ✓", "Update installed ✓"))
+                              }
+                              PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                                  updateInstalling = false
+                                  runOnUiThread { updInstall?.isEnabled = true }
+                                  status(t("انسٹال منسوخ کر دیا گیا۔", "Installation cancelled."))
+                              }
                               else -> {
                                   val m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
                                   val conflict = m.contains("INCOMPATIBLE", true) || m.contains("signature", true) || m.contains("conflict", true)
@@ -851,27 +860,41 @@ jobs:
               // پہلے فائل اتارتا ہے، دستخط جانچتا ہے، پھر سسٹم انسٹالر کو دیتا ہے
               private fun installUpdate() {
                   val url = updUrl ?: return
+                  synchronized(this) { if (updateInstalling) return; updateInstalling = true }
                   if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                      updateInstalling = false
                       retryInstallAfterPermission = true
                       say(t("ایک بار راہگیر کی بورڈ کو ایپ انسٹال کرنے کی اجازت دیں؛ واپس آتے ہی اپ ڈیٹ خود شروع ہو جائے گا۔", "Allow Rahgeer Keyboard to install apps once; the update will resume automatically when you return."))
                       startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                       return
                   }
-                  status(t("ڈاؤن لوڈ ہو رہا ہے…", "Downloading…"))
+                  runOnUiThread { updInstall?.isEnabled = false }
+                  status(t("ڈاؤن لوڈ/تیاری ہو رہی ہے…", "Preparing update…"))
                   Thread {
                       try {
-                          val c = URL(url).openConnection() as HttpURLConnection
-                          c.connectTimeout = 10000; c.readTimeout = 30000
-                          if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode)
                           val f = File(cacheDir, "update.apk")
-                          c.inputStream.buffered(64 * 1024).use { ins ->
-                              f.outputStream().buffered(64 * 1024).use { out -> ins.copyTo(out, 64 * 1024) }
+                          val cachedFor = prefs.getString("cached_update_url", null)
+                          val cacheValid = f.isFile && f.length() >= 500000 && cachedFor == url && sameSigner(f)
+                          if (!cacheValid) {
+                              val c = URL(url).openConnection() as HttpURLConnection
+                              c.connectTimeout = 10000; c.readTimeout = 30000
+                              if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode)
+                              val temp = File(cacheDir, "update.apk.part")
+                              c.inputStream.buffered(64 * 1024).use { ins ->
+                                  temp.outputStream().buffered(64 * 1024).use { out -> ins.copyTo(out, 64 * 1024) }
+                              }
+                              if (temp.length() < 500000) { temp.delete(); throw Exception(t("فائل چھوٹی ہے: ", "file too small: ") + temp.length()) }
+                              if (!sameSigner(temp)) { temp.delete(); throw Exception("SIGNATURE_MISMATCH") }
+                              if (f.exists()) f.delete()
+                              if (!temp.renameTo(f)) throw Exception("Could not prepare APK cache")
+                              prefs.edit().putString("cached_update_url", url).apply()
                           }
                           if (f.length() < 500000) throw Exception(t("فائل چھوٹی ہے: ", "file too small: ") + f.length())
                           if (!sameSigner(f)) {
-                              status(t("نئی ایپ کے دستخط پرانی سے مختلف ہیں، اس لیے اس کے اوپر انسٹال نہیں ہو گی۔ پرانی ایپ ایک بار ہٹا کر انسٹال کریں (یا نیچے براؤزر والا بٹن)، پھر اپ ڈیٹ یہیں سے چلیں گے۔",
-                                  "The new app is signed differently, so it cannot install over the old one. Uninstall the old app once and install (or use the browser button); later updates will work here."))
-                              runOnUiThread { updBrowser?.visibility = View.VISIBLE }
+                              prefs.edit().remove("cached_update_url").apply()
+                              status(t("نئی ایپ کے دستخط پرانی سے مختلف ہیں۔", "The new APK signature does not match the installed app."))
+                              updateInstalling = false
+                              runOnUiThread { updInstall?.isEnabled = true; updBrowser?.visibility = View.VISIBLE }
                               return@Thread
                           }
                           status(t("انسٹالر کھل رہا ہے…", "Opening installer…"))
@@ -884,8 +907,11 @@ jobs:
                           s.commit(pi.intentSender)
                           s.close()
                       } catch (e: Exception) {
-                          status(t("اپ ڈیٹ شروع نہ ہو سکا: ", "Update could not start: ") + (e.message ?: e.javaClass.simpleName))
-                          runOnUiThread { updBrowser?.visibility = View.VISIBLE }
+                          updateInstalling = false
+                          val message = if (e.message == "SIGNATURE_MISMATCH") t("نئی APK کے دستخط مختلف ہیں۔", "The new APK signature does not match.")
+                              else (e.message ?: e.javaClass.simpleName)
+                          status(t("اپ ڈیٹ شروع نہ ہو سکا: ", "Update could not start: ") + message)
+                          runOnUiThread { updInstall?.isEnabled = true; updBrowser?.visibility = View.VISIBLE }
                       }
                   }.start()
               }
