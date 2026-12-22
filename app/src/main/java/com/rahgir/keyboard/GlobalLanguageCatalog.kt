@@ -49,9 +49,8 @@ object GlobalLanguageCatalog {
             Language("shd", "Kundal Shahi", "کنڈل شاہی", "Arab"),
             Language("oru", "Ormuri", "اورمڑی", "Arab"),
             Language("ydg", "Yidgha", "یدغہ", "Arab"),
-            Language("bsh", "Kati", "کاتی", ""),
+            Language("bsh", "Kati / Kateviri", "کاتی / کاتیویری", ""),
             Language("xvi", "Komviri / Kamviri", "کامویری", ""),
-            Language("bsh", "Kateviri", "کاتیویری", ""),
             Language("bkk", "Brokskat", "بروکسکَٹ", ""),
             Language("bdz", "Badeshi", "بدیشی", ""),
             Language("mki", "Dhatki", "ڈھاٹکی", ""),
@@ -61,6 +60,7 @@ object GlobalLanguageCatalog {
             Language("wtm", "Mewati", "میواتی", "Arab"),
             Language("lrk", "Loarki", "لوارکی", ""),
             Language("odk", "Oadki", "اوڈکی", ""),
+            Language("gjk", "Kachhi / Kachi", "کچھی", "Arab"),
             Language("nlm", "Mankiyali", "منکیالی", "")
         ),
         "IN" to listOf(
