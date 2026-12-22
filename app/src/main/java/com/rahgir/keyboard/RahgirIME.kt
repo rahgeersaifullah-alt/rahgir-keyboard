@@ -1,0 +1,1775 @@
+package com.rahgir.keyboard
+
+import android.Manifest
+import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.view.inputmethod.ExtractedTextRequest
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import java.util.Calendar
+import java.util.Locale
+import android.icu.text.SimpleDateFormat as IcuDateFormat
+import android.icu.util.ULocale
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import android.text.Editable
+import android.text.TextWatcher
+import android.text.InputType
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+
+class RahgirIME : InputMethodService() {
+
+    private lateinit var root: LinearLayout
+    private val h = Handler(Looper.getMainLooper())
+    private var lang = "ur"          // ur | sk | en
+    private var shift = false
+    private var mode = 0             // 0 حروف 1 فقرے 2 تلاش 3 ایموجی 4 کلپ بورڈ 5 علامات 6 AI
+    private var cat = 0
+    private var emojiSel = 1
+    private var snd = false
+    private var vibStyle = 0
+    private var hints = true
+    private var honor = true
+    private var sq = ""
+    private var autoFix = true
+    private var autoCap = true
+    private var dblSpace = true
+    private var hijriOff = 0
+    private var calcExpr = ""
+    private var lastSpaceAt = 0L
+    private var statusDate: TextView? = null
+    private var bgBmp: Bitmap? = null
+    private var bgStamp = 0L
+    private var vibLvl = 1               // 0 بند، 1 ہلکی، 2 درمیانی، 3 تیز
+    private var sndType = 0              // 0 بند، 1 نرم، 2 درمیانی، 3 ٹِک
+    private var sndVol = 1
+    private var flash = true
+    private var kr = 10
+    private var kg = 0
+    private var kb = 1
+    private var cnt = true
+    private var clk = true
+    private var countBadge: TextView? = null
+    private var statusCounts: TextView? = null
+    private var statusClock: TextView? = null
+    private var calY = 0
+    private var calM = 0
+    private var calendarTicker: TextView? = null
+    @Volatile private var weatherDisplay = ""
+    @Volatile private var weatherBusy = false
+    @Volatile private var weatherLastAttempt = 0L
+    private val extraCalendars = listOf(
+        Triple("persian", "فارسی شمسی", "fa_IR@calendar=persian"),
+        Triple("hebrew", "یہودی", "he_IL@calendar=hebrew"),
+        Triple("chinese", "چینی", "zh_CN@calendar=chinese"),
+        Triple("buddhist", "بدھ مت", "th_TH@calendar=buddhist"),
+        Triple("japanese", "جاپانی", "ja_JP@calendar=japanese"),
+        Triple("indian", "ہندوستانی قومی", "hi_IN@calendar=indian"),
+        Triple("coptic", "قبطی", "ar_EG@calendar=coptic"),
+        Triple("ethiopic", "حبشی", "am_ET@calendar=ethiopic"),
+        Triple("islamic-civil", "اسلامی مدنی", "ar@calendar=islamic-civil"),
+        Triple("islamic-umalqura", "اسلامی ام القریٰ", "ar_SA@calendar=islamic-umalqura")
+    )
+    private fun selectedExtraCalendar() = prefs.getString("extra_calendar", "persian") ?: "persian"
+    private fun extraCalendarText(id: String = selectedExtraCalendar()): String {
+        val item = extraCalendars.firstOrNull { it.first == id } ?: extraCalendars.first()
+        return try {
+            val fmt = IcuDateFormat("d MMMM y G", ULocale(item.third))
+            fmt.timeZone = android.icu.util.TimeZone.getDefault()
+            fmt.format(java.util.Date())
+        } catch (e: Exception) { item.second + " — " + clockText() }
+    }
+    private var one = 0                 // ایک ہاتھ کا موڈ: 0 بند، 1 بایاں، 2 دایاں
+    private var accent = 0
+    private var nast = true
+    private var sugBox: LinearLayout? = null
+    private var sugScroll: View? = null
+    private var titlesWrap: View? = null
+    private val sugRun = Runnable { fillSuggestions(); updateCount(); autoCapCheck() }
+    private val nastaliq: Typeface? by lazy {
+        try { Typeface.createFromAsset(assets, "NotoNastaliqUrdu.ttf") } catch (e: Exception) { null }
+    }
+    private var titleIdx = 0
+    private var titleView: TextView? = null
+    private var titleCol: LinearLayout? = null
+    private var subBox: LinearLayout? = null
+    private var logoView: ImageView? = null
+    private var userBmp: Bitmap? = null
+    private var tick = 0
+    private var caps = false
+    private var lastShift = 0L
+    private val titleTexts = listOf("KEYBOARD", "NEWS")
+    private var sr: SpeechRecognizer? = null
+    private var listening = false
+    private val titleTick = object : Runnable {
+        override fun run() {
+            val col = titleCol ?: return
+            val tv = titleView ?: return
+            if (!col.isAttachedToWindow) return
+            val w = col.width.toFloat().coerceAtLeast(dp(100).toFloat())
+            col.animate().translationX(-w).alpha(0f).setDuration(350).withEndAction {
+                titleIdx = (titleIdx + 1) % titleTexts.size
+                tick++
+                tv.text = titleTexts[titleIdx]; fillSub(); setLogoImage()
+                col.translationX = w
+                col.animate().translationX(0f).alpha(1f).setDuration(350).start()
+            }.start()
+            h.postDelayed(this, 3000)
+        }
+    }
+    private var page = 0            // اردو/سرائیکی: 0 مرکزی حروف، 1 باقی حروف
+    private var popup: PopupWindow? = null
+    private var isPw = false
+    private var aiBackup: String? = null
+    private var aiResult: String? = null
+    private val prefs by lazy { getSharedPreferences("rahgir", MODE_PRIVATE) }
+
+    private var dark = true
+    private var expanded = false
+    private var kh = 44
+    private var vib = true
+    private var cBg = 0; private var cKey = 0; private var cAlt = 0; private var cFg = 0
+    private var cAcc = 0; private var cAccFg = 0; private var cSar = 0
+    private var cStroke = 0; private var cGold = 0; private var cBar = 0
+
+    private val ur = listOf("قوعرتےءیہپ", "اسدفگحجکل", "زشچطبنمںھ", "ٹڈڑثذضظغخص")
+    private val sarExtra = "ٻڄڳݙڱݨ"
+    private val en = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+    private val urDigits = "۱۲۳۴۵۶۷۸۹۰"
+    private val urAlt = mapOf(
+        'ا' to "آأإ", 'ی' to "يئۓ", 'ے' to "ۓ", 'ہ' to "ۃۂھ", 'و' to "ؤ", 'ک' to "ك",
+        'ن' to "ں", 'ر' to "\u0613\u0612ڑ", 'ص' to "\uFDFA\u0610", 'ع' to "\u0611", 'ت' to "ٹۃ", 'د' to "ڈ", 'ز' to "ژ", 'گ' to "ڳ", 'ب' to "ٻ", 'ج' to "ڄ"
+    )
+    private val enAlt = mapOf(
+        'a' to "àáâä", 'e' to "èéêë", 'i' to "ìíî", 'o' to "òóôö", 'u' to "ùúûü",
+        's' to "ß", 'c' to "ç", 'n' to "ñ"
+    )
+    private fun e(s: String) = s.trim().split(" ").filter { it.isNotEmpty() }
+    private fun flagOf(cc: String) =
+        String(Character.toChars(0x1F1E6 + (cc[0] - 'A'))) + String(Character.toChars(0x1F1E6 + (cc[1] - 'A')))
+    private val flagCodes = ("PK SA AE QA KW OM BH YE JO LB SY IQ IR TR EG LY TN DZ MA SD SO AF BD IN LK NP MV BT MM ID MY BN SG TH VN PH CN JP KR GB US CA AU NZ DE FR IT ES PT NL BE CH AT SE NO DK FI IE RU UA PL GR BR AR MX ZA NG KE " +
+        "AD AG AI AL AM AO AR AS AW AX AZ BA BB BF BG BI BJ BL BM BO BQ BS BW BY BZ CC CD CF CG CI CK CL CM CO CR CU CV CW CX CY CZ DJ DM DO EC EE EH ER ET FJ FK FM FO GA GD GE GF GG GH GI GL GM GN GP GQ GS GT GU GW GY HK HN HR HT HU IL IM IO IS JE JM KG KH KI KM KN KP KY KZ LA LC LI LR LS LT LU LV MC MD ME MF MG MH MK ML MN MO MP MQ MR MS MT MU MW MZ NA NC NE NF NI NR NU PA PE PF PG PM PN PR PS PW PY RE RO RS RW SB SC SH SI SJ SK SL SM SN SR SS ST SV SX SZ TC TD TG TJ TK TL TM TO TT TV TW TZ UG UY UZ VA VC VE VG VI VU WF WS YT ZM ZW").split(" ").distinct()
+    private val emojiCats: List<Pair<String, List<String>>> by lazy {
+        listOf(
+            "😊" to e("😀 😃 😄 😁 😆 😅 😂 🤣 🥲 ☺️ 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 🤡 💩 👻 💀 ☠️ 👽 🤖 🎃"),
+            "👍" to e("👍 👎 👊 ✊ 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✌️ 🤞 🤟 🤘 👌 🤌 🤏 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 🤙 💪 ✍️ 🤳 💅 👀 👂 👃 👄 🧠 👶 👦 👧 👨 👩 🧔 👴 👵 👮 👷 💂 🤵 👰 🤰 🙋 🙆 🙅 🤷 🤦 💁"),
+            "🌙" to e("🤲 🕌 🕋 📿 🌙 ☪️ ⭐ 🌟 ✨ 🌹 🌺 🌸 💐 🌷 🕊️ 🤍 ❤️ 🧡 💛 💚 💙 💜 🖤 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ♥️"),
+            "🎉" to e("🎉 🎊 🎈 🎁 🎂 🍰 🥳 🎆 🎇 🧨 🏆 🥇 🥈 🥉 🏅 🎖️ 🎯 🎵 🎶 🎤 🎧 📣 📢 🔔 🎬 🎮 ⚽ 🏏 🏀 🏈 🎾"),
+            "🐶" to e("🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐴 🦄 🐝 🦋 🐌 🐞 🐢 🐍 🐙 🐬 🐳 🐟 🐠 🐘 🐪 🐫 🦒 🐑 🐐 🐓 🌳 🌴 🌵 🍀 🍁 🌾"),
+            "🍕" to e("☕ 🍵 🥛 🍽️ 🍛 🍚 🍲 🍜 🍕 🍔 🍟 🌭 🥪 🌮 🍗 🍖 🍎 🍌 🍇 🍉 🍊 🍓 🥭 🍍 🍑 🍒 🥕 🌽 🍞 🧀 🥚 🍫 🍬 🍩 🍪 🥤 🍯 🥜"),
+            "🚗" to e("🚗 🚕 🚌 🚑 🚓 🚒 🛵 🚲 🚂 ✈️ 🚀 🚢 ⛽ 🏠 🏢 🏥 🏫 🏞️ 🌅 🌄 🌇 🌆 🌃 ⛰️ 🏖️ 🌍 🌎 🌏"),
+            "📱" to e("📞 📱 💻 🖥️ 📷 📹 📺 📻 ⏰ ⌚ 📅 📆 📰 📚 📖 ✏️ 📝 📌 📍 📎 ✂️ 🔑 🔒 🔓 💡 🔋 💰 💳 🧾 📦 ✉️"),
+            "❗" to e("✅ ❌ ⚠️ ❗ ❓ ✔️ ➕ ➖ ➡️ ⬅️ ⬆️ ⬇️ 🔴 🟢 🔵 🟡 ⚪ ⚫ 💯 🔥 ⚡ 💥 💫 ☀️ 🌤️ ☁️ 🌧️ ⛈️ ❄️ 🌈 ☔"),
+            "🏳️" to flagCodes.map { flagOf(it) }
+        )
+    }
+
+    private fun p(s: String) = Color.parseColor(s)
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+    private fun fitTitle(tv: TextView, availPx: Int) {
+        if (availPx <= 0) return
+        val raw = tv.text.toString().replace("\n", " ")
+        val key = "$availPx|$raw"
+        if (tv.tag == key) return
+        tv.text = raw; tv.maxLines = 1
+        var sz = 12f
+        tv.textSize = sz
+        while (sz > 8f && tv.paint.measureText(raw) > availPx - dp(2)) { sz -= 0.5f; tv.textSize = sz }
+        // پھر بھی نہ سمائے تو دو سطروں میں: RAHGEER / KEYBOARD
+        if (tv.paint.measureText(raw) > availPx - dp(2)) { tv.text = raw.replaceFirst(" ", "\n"); tv.maxLines = 2; tv.textSize = 9f }
+        tv.tag = key
+    }
+    private fun hasUrdu(t: String) = t.any { it.code in 0x0600..0x06FF }
+    // نستعلیق حرف کو چابی کے عین بیچ میں لاتا ہے (حرف کی اصل شکل ناپ کر)
+    private fun centerInk(tv: TextView) {
+        return
+    }
+    private fun centerInkOld(tv: TextView) {
+        if (!(nast && nastaliq != null)) return
+        val txt = tv.text.toString()
+        if (txt.isEmpty()) return
+        val r = Rect()
+        tv.paint.getTextBounds(txt, 0, txt.length, r)
+        val fm = tv.paint.fontMetrics
+        val delta = -(fm.ascent + fm.descent) / 2f + (r.top + r.bottom) / 2f
+        val pad = Math.min(Math.abs(delta) * 2f, dp(16).toFloat()).toInt()
+        if (delta > 0) tv.setPadding(tv.paddingLeft, 0, tv.paddingRight, pad)
+        else tv.setPadding(tv.paddingLeft, pad, tv.paddingRight, 0)
+    }
+
+    private fun nq(tv: TextView, size: Float): TextView {
+        val f = if (nast) nastaliq else null
+        if (f != null) { tv.typeface = f; tv.textSize = size; tv.includeFontPadding = false }
+        return tv
+    }
+    private val vibrator: Vibrator? by lazy { try { getSystemService(VIBRATOR_SERVICE) as Vibrator } catch (e: Exception) { null } }
+    private var clickTrack: AudioTrack? = null
+    private var clickKey = ""
+
+    // اپنی چھوٹی سی ٹِک کی آواز بناتا ہے (فون کی "ٹچ ساؤنڈ" سیٹنگ پر منحصر نہیں)
+    private fun ensureClick() {
+        val key = "$sndType-$sndVol"
+        if (clickKey == key) return
+        clickKey = key
+        try { clickTrack?.release() } catch (e: Exception) {}
+        clickTrack = null
+        if (sndType == 0) return
+        try {
+            val freq = when (sndType) { 1 -> 700; 2 -> 1600; else -> 2600 }
+            val ms = when (sndType) { 1 -> 22; 2 -> 14; else -> 8 }
+            val vol = when (sndVol) { 0 -> 0.25f; 1 -> 0.55f; else -> 1f }
+            val sr = 22050
+            val n = sr * ms / 1000
+            val buf = ShortArray(n) { i ->
+                (Math.sin(2.0 * Math.PI * freq * i / sr) * Math.exp(-i.toDouble() / (n / 3.0)) * vol * 30000).toInt().toShort()
+            }
+            val t = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(n * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
+            t.write(buf, 0, n)
+            clickTrack = t
+        } catch (e: Exception) { clickTrack = null }
+    }
+
+    private fun playClick() {
+        if (sndType == 0) return
+        ensureClick()
+        val t = clickTrack ?: return
+        try { t.stop(); t.reloadStaticData(); t.play() } catch (e: Exception) {}
+    }
+
+    private fun buzz() { Haptics.play(vibrator, vibStyle, vibLvl) }
+
+    private fun feedback(v: View) { buzz(); playClick() }
+
+    private fun loadPrefs() {
+        dark = prefs.getBoolean("dark", true)
+        kh = prefs.getInt("kh", 44)
+        vib = prefs.getBoolean("vib", true)
+        vibStyle = prefs.getInt("vibStyle", 0)
+        hints = prefs.getBoolean("hints", true)
+        ClipStore.on = prefs.getBoolean("clip_on", true)
+        honor = prefs.getBoolean("honor", false)
+        autoFix = prefs.getBoolean("autoFix", true)
+        autoCap = prefs.getBoolean("autoCap", true)
+        dblSpace = prefs.getBoolean("dblSpace", true)
+        hijriOff = prefs.getInt("hijriOff", 0)
+        snd = prefs.getBoolean("snd", false)
+        vibLvl = if (prefs.contains("vibLvl")) prefs.getInt("vibLvl", 1) else if (vib) 1 else 0
+        sndType = prefs.getInt("sndType", if (snd) 2 else 0)
+        sndVol = prefs.getInt("sndVol", 1)
+        flash = prefs.getBoolean("flash", true)
+        kr = listOf(4, 10, 18)[prefs.getInt("krI", 1).coerceIn(0, 2)]
+        kg = prefs.getInt("kgI", 0)
+        kb = prefs.getInt("kbI", 1).coerceIn(0, 2)
+        cnt = prefs.getBoolean("cnt", true)
+        clk = prefs.getBoolean("clk", true)
+        one = prefs.getInt("one", 0)
+        accent = prefs.getInt("accent", 0)
+        nast = prefs.getBoolean("nast", true)
+        val accs = listOf("#16A34A" to "#15803D", "#3B82F6" to "#1D4ED8", "#A855F7" to "#7E22CE", "#EF4444" to "#B91C1C")
+        cBg = p(if (dark) "#0A1220" else "#E8EDF3")
+        cKey = p(if (dark) "#1A2437" else "#FFFFFF")
+        cAlt = p(if (dark) "#141D2E" else "#D5DEE8")
+        cBar = p(if (dark) "#0F1828" else "#F6F8FB")
+        cStroke = p(if (dark) "#2B3A55" else "#C5D0DD")
+        cFg = p(if (dark) "#F2F5FA" else "#0F172A")
+        cGold = p(if (dark) "#E8C46A" else "#8A5F00")
+        cAcc = p(accs[accent.coerceIn(0, 3)].let { if (dark) it.first else it.second })
+        cAccFg = p("#FFFFFF")
+        cSar = p(if (dark) "#F0A15C" else "#B4540A")
+    }
+
+    private fun shape(c: Int, s: Int = cStroke, r: Int = 10) = GradientDrawable().apply {
+        setColor(c); cornerRadius = dp(r).toFloat(); setStroke(dp(1), s)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        ClipStore.load(prefs)
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        cm.addPrimaryClipChangedListener { captureClip() }
+    }
+
+    override fun onDestroy() {
+        try { clickTrack?.release() } catch (e: Exception) {}
+        sr?.destroy()
+        super.onDestroy()
+    }
+
+    // جو بھی کاپی ہو اسے فہرست میں خود بخود شامل کرتا ہے
+    private fun captureClip() {
+        if (!ClipStore.on || isPw) return
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+            if (!t.isNullOrEmpty() && t.length < 100000) ClipStore.add(prefs, t)
+        } catch (e: Exception) {}
+    }
+
+    override fun onCreateInputView(): View {
+        loadPrefs()
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        render()
+        return root
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        checkUpdateBg()
+        val t = info?.inputType ?: 0
+        val cls = t and InputType.TYPE_MASK_CLASS
+        val v = t and InputType.TYPE_MASK_VARIATION
+        isPw = (cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+                (cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        captureClip()
+        if (::root.isInitialized) { loadPrefs(); render() }
+    }
+
+    // ---------- بنیادی بٹن ----------
+    private fun blend(a: Int, b: Int, t: Float): Int = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt())
+
+    // کلید کی شکل: کنارے، سادہ یا گریڈینٹ، لکیر (ایپ کی ترتیبات سے)
+    private fun keyShape(c: Int): android.graphics.drawable.Drawable {
+        // Raised 3D key: dark lower rim + softly highlighted upper face.
+        val base = GradientDrawable().apply {
+            setColor(blend(c, Color.BLACK, 0.48f))
+            cornerRadius = dp(kr + 2).toFloat()
+        }
+        val face = GradientDrawable().apply {
+            if (kg == 1) {
+                setColors(intArrayOf(blend(c, Color.WHITE, 0.22f), blend(c, Color.BLACK, 0.04f)))
+                setOrientation(GradientDrawable.Orientation.TOP_BOTTOM)
+            } else setColor(c)
+            cornerRadius = dp(kr).toFloat()
+            setStroke(dp(if (kb > 0) kb else 1), if (kb > 0) cStroke else blend(c, Color.WHITE, 0.30f))
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(base, face)).apply {
+            setLayerInset(1, 0, 0, 0, dp(4))
+        }
+    }
+
+    private fun btn(label: String, w: Float = 1f, bg: Int = cKey, fg: Int = cFg,
+                    alts: String? = null, onClick: () -> Unit): Button = KeyButton(this).apply {
+        text = label; textSize = 22f; isAllCaps = false
+        setTextColor(fg); background = keyShape(bg)
+        elevation = dp(6).toFloat(); translationZ = 0f; stateListAnimator = null
+        // Keep key bounds and position identical in pressed and released states.
+        scaleX = 1f; scaleY = 1f; translationY = 0f
+        if (hints && alts != null && alts.isNotEmpty()) {
+            keyHint = (if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)).let { if (isMark(it[0])) "\u0640" + it else it }
+            keyHintColor = cGold
+        }
+        minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
+        layoutParams = LinearLayout.LayoutParams(0, dp(kh), w).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+        setOnClickListener {
+            feedback(it)
+            onClick()
+        }
+        if (alts != null) setOnLongClickListener { showAlts(it, alts); true }
+        if (flash) setOnTouchListener { v, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> { v.background = keyShape(cAcc); (v as Button).setTextColor(cAccFg) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.background = keyShape(bg); (v as Button).setTextColor(fg) }
+            }
+            false
+        }
+    }
+
+    private fun row(views: List<View>) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+        clipChildren = false
+        clipToPadding = false
+        // Fixed row geometry: keys keep their allocated bounds when pressed/selected.
+        views.forEach { child ->
+            child.scaleX = 1f
+            child.scaleY = 1f
+            child.translationX = 0f
+            child.translationY = 0f
+            addView(child)
+        }
+    }
+
+    private fun chip(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
+        text = t; textSize = 14f; isAllCaps = false; setTextColor(fg); background = shape(bg, cStroke, 16)
+        minWidth = 0; minimumWidth = 0; setPadding(dp(12), 0, dp(12), 0)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
+        setOnClickListener { onClick() }
+        if (hasUrdu(t)) nq(this, 14f)
+    }
+
+    // ---------- ان پٹ ----------
+    private fun searching() = mode == 2 || (mode == 3 && emojiSel == emojiCats.size + 1)
+    private fun norm(s: String) = s.filter { !isMark(it) }
+
+    private fun put(t: String) {
+        if (searching()) { sq += t; render(); return }
+        currentInputConnection?.commitText(t, 1); refreshSug()
+    }
+    private fun refreshSug() { h.removeCallbacks(sugRun); h.postDelayed(sugRun, 40) }
+
+    // لکھے جا رہے لفظ کو ذاتی لغت میں یاد رکھتا ہے (پاس ورڈ خانوں میں نہیں)
+    private fun learnWord() {
+        if (isPw || !prefs.getBoolean("learn", true)) return
+        val b = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: return
+        val w = b.takeLastWhile { it.isLetter() }
+        if (w.length < 2) return
+        Dict.add(prefs, w)
+        val prev = b.dropLast(w.length).trimEnd().takeLastWhile { it.isLetter() }
+        if (prev.length >= 2) Dict.addPair(prefs, prev, w)
+    }
+
+    private fun currentPrefix(): String =
+        currentInputConnection?.getTextBeforeCursor(30, 0)?.toString().orEmpty().takeLastWhile { it.isLetter() }
+
+    private fun suggestionsFor(prefix: String): List<String> {
+        if (prefix.isEmpty() || isPw) return emptyList()
+        val en = lang == "en"
+        val mineW = Dict.suggest(prefs, prefix, en)
+        val built = (if (en) Words.en else if (lang == "sk") Words.sk + Words.ur else Words.ur).filter { it.length > prefix.length && it.startsWith(prefix, en) }
+        return (mineW + built).distinct().take(6)
+    }
+
+    private fun pickWord(pre: String, w: String) {
+        val ic = currentInputConnection
+        val b = ic?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+        val prev = b.dropLast(pre.length).trimEnd().takeLastWhile { it.isLetter() }
+        ic?.deleteSurroundingText(pre.length, 0)
+        put("$w ")
+        if (!isPw && prefs.getBoolean("learn", true)) {
+            Dict.add(prefs, w)
+            if (prev.length >= 2) Dict.addPair(prefs, prev, w)
+        }
+    }
+
+    // لفظ مکمل ہونے کے بعد (سپیس کے بعد) اگلے ممکنہ الفاظ
+    private fun nextWords(): List<String> {
+        if (mode != 0 || isPw) return emptyList()
+        val b = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+        if (b.isEmpty() || b.last().isLetter()) return emptyList()
+        val prev = b.trimEnd().takeLastWhile { it.isLetter() }
+        if (prev.length < 2) return emptyList()
+        return (Dict.next(prefs, prev) + (Words.next[prev] ?: emptyList())).distinct().take(6)
+    }
+
+    // اوپر کی پٹی: لفظ کی تجاویز، اور اگر کچھ نہ لکھا ہو تو فوری فقرے
+    private fun fillSuggestions() {
+        val box = sugBox ?: return
+        if (!box.isAttachedToWindow && box.childCount > 0) return
+        box.removeAllViews()
+        val pre = if (mode == 0) currentPrefix() else ""
+        val sug = if (pre.isEmpty()) nextWords() else suggestionsFor(pre)
+        sug.forEach { w -> box.addView(chip(w) { pickWord(pre, w) }) }
+        // Update notices belong only in the app's Updates screen.
+        // Keep the keyboard suggestion row reserved for actual word suggestions.
+        val show = sug.isNotEmpty()
+        sugScroll?.visibility = if (show) View.VISIBLE else View.GONE
+        titlesWrap?.visibility = if (show) View.INVISIBLE else View.VISIBLE
+    }
+    // چنے ہوئے متن کو بھی مٹاتا ہے (سب چنیں / کاپی کے بعد)
+    private fun del() {
+        if (searching()) { sq = sq.dropLast(1); render(); return }
+        val ic = currentInputConnection ?: return
+        if (!ic.getSelectedText(0).isNullOrEmpty()) ic.commitText("", 1)
+        else if (!ic.deleteSurroundingTextInCodePoints(1, 0)) ic.deleteSurroundingText(1, 0)
+        refreshSug()
+    }
+    // نئی سطر: ہمیشہ نیچے کی سطر بناتا ہے (بھیجنا نہیں)
+    private fun enter() {
+        if (searching()) { if (mode == 2) mode = 1 else emojiSel = 1; sq = ""; render(); return }
+        learnWord(); put("\n")
+    }
+
+    // ایپ کا اپنا عمل (بھیجیں / تلاش / جائیں…) الگ بٹن سے
+    private fun actionCode(): Int {
+        val io = currentInputEditorInfo?.imeOptions ?: 0
+        return if ((io and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) 0 else (io and EditorInfo.IME_MASK_ACTION)
+    }
+    private fun actionLabel(a: Int): String? = when (a) {
+        EditorInfo.IME_ACTION_SEND -> "بھیجیں"
+        EditorInfo.IME_ACTION_SEARCH -> "🔍"
+        EditorInfo.IME_ACTION_GO -> "➜"
+        EditorInfo.IME_ACTION_NEXT -> "⇥"
+        EditorInfo.IME_ACTION_DONE -> "✓"
+        EditorInfo.IME_ACTION_PREVIOUS -> "⇤"
+        else -> null
+    }
+    private fun doAction() {
+        learnWord()
+        val ic = currentInputConnection ?: return
+        if (!ic.performEditorAction(actionCode())) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+    }
+
+    // ⇧: پہلی بار = اگلا حرف بڑا؛ دوسری بار = ⇪ سب بڑے (لاک)؛ تیسری بار = واپس چھوٹے
+    private fun shiftTap() {
+        when {
+            caps -> { caps = false; shift = false }
+            shift -> caps = true
+            else -> shift = true
+        }
+        render()
+    }
+
+    private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "en"; else -> "ur" }; shift = false; caps = false; page = 0; mode = 0; render() }
+
+    // Searchable selector for keyboard layouts that are actually implemented.
+    // A language is never activated unless its own alphabet/layout exists.
+    private fun languagePicker() {
+        // Only layouts with verified alphabets are selectable. Other Pakistani
+        // languages are listed transparently as not yet implemented.
+        val options = listOf(
+            Triple("اردو", "Urdu", "ur" to true),
+            Triple("سرائیکی", "Saraiki", "sk" to true),
+            Triple("English", "English", "en" to true),
+            Triple("سندھی", "Sindhi", "sd" to false),
+            Triple("پنجابی (شاہ مکھی)", "Punjabi (Shahmukhi)", "pa" to false),
+            Triple("پشتو", "Pashto", "ps" to false),
+            Triple("بلوچی", "Balochi", "bal" to false),
+            Triple("ہندکو", "Hindko", "hnd" to false),
+            Triple("براہوی", "Brahui", "brh" to false),
+            Triple("کشمیری", "Kashmiri", "ks" to false),
+            Triple("فارسی", "Persian", "fa" to false)
+        )
+        try {
+            val wrap = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(8), dp(14), dp(4))
+            }
+            val search = EditText(this).apply {
+                hint = "زبان یا ملک تلاش کریں / Search"
+                isSingleLine = true
+            }
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val scroll = ScrollView(this).apply { addView(list) }
+            val dialog = android.app.AlertDialog.Builder(this)
+                .setTitle("پاکستانی زبانیں / Keyboard language")
+                .setView(wrap)
+                .setNegativeButton("بند کریں / Close", null)
+                .create()
+            fun fill(query: String) {
+                list.removeAllViews()
+                val q = query.trim()
+                options.filter { (urName, enName, _) ->
+                    q.isBlank() || urName.contains(q, true) || enName.contains(q, true) ||
+                        ("پاکستان پاکستان".contains(q, true) && q.isNotBlank())
+                }.forEach { (urName, enName, pair) ->
+                    val code = pair.first
+                    val enabled = pair.second
+                    val b = Button(this).apply {
+                        text = (if (lang == code) "✓  " else "") + urName + " · " + enName +
+                            if (enabled) "" else "  (تیاری جاری ہے)"
+                        isAllCaps = false
+                        isEnabled = enabled
+                        alpha = if (enabled) 1f else 0.58f
+                        setTextColor(cFg)
+                        background = keyShape(if (lang == code) cAcc else cKey)
+                        setOnClickListener {
+                            if (!enabled) {
+                                toast("اس زبان کے مکمل حروفی بٹن ابھی تیار نہیں؛ موجودہ زبان برقرار ہے۔")
+                            } else {
+                                lang = code
+                                prefs.edit().putString("keyboard_lang", code).apply()
+                                shift = false; caps = false; page = 0; mode = 0
+                                dialog.dismiss()
+                                render()
+                            }
+                        }
+                    }
+                    list.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+                        setMargins(0, dp(2), 0, dp(2))
+                    })
+                }
+                if (list.childCount == 0) list.addView(note("کوئی زبان نہیں ملی۔"))
+            }
+            wrap.addView(search)
+            wrap.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(280)))
+            dialog.setOnShowListener { fill(search.text?.toString().orEmpty()) }
+            dialog.show()
+            search.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { fill(s?.toString().orEmpty()) }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+        } catch (e: Exception) {
+            android.util.Log.e("RahgeerIME", "Language picker failed", e)
+            toast("زبانوں کی فہرست کھولنے میں مسئلہ؛ کی بورڈ کی موجودہ زبان برقرار ہے۔")
+        }
+    }
+    private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
+
+    private fun altOf(c: Char): String? {
+        if (lang == "en") { val a = enAlt[c] ?: return null; return if (shift) a.uppercase() else a }
+        return urAlt[c]
+    }
+
+    private fun showMenu(anchor: View, items: List<Pair<String, () -> Unit>>) {
+        popup?.dismiss()
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        val pw = PopupWindow(lay, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        items.forEach { (n, f) ->
+            lay.addView(Button(this).apply {
+                text = n; textSize = 13f; isAllCaps = false; setTextColor(cFg); background = shape(cKey)
+                minWidth = 0; minimumWidth = 0; setPadding(dp(10), 0, dp(10), 0)
+                setOnClickListener { pw.dismiss(); f() }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+        }
+        pw.setBackgroundDrawable(ColorDrawable(cAlt))
+        pw.isOutsideTouchable = true
+        pw.showAsDropDown(anchor, 0, -(anchor.height + dp(52)))
+        popup = pw
+    }
+
+    private fun showAlts(anchor: View, alts: String) {
+        popup?.dismiss()
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        val pw = PopupWindow(lay, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        alts.forEach { ch ->
+            lay.addView(Button(this).apply {
+                text = if (isMark(ch)) "\u0640$ch" else "$ch"; textSize = 20f; isAllCaps = false; if (lang != "en") nq(this, 18f)
+                setTextColor(cFg); background = shape(cKey)
+                minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
+                setOnClickListener { put("$ch"); pw.dismiss() }
+            }, LinearLayout.LayoutParams(dp(44), dp(48)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+        }
+        pw.setBackgroundDrawable(ColorDrawable(cAlt))
+        pw.isOutsideTouchable = true
+        pw.showAsDropDown(anchor, 0, -(anchor.height + dp(56)))
+        popup = pw
+    }
+
+    private fun backBtn(w: Float) = btn("⌫", w, cAlt) {}.apply {
+        stateListAnimator = null; elevation = dp(6).toFloat(); translationZ = 0f
+        scaleX = 1f; scaleY = 1f; translationY = 0f
+        val rep = object : Runnable { override fun run() { del(); h.postDelayed(this, 60) } }
+        setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    feedback(this); del(); h.postDelayed(rep, 400)
+                    if (flash) { background = keyShape(cAcc); setTextColor(cAccFg); scaleX = 1f; scaleY = 1f; translationY = 0f; elevation = dp(6).toFloat() }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    h.removeCallbacks(rep)
+                    if (flash) { background = keyShape(cAlt); setTextColor(cFg); scaleX = 1f; scaleY = 1f; translationY = 0f; elevation = dp(6).toFloat() }
+                }
+            }
+            true
+        }
+    }
+
+    // آواز سے ٹائپنگ: کی بورڈ کے اندر ہی (بغیر ڈائیلاگ) سنتا اور لکھتا ہے
+    private fun startVoice() {
+        if (listening) { sr?.stopListening(); return }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            toast("مائیک کی اجازت دیں")
+            startActivity(Intent(this, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("اس فون پر آواز پہچاننے کی سروس موجود نہیں"); return }
+        if (lang == "sk") toast("سرائیکی کی آواز پہچان دستیاب نہیں، اردو استعمال ہو رہی ہے")
+        sr?.destroy()
+        val r = SpeechRecognizer.createSpeechRecognizer(this)
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(p: Bundle?) { toast("بولیے…") }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(t: Int, p: Bundle?) {}
+            override fun onPartialResults(b: Bundle?) {
+                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (t != null) currentInputConnection?.setComposingText(t, 1)
+            }
+            override fun onResults(b: Bundle?) {
+                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (t != null) currentInputConnection?.commitText("$t ", 1)
+                listening = false; render()
+            }
+            override fun onError(e: Int) {
+                currentInputConnection?.finishComposingText()
+                listening = false; render()
+                toast(when (e) {
+                    6, 7 -> "آواز سمجھ نہیں آئی، دوبارہ کوشش کریں"
+                    1, 2, 4 -> "انٹرنیٹ چاہیے یا آواز کی سروس میں مسئلہ ہے"
+                    9 -> "مائیک کی اجازت نہیں"
+                    else -> "مائیک کی خرابی ($e)"
+                })
+            }
+        })
+        sr = r
+        r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang == "en") "en-US" else "ur-PK")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        })
+        listening = true; render()
+    }
+
+    private fun doCopy(cut: Boolean) {
+        val ic = currentInputConnection ?: return
+        val sel = ic.getSelectedText(0)?.toString()
+        if (sel.isNullOrEmpty()) { toast("پہلے متن چنیں (سب چنیں دبائیں)"); return }
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("rahgir", sel))
+        if (!isPw) ClipStore.add(prefs, sel)
+        if (cut) ic.commitText("", 1)
+        toast(if (cut) "کٹ ہو گیا" else "کاپی ہو گیا")
+        render()
+    }
+
+    private fun doPaste() {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+        if (t.isNullOrEmpty()) toast("کلپ بورڈ خالی ہے") else put(t)
+    }
+
+    private fun selectAllText() {
+        val ic = currentInputConnection ?: return
+        val et = ic.getExtractedText(ExtractedTextRequest(), 0)
+        if (et?.text != null) ic.setSelection(0, et.text.length)
+        else ic.performContextMenuAction(android.R.id.selectAll)
+    }
+
+    private fun installedCode(): Int = try {
+        val pi = packageManager.getPackageInfo(packageName, 0)
+        @Suppress("DEPRECATION")
+        if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode
+    } catch (e: Exception) { 0 }
+
+    // اپ کا اپ ڈیٹ صفحہ کھولتا ہے اور خود نیا ورژن ڈھونڈ کر انسٹال شروع کرتا ہے
+    private fun openUpdate() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("autoupdate", true))
+    }
+
+    // دن میں دو بار نیا ورژن دیکھتا ہے؛ ملے تو اوپر کی پٹی میں اپ ڈیٹ کا بٹن آ جاتا ہے
+    private fun checkUpdateBg() {
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("upd_checked", 0L) < 1L * 3600L * 1000L) return
+        prefs.edit().putLong("upd_checked", now).apply()
+        Thread {
+            try {
+                val c = java.net.URL("https://api.github.com/repos/rahgeersaifullah-alt/rahgir-keyboard/releases/latest").openConnection() as java.net.HttpURLConnection
+                c.setRequestProperty("Accept", "application/vnd.github+json")
+                c.setRequestProperty("User-Agent", "RahgirKeyboard")
+                c.connectTimeout = 10000; c.readTimeout = 15000
+                if (c.responseCode == 200) {
+                    val j = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                    val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
+                    prefs.edit().putInt("upd_remote", remote).apply()
+                    h.post { fillSuggestions() }
+                }
+            } catch (e: Exception) {}
+        }.start()
+    }
+
+    private fun openSettings() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    // ---------- الگ پینل ماڈیولز ----------
+    private fun panelButton(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label; isAllCaps = false; textSize = 14f
+            setOnClickListener { action() }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+        }
+    private fun panelTitle(title: String) { root.addView(note(title)) }
+
+    private fun renderSearch() {
+        panelTitle("تلاش — الفاظ اور تجاویز")
+        val q = sq.trim()
+        val matches = (Words.ur + Words.sk + Words.en).filter { q.isNotEmpty() && it.contains(q, true) }.distinct().take(24)
+        if (q.isEmpty()) root.addView(note("حروف سے تلاش لکھیں۔"))
+        matches.forEach { word -> root.addView(panelButton(word) { currentInputConnection?.commitText(word, 1); sq = ""; mode = 0; render() }) }
+        root.addView(panelButton("تلاش صاف کریں") { sq = ""; render() })
+        root.addView(panelButton("کی بورڈ پر واپس") { mode = 0; sq = ""; render() })
+    }
+
+    private fun renderEmoji() {
+        panelTitle("ایموجی")
+        val groups = listOf("😀 😃 😄 😁 😆 😅 😂 🙂 🙃 😉 😊 😍 🥰 😘 😎 🤔 😢 😭 😡", "👍 👎 👏 🙏 🤝 💪 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💯 ✨ 🔥", "🌹 🌷 🌸 🌺 🌻 🌼 🌙 ⭐ ☀️ 🌈 🌧️ ⚡ 🎉 🎊 🎁", "🍎 🍉 🍇 🍓 🍌 🍕 🍔 ☕ 🥤 ⚽ 🏏 🚗 ✈️ 🏠")
+        groups.forEach { line ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            line.split(" ").forEach { em -> r.addView(Button(this).apply {
+                text = em; textSize = 22f; minWidth = 0; isAllCaps = false
+                setOnClickListener { currentInputConnection?.commitText(em, 1) }
+                layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
+            }) }
+            root.addView(r)
+        }
+        root.addView(panelButton("واپس") { mode = 0; render() })
+    }
+
+    private fun renderClip() {
+        panelTitle("کلپ بورڈ — تازہ ترین پہلے")
+        ClipStore.load(prefs)
+        ClipStore.slots.forEachIndexed { index, value ->
+            if (value != null) root.addView(panelButton("${index + 1}. $value") {
+                currentInputConnection?.commitText(value, 1)
+            }.apply { setOnLongClickListener { ClipStore.removeAt(prefs, index); render(); true } })
+        }
+        root.addView(panelButton("فہرست صاف کریں") { ClipStore.clear(prefs); render() })
+        root.addView(panelButton("واپس") { mode = 0; render() })
+    }
+
+    private fun renderAi() {
+        panelTitle("AI تحریری مدد — اختیاری")
+        val result = aiResult
+        if (!result.isNullOrBlank()) {
+            root.addView(note(result))
+            root.addView(panelButton("نتیجہ لکھیں") { currentInputConnection?.commitText(result, 1); aiResult = null; mode = 0; render() })
+        } else {
+            root.addView(note("منتخب متن یا کرسر سے پہلے لکھا ہوا متن استعمال ہوگا۔ AI صرف آپ کی اجازت اور API کلید کے ساتھ چلے گا۔"))
+            listOf("تحریر بہتر کریں" to "Improve the wording while preserving meaning.", "مختصر کریں" to "Make the text concise.", "اردو میں ترجمہ" to "Translate the text into Urdu.").forEach { (label, instruction) ->
+                root.addView(panelButton(label) {
+                    val key = prefs.getString("ai_key", "").orEmpty()
+                    val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
+                    val input = if (selected.isNotBlank()) selected else currentInputConnection?.getTextBeforeCursor(500, 0)?.toString().orEmpty()
+                    if (!prefs.getBoolean("ai_on", false) || key.isBlank() || input.isBlank()) toast("AI اجازت، API کلید اور متن درکار ہیں")
+                    else { toast("AI کام کر رہا ہے…"); AiHelper.run(key, instruction, input) { answer, error -> aiResult = answer ?: error ?: "جواب نہیں ملا"; render() } }
+                })
+            }
+        }
+        root.addView(panelButton("واپس") { aiResult = null; mode = 0; render() })
+    }
+
+    // ---------- ڈرائنگ ----------
+    private fun render() {
+        popup?.dismiss()
+        h.removeCallbacks(titleTick)
+        titleView = null; titleCol = null; subBox = null; logoView = null
+        root.removeAllViews()
+        root.setBackgroundColor(cBg)
+        try {
+            val bgf = File(filesDir, "kb_bg.jpg")
+            if (bgf.exists()) {
+                if (bgBmp == null || bgStamp != bgf.lastModified()) { bgBmp = BitmapFactory.decodeFile(bgf.path); bgStamp = bgf.lastModified() }
+                bgBmp?.let { b ->
+                    root.background = android.graphics.drawable.LayerDrawable(arrayOf(
+                        android.graphics.drawable.BitmapDrawable(resources, b),
+                        ColorDrawable((cBg and 0x00FFFFFF) or (0xCC shl 24))))
+                }
+            } else bgBmp = null
+        } catch (e: Exception) {}
+        val extra = if (one == 0) 0 else (resources.displayMetrics.widthPixels * 0.2f).toInt()
+        root.setPadding(dp(4) + (if (one == 2) extra else 0), dp(4), dp(4) + (if (one == 1) extra else 0), dp(4))
+        // اوپر کی پٹی: لوگو + (بدلتا نام یا لفظ تجاویز) + اردو / English / سرائیکی کے تین بٹن
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            addView(logo())
+            addView(FrameLayout(this@RahgirIME).apply {
+                addView(titlesView(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+                addView(chipsScroll(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
+                addView(pill(n, lang == c) { lang = c; shift = false; caps = false; page = 0; mode = 0; render() })
+            }
+        })
+        if (expanded) root.addView(toolbar())
+        if (expanded) root.addView(statusRow())
+        when (mode) {
+            0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
+            3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); 10 -> renderCalendarList(); else -> renderAi()
+        }
+        // انٹر/سینڈ کا ایک بڑا اضافی بار نہیں؛ ہر متعلقہ موڈ کا ایکشن نیچے چھوٹے کلید کی صورت میں ہے۔
+    }
+
+    // زبان کے تین چھوٹے بٹن (جگہ کم لیتے ہیں تاکہ نام پورا نظر آئے)
+    private fun pill(t: String, on: Boolean, onClick: () -> Unit) = Button(this).apply {
+        text = t; textSize = 11f; isAllCaps = false; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+        setPadding(dp(5), 0, dp(5), 0)
+        setTextColor(if (on) cAccFg else cFg)
+        background = keyShape(if (on) cAcc else cKey)
+        elevation = dp(4).toFloat(); translationZ = dp(1).toFloat()
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply { setMargins(dp(1), 0, dp(1), 0) }
+        setOnClickListener { onClick() }
+    }
+
+    // اپنی تصویر ہو تو وہ دکھتی ہے، اور ہر چوتھی تبدیلی پر راہگیر کا لوگو آ جاتا ہے
+    private fun setLogoImage() {
+        val v = logoView ?: return
+        val u = if (tick % 4 != 3) userBmp else null
+        v.scaleType = if (u != null) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
+        if (u != null) v.setImageBitmap(u) else v.setImageResource(R.drawable.rahgeer_keyboard_logo)
+    }
+
+    // لوگو پر ٹیپ کرنے سے اوپر کے سارے اختیارات کھلتے اور بند ہوتے ہیں
+    private fun logo(): View {
+        val img = ImageView(this).apply {
+            userBmp = try { BitmapFactory.decodeFile(File(filesDir, "user_logo.jpg").path) } catch (e: Exception) { null }
+            logoView = this
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = GradientDrawable().apply { setShape(GradientDrawable.RECTANGLE); cornerRadius = dp(11).toFloat(); setColor(Color.TRANSPARENT); setStroke(dp(1), cGold) }
+            elevation = dp(6).toFloat()
+            clipToOutline = true
+            contentDescription = "راہگیر"
+            setOnClickListener { feedback(it); expanded = !expanded; render() }
+            setLogoImage()
+        }
+        // لوگو کے کونے پر چھوٹا نشان: اب تک لکھے گئے کل الفاظ
+        val badge = TextView(this).apply {
+            textSize = 9f; setTypeface(null, Typeface.BOLD); setTextColor(Color.BLACK); gravity = Gravity.CENTER
+            background = GradientDrawable().apply { setShape(GradientDrawable.RECTANGLE); cornerRadius = dp(8).toFloat(); setColor(cGold) }
+            setPadding(dp(3), 0, dp(3), 0); minWidth = dp(16); minHeight = dp(16); visibility = View.GONE
+        }
+        countBadge = badge
+        h.post { updateCount() }
+        return FrameLayout(this).apply {
+            addView(img, FrameLayout.LayoutParams(dp(54), dp(50)).apply { setMargins(dp(2), dp(2), dp(2), dp(4)) })
+            addView(badge, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END))
+            layoutParams = LinearLayout.LayoutParams(dp(58), dp(54)).apply { setMargins(0, 0, dp(3), 0) }
+        }
+    }
+
+    // سوشل میڈیا کے رنگوں والے سادہ بلبلے (سرکاری لوگو نہیں)
+    private fun bubble(label: String, bg: Int, stroke: Int = Color.TRANSPARENT, grad: IntArray? = null) = TextView(this).apply {
+        text = label; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            setShape(GradientDrawable.OVAL)
+            if (grad != null) { setColors(grad); setOrientation(GradientDrawable.Orientation.TL_BR) } else setColor(bg)
+            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+        }
+        layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { setMargins(0, 0, dp(3), 0) }
+    }
+
+    // نام کے نیچے کی سطر: کی بورڈ پر "سچے پاکستانی بنیے 🇵🇰"، نیوز پر سوشل میڈیا کے بلبلے
+    private fun fillSub() {
+        val box = subBox ?: return
+        box.removeAllViews()
+        if (titleIdx == 0) {
+            box.addView(TextView(this).apply { text = "سچے پاکستانی بنیے 🇵🇰"; textSize = 11f; setTextColor(cGold); maxLines = 1 })
+        } else {
+            listOf(
+                bubble("f", p("#1877F2")),
+                bubble("◎", 0, grad = intArrayOf(p("#F58529"), p("#DD2A7B"), p("#8134AF"))),
+                bubble("♪", p("#111111"), p("#25F4EE")),
+                bubble("▶", p("#FF0000")),
+                bubble("✆", p("#25D366"))
+            ).forEachIndexed { i, b ->
+                b.scaleX = 0f; b.scaleY = 0f
+                box.addView(b)
+                b.animate().scaleX(1f).scaleY(1f).setStartDelay(60L * i).setDuration(220).start()
+            }
+        }
+    }
+
+    // نام اور اس کے نیچے کی سطر ساتھ ساتھ بائیں سرکتے ہیں، اور لوگو کے پیچھے سے گزرتے ہیں (ڈبے سے باہر نہیں دِکھتے)
+    private fun titlesView(): View {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@RahgirIME).apply {
+                text = "RAHGEER KEYBOARD"; textSize = 14f; setTypeface(null, Typeface.BOLD); setTextColor(cGold); maxLines = 1; letterSpacing = 0.035f; setShadowLayer(dp(3).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
+            })
+            val tv = TextView(this@RahgirIME).apply {
+                text = titleTexts[titleIdx]; textSize = 11f; setTypeface(null, Typeface.BOLD); setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+                setTextColor(cGold); maxLines = 1; letterSpacing = 0.12f
+            }
+            titleView = tv
+            val sb = LinearLayout(this@RahgirIME).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
+            }
+            subBox = sb
+            addView(tv)
+            addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(20)))
+        }
+        titleCol = col
+        val wrap = FrameLayout(this).apply {
+            clipChildren = true
+            addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        titlesWrap = wrap
+        fillSub()
+        h.postDelayed(titleTick, 3000)
+        return wrap
+    }
+
+    private fun chipsScroll(): View = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        val box = LinearLayout(this@RahgirIME).apply { orientation = LinearLayout.HORIZONTAL }
+        sugBox = box
+        sugScroll = this
+        addView(box)
+        fillSuggestions()
+    }
+
+    private fun tool(icon: String, label: String, on: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        layoutParams = LinearLayout.LayoutParams(dp(54), dp(50))
+        background = keyShape(if (on) blend(cKey, cGold, 0.18f) else cAlt)
+        elevation = dp(3).toFloat(); translationZ = dp(1).toFloat()
+        addView(TextView(this@RahgirIME).apply { text = icon; textSize = 18f; gravity = Gravity.CENTER; setTextColor(cFg) })
+        addView(TextView(this@RahgirIME).apply {
+            text = label; textSize = 10f; gravity = Gravity.CENTER; maxLines = 1
+            setTextColor(if (on) cGold else cFg)
+            if (hasUrdu(label)) nq(this, 10f)
+        })
+        setOnClickListener {
+            feedback(it)
+            onClick()
+        }
+    }
+
+    private fun ctrlKey(code: Int, withShift: Boolean) {
+        val ic = currentInputConnection ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or (if (withShift) KeyEvent.META_SHIFT_ON else 0)
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
+    }
+
+    // بٹنوں کی پٹی دائیں بائیں سرکتی ہے
+    private fun toolbar(): View = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        background = shape(cBar, cStroke, 12)
+        addView(row(listOf(
+            tool("🌐", "زبان تبدیل") { languagePicker() },
+            tool("✨", "AI مدد", mode == 6) { toggle(6) },
+            tool("📝", "جملے", mode == 1 || mode == 2) { toggle(1) },
+            tool("😊", "ایموجی", mode == 3) { toggle(3) },
+            tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
+            tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
+            tool("📅", "کیلنڈر", mode == 8 || mode == 10) { calY = 0; mode = if (mode == 10) 0 else 10; render() },
+            tool("🧮", "کیلکولیٹر", mode == 9) { toggle(9) },
+            tool("↶", "واپس") { ctrlKey(KeyEvent.KEYCODE_Z, false) },
+            tool("↷", "آگے") { ctrlKey(KeyEvent.KEYCODE_Z, true) },
+            tool(if (dark) "☀️" else "🌙", "تھیم") { prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render() },
+        tool("⬆️", "اپ ڈیٹ") { openUpdate() },
+        tool("⚙️", "سیٹنگز") { openSettings() }
+        )))
+    }
+
+    private fun mine(): MutableList<String> {
+        val s = prefs.getString("mine2", null)
+        if (s != null) return s.split("\u0001").filter { it.isNotEmpty() }.toMutableList()
+        return (prefs.getStringSet("mine", emptySet()) ?: emptySet()).toMutableList()
+    }
+    private fun saveMine(l: List<String>) = prefs.edit().putString("mine2", l.distinct().joinToString("\u0001")).apply()
+    private fun favorites(): MutableList<String> =
+        (prefs.getStringSet("favorite_phrases", emptySet()) ?: emptySet()).toMutableList()
+    private fun saveFavorites(l: List<String>) =
+        prefs.edit().putStringSet("favorite_phrases", LinkedHashSet(l.distinct())).apply()
+    private fun copyPhrase(t: String) {
+        val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("RAHGEER KEYBOARD", t))
+        android.widget.Toast.makeText(this, "جملہ کاپی ہوگیا", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    private fun sharePhrase(t: String) {
+        try {
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, t)
+            }
+            startActivity(android.content.Intent.createChooser(intent, "جملہ شیئر کریں"))
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "شیئر نہیں ہو سکا", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    private fun allPhrases() = Phrases.categories.flatMap { it.second } + mine()
+
+    // ---------- حروف ----------
+    private fun letter(c: Char): Button {
+        val ch = if (shift) c.uppercaseChar() else c
+        return btn("$ch", alts = altOf(c)) { put("$ch"); if (shift && !caps) { shift = false; render() } }
+    }
+    private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also {
+        nastaliq?.let { font -> it.typeface = font }
+        it.textSize = 21f
+        it.includeFontPadding = false
+        (it as? KeyButton)?.centerInk = true
+    }
+
+    private fun renderKeys() {
+        if (lang == "en") {
+            root.addView(row(en[0].map { letter(it) } + backBtn(1.05f)))
+            root.addView(row(en[1].map { letter(it) }))
+            root.addView(row(listOf(btn(if (caps) "⇪" else "⇧", 1.4f, if (caps) cGold else if (shift) cAcc else cAlt, if (caps) cBg else if (shift) cAccFg else cFg) { shiftTap() }) +
+                en[2].map { letter(it) } + btn("↵", 1.05f, cAcc, cAccFg) { enter() }))
+        } else {
+            val pg = btn("⇆", 1.2f, if (page == 1) cAcc else cAlt, if (page == 1) cAccFg else cFg) { page = 1 - page; render() }.apply { setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
+            if (page == 0) {
+                if (honor) {
+                    val signs = listOf("\uFDFA" to "صلی اللہ علیہ وسلم", "\u0611" to "علیہ السلام", "\u0613" to "رضی اللہ تعالیٰ عنہ",
+                        "\u0612" to "رحمۃ اللہ علیہ", "\uFDFB" to "جل جلالہ", "\uFDF2" to "اللہ")
+                    root.addView(row(signs.map { (sg, full) ->
+                        smallBtn(if (isMark(sg[0])) "\u0640" + sg else sg, 1f, 40, cAlt, cGold, 24f) { put(sg) }.apply {
+                            setOnLongClickListener { put(full); true }
+                        }
+                    } + smallBtn("اعراب", 1.5f, 40, cAlt, cFg, 14f) { marksTab = 0; mode = 7; render() }))
+                }
+                root.addView(row(ur[0].map { uletter(it) } + backBtn(1.0f)))
+                root.addView(row(ur[1].map { uletter(it) }))
+                root.addView(row(listOf(pg) + ur[2].map { uletter(it) } + btn("↵", 1.4f, cAcc, cAccFg) { enter() }))
+                if (lang == "sk") root.addView(row(sarExtra.map { c ->
+                    btn("$c", 1f, cKey, cSar) { put("$c") }.apply {
+                        nq(this, 17f); (this as? KeyButton)?.centerInk = true
+                        layoutParams = LinearLayout.LayoutParams(0, dp(kh * 3 / 4), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
+                    }
+                }))
+            } else {
+                root.addView(row(ur[3].map { uletter(it) } + backBtn(1.2f)))
+                root.addView(row("آئۓۃؤأ۔؟؛".map { uletter(it) }))
+                root.addView(row(listOf(pg) + listOf("،", "٪", "\uFDFA", "\u0613", "\u0612", "\u0611", "\uFDF2").map { markKey(it) } +
+                    btn("اعراب", 1.7f, cAlt) { marksTab = 0; mode = 7; render() }.apply { textSize = 13f } +
+                    btn("↵", 1.0f, cAcc, cAccFg) { enter() }))
+            }
+        }
+        val comma = if (lang == "en") "," else "،"
+        val dot = if (lang == "en") "." else "۔"
+        root.addView(row(listOfNotNull(
+            btn("123", 1.4f, cAlt) { mode = 5; render() }.apply { textSize = 14f },
+            btn(if (actionCode() == EditorInfo.IME_ACTION_SEND) "➤ SEND" else actionLabel(actionCode()) ?: "➤ SEND",
+                 1.35f, Color.rgb(190, 35, 45), Color.WHITE) { doAction() }.apply {
+                 textSize = 12f; maxLines = 1; includeFontPadding = false
+              },
+            if (lang != "en") btn("\uFDFA", 1f, cAlt, cGold) { put("\uFDFA") }.apply {
+                textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
+            } else null,
+            btn(comma, 1f, cAlt) { put(comma) },
+            btn("اردو • English • سرائیکی", 3.8f, cAlt) { spaceTap() }.apply {
+                textSize = 9.5f; maxLines = 1; includeFontPadding = false
+                setOnLongClickListener { languagePicker(); true }
+            },
+            btn(dot, 1f, cAlt) { put(dot) },
+            btn(if (listening) "⏹" else "🎤", 1f, if (listening) cAcc else cAlt, if (listening) cAccFg else cFg) { startVoice() },
+            btn("⌨", 1f, cAlt) { requestHideSelf(0) }.apply {
+                setOnLongClickListener { one = (one + 1) % 3; prefs.edit().putInt("one", one).apply(); render(); true }
+            }
+        )))
+    }
+
+    private fun renderSym() {
+        val digits = if (lang == "en") "1234567890" else urDigits
+        root.addView(row(digits.map { c -> btn("$c") { put("$c") } }))
+        listOf("@#$%&*-+()", if (lang == "en") "!?:;\"'/_=<>" else "۔،؟!؛:\"'/_=").forEach { s ->
+            root.addView(row(s.map { c -> btn("$c", 1f, cAlt) { put("$c") } }))
+        }
+        root.addView(row(listOf(
+            btn("◀", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT) },
+            btn("▲", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_UP) },
+            btn("▼", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_DOWN) },
+            btn("▶", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT) },
+            btn("⇤", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_MOVE_HOME) },
+            btn("⇥", 1f, cAlt) { sendDownUpKeyEvents(KeyEvent.KEYCODE_MOVE_END) },
+            btn("⌫ لفظ", 1.7f, cAlt) { delWord() }.apply { textSize = 13f }
+        )))
+        root.addView(row(listOf(
+            btn("ABC", 1.6f, cAlt) { mode = 0; render() },
+            btn(" ", 5f, cAlt) { put(" ") },
+            backBtn(1.5f),
+            btn("↵", 1.5f, cAcc, cAccFg) { enter() }
+        )))
+    }
+
+    private fun applyFix() {
+        val ic = currentInputConnection ?: return
+        val b = ic.getTextBeforeCursor(40, 0)?.toString() ?: return
+        val w = b.takeLastWhile { it.isLetter() }
+        if (w.isEmpty()) return
+        val en = lang == "en"
+        val fx = (if (en) Words.fixEn[w.lowercase()] else Words.fixUr[w]) ?: return
+        val out = if (en && w != "i" && w[0].isUpperCase()) fx.replaceFirstChar { it.uppercase() } else fx
+        ic.deleteSurroundingText(w.length, 0)
+        ic.commitText(out, 1)
+    }
+
+    // سپیس: خود درستی، لفظ یاد رکھنا، اور دو بار سپیس پر نقطہ
+    private fun spaceTap() {
+        if (searching()) { sq += " "; render(); return }
+        val ic = currentInputConnection ?: return
+        val now = System.currentTimeMillis()
+        val b = ic.getTextBeforeCursor(3, 0)?.toString().orEmpty()
+        if (dblSpace && !isPw && now - lastSpaceAt < 450 && b.length >= 2 && b.last() == ' ' && b[b.length - 2].isLetterOrDigit()) {
+            ic.deleteSurroundingText(1, 0)
+            put(if (lang == "en") ". " else "۔ ")
+            lastSpaceAt = 0L
+            return
+        }
+        if (autoFix && !isPw) applyFix()
+        learnWord()
+        put(" ")
+        lastSpaceAt = now
+    }
+
+    // انگریزی میں جملے کے شروع پر خود بڑا حرف
+    private fun autoCapCheck() {
+        if (!autoCap || lang != "en" || mode != 0 || isPw || caps || shift) return
+        val b = currentInputConnection?.getTextBeforeCursor(5, 0)?.toString() ?: return
+        val t = b.trimEnd()
+        val atStart = b.isEmpty() || b.endsWith("\n") || (b.endsWith(" ") && t.isNotEmpty() && (t.last() == '.' || t.last() == '!' || t.last() == '?'))
+        if (atStart) { shift = true; render() }
+    }
+
+    private fun delWord() {
+        val ic = currentInputConnection ?: return
+        val b = ic.getTextBeforeCursor(60, 0)?.toString().orEmpty()
+        if (b.isEmpty()) return
+        val t = b.trimEnd()
+        val n = (b.length - t.length) + t.takeLastWhile { !it.isWhitespace() }.length
+        ic.deleteSurroundingText(maxOf(n, 1), 0)
+        refreshSug()
+    }
+
+    // ---------- اعراب اور اسلامی علامات ----------
+    private var marksTab = 0
+    private fun isMark(c: Char) = c.code in 0x0610..0x061A || c.code in 0x064B..0x065F || c.code == 0x0670 || c.code in 0x06D6..0x06DC
+    private fun markKey(m: String): Button {
+        val lab = if (m.length == 1 && isMark(m[0])) "\u0640" + m else m
+        return btn(lab, 1f, cAlt) { put(m) }.apply { textSize = 18f }
+    }
+
+    private fun renderMarks() {
+        root.addView(chipRow(listOf("اعراب", "علامات اور دعائیہ کلمات"), marksTab) { i -> marksTab = i; render() })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        if (marksTab == 0) {
+            // زبر، زیر، پیش، تنوین، شد، جزم، کھڑی زبر/زیر، الٹا پیش، مد، ہمزہ، غنہ اور قرآنی وقف کی علامات
+            list.addView(row(listOf("\u064E", "\u0650", "\u064F", "\u064B", "\u064D", "\u064C", "\u0651", "\u0652", "\u0670", "\u0656", "\u0657").map { markKey(it) }))
+            list.addView(row(listOf("\u0653", "\u0654", "\u0655", "\u0658", "\u06D6", "\u06D7", "\u06D8", "\u06D9", "\u06DA", "\u06DB", "\u0640").map { markKey(it) }))
+            list.addView(note("حرف لکھنے کے فوراً بعد نشان دبائیں تو وہ اسی حرف پر لگتا ہے۔ (زبر، زیر، پیش، دو زبر، دو زیر، دو پیش، شد، جزم، کھڑی زبر، کھڑا زیر، الٹا پیش، مد، ہمزہ، غنہ، وقف کی علامات)"))
+        } else {
+            list.addView(row(listOf("\uFDFA", "\u0610", "\u0613", "\u0612", "\u0611", "\uFDF2", "\uFDFB").map { markKey(it) }))
+            listOf("صلی اللہ علیہ وسلم", "صلی اللہ علیہ وآلہ وسلم", "رضی اللہ تعالیٰ عنہ", "رضی اللہ تعالیٰ عنہا",
+                "رضی اللہ تعالیٰ عنہم", "رضی اللہ عنہما", "رحمۃ اللہ علیہ", "رحمہ اللہ تعالیٰ", "علیہ السلام", "علیہا السلام",
+                "علیہم السلام", "جل جلالہ", "عز وجل", "سبحانہ و تعالیٰ", "تبارک و تعالیٰ")
+                .forEach { ph -> list.addView(phraseBtn(ph) { put(ph) }) }
+        }
+        addList(list)
+    }
+
+    // ---------- گھڑی، تاریخ، گنتی ----------
+    private val monthsUr = listOf("جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر")
+    private val daysUr = listOf("اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ")
+    private val hijriUr = listOf("محرم", "صفر", "ربیع الاول", "ربیع الثانی", "جمادی الاول", "جمادی الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذیقعد", "ذوالحجہ")
+
+    private fun clockText(): String =
+        android.text.format.DateFormat.format(if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "hh:mm a", Calendar.getInstance()).toString()
+
+    private fun dateText(): String {
+        val c = Calendar.getInstance()
+        return daysUr[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH) + " " + monthsUr[c.get(Calendar.MONTH)]
+    }
+
+    // اسلامی تاریخ (ام القریٰ حساب + آپ کا چنا ہوا فرق؛ پاکستان میں چاند کی رویت سے ایک دن کا فرق ہو سکتا ہے)
+    private fun hijriText(c: Calendar): String = try {
+        val hc = android.icu.util.IslamicCalendar()
+        try { hc.calculationType = android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA } catch (e: Exception) {}
+        hc.timeInMillis = c.timeInMillis
+        if (hijriOff != 0) hc.add(android.icu.util.Calendar.DATE, hijriOff)
+        hc.get(android.icu.util.Calendar.DAY_OF_MONTH).toString() + " " + hijriUr[hc.get(android.icu.util.Calendar.MONTH)] +
+            " " + hc.get(android.icu.util.Calendar.YEAR) + "ھ"
+    } catch (e: Exception) { "" }
+
+    // بکرمی (دیسی) تاریخ: تخمینی، مہینے کا آغاز ایک دن آگے پیچھے ہو سکتا ہے
+    private val bikramiMonths = listOf("چیت", "ویساکھ", "جیٹھ", "ہاڑ", "ساون", "بھادوں", "اسوج", "کتک", "منگھر", "پوہ", "ماگھ", "پھاگن")
+    private val bikramiStart = listOf(2 to 14, 3 to 14, 4 to 15, 5 to 15, 6 to 16, 7 to 16, 8 to 16, 9 to 16, 10 to 15, 11 to 15, 0 to 14, 1 to 13)
+    private fun bikramiText(c: Calendar): String = try {
+        val y = c.get(Calendar.YEAR)
+        var bestMs = Long.MIN_VALUE
+        var bi = 0
+        for (yy in (y - 1)..y) for ((i, st) in bikramiStart.withIndex()) {
+            val s = Calendar.getInstance().apply { set(yy, st.first, st.second, 0, 0, 0) }
+            if (s.timeInMillis <= c.timeInMillis && s.timeInMillis > bestMs) { bestMs = s.timeInMillis; bi = i }
+        }
+        val days = ((c.timeInMillis - bestMs) / 86400000L).toInt() + 1
+        val afterNewYear = c.get(Calendar.MONTH) > 2 || (c.get(Calendar.MONTH) == 2 && c.get(Calendar.DAY_OF_MONTH) >= 14)
+        days.toString() + " " + bikramiMonths[bi] + " " + (if (afterNewYear) y + 57 else y + 56) + " بکرمی"
+    } catch (e: Exception) { "" }
+
+    private fun fullDates(): String {
+        val c = Calendar.getInstance()
+        return c.get(Calendar.DAY_OF_MONTH).toString() + " " + monthsUr[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR) +
+            " عیسوی · " + hijriText(c) + " · " + bikramiText(c)
+    }
+
+    private val clockRun = object : Runnable {
+        override fun run() {
+            val b = statusClock ?: return
+            if (!b.isAttachedToWindow) return
+            updateStatus()
+            h.postDelayed(this, 15000)
+        }
+    }
+     private fun seasonText(): String {
+         return when (Calendar.getInstance().get(Calendar.MONTH)) {
+             2, 3, 4 -> "بہار"
+             5, 6, 7 -> "گرمی"
+             8, 9 -> "خزاں"
+             else -> "سردی"
+         }
+     }
+
+     private fun fetchWeatherIfNeeded() {
+         if (!prefs.getBoolean("show_weather", false)) return
+         val city = prefs.getString("weather_city", "")?.trim().orEmpty()
+         if (city.length < 2) { weatherDisplay = " · شہر منتخب کریں"; return }
+         val now = System.currentTimeMillis()
+         if (weatherBusy || (now - weatherLastAttempt < 30 * 60 * 1000L && weatherDisplay.isNotEmpty())) return
+         weatherBusy = true
+         weatherLastAttempt = now
+         Thread {
+             var result = ""
+             try {
+                 val q = java.net.URLEncoder.encode(city, "UTF-8")
+                 val geo = (URL("https://geocoding-api.open-meteo.com/v1/search?name=" + q + "&count=1&language=ur&format=json").openConnection() as HttpURLConnection).apply {
+                     connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
+                 }
+                 val geoJson = JSONObject(geo.inputStream.bufferedReader().use { it.readText() })
+                 geo.disconnect()
+                 val place = geoJson.optJSONArray("results")?.optJSONObject(0)
+                 if (place == null) throw IllegalArgumentException("شہر نہیں ملا")
+                 val lat = place.getDouble("latitude")
+                 val lon = place.getDouble("longitude")
+                 val placeName = place.optString("name", city)
+                 val wx = (URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&timezone=auto").openConnection() as HttpURLConnection).apply {
+                     connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
+                 }
+                 val wxJson = JSONObject(wx.inputStream.bufferedReader().use { it.readText() })
+                 wx.disconnect()
+                 val current = wxJson.getJSONObject("current")
+                 val temp = current.getDouble("temperature_2m")
+                 val code = current.getInt("weather_code")
+                 val desc = when (code) {
+                     0 -> "صاف"; 1, 2 -> "جزوی ابر"; 3 -> "ابر آلود"
+                     45, 48 -> "دھند"; 51, 53, 55, 56, 57 -> "بوندا باندی"
+                     61, 63, 65, 66, 67 -> "بارش"; 71, 73, 75, 77 -> "برف"
+                     80, 81, 82 -> "بارش کے چھینٹے"; 85, 86 -> "برف باری"
+                     95, 96, 99 -> "گرج چمک"; else -> "موسم دستیاب"
+                 }
+                 result = " · " + placeName + ": " + desc + " " + String.format(java.util.Locale.US, "%.1f", temp) + "°C"
+             } catch (e: Exception) {
+                 result = " · موسم دستیاب نہیں"
+             }
+             weatherDisplay = result
+             weatherBusy = false
+             h.post { if (statusClock != null && prefs.getBoolean("show_weather", false)) { updateStatus(); updateCount() } }
+         }.start()
+     }
+
+     private fun updateStatus() {
+         statusClock?.text = daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1] + "   ·   🕐 " + clockText()
+        statusDate?.text = fullDates()
+        calendarTicker?.apply {
+             text = "✦ " + extraCalendars.firstOrNull { it.first == selectedExtraCalendar() }?.second.orEmpty() +
+                 "  ·  " + extraCalendarText() + "  　　▾"
+             visibility = if (prefs.getBoolean("show_extra_calendar", false)) View.VISIBLE else View.GONE
+         }
+    }
+
+    // پوری تحریر کے کل الفاظ اور حروف (کرسر سے پہلے اور بعد کا سارا متن)
+    private fun updateCount() {
+        val badge = countBadge
+        if (isPw) { badge?.visibility = View.GONE; statusCounts?.text = ""; return }
+          val ic = currentInputConnection
+          val all = ic?.getTextBeforeCursor(50000, 0)?.toString().orEmpty() + ic?.getTextAfterCursor(50000, 0)?.toString().orEmpty()
+          val words = all.split(Regex("\\s+")).count { it.isNotEmpty() }
+          badge?.visibility = View.GONE
+          val paragraphs = all.split(Regex("\\n+")).count { it.isNotBlank() }
+          val sentences = if (all.isBlank()) 0 else all.split(Regex("[.!?؟۔؛]+|\\n+")).count { it.isNotBlank() }
+          // ترتیب: حروف، الفاظ، پیراگراف، جملے
+          val countText = if (cnt) "حروف: " + all.length + " · الفاظ: " + words + " · پیرا: " + paragraphs + " · جملے: " + sentences else ""
+          val seasonTextLine = if (prefs.getBoolean("show_season", true)) "موسم: " + seasonText() else ""
+          fetchWeatherIfNeeded()
+          val weatherEnabled = prefs.getBoolean("show_weather", true)
+          val liveWeatherLine = if (weatherEnabled) {
+              if (weatherDisplay.isNotBlank()) "درجۂ حرارت: " + weatherDisplay.trim().removePrefix("·").trim()
+              else "درجۂ حرارت: شہر منتخب کریں"
+          } else ""
+          statusCounts?.text = listOf(countText, seasonTextLine, liveWeatherLine).filter { it.isNotBlank() }.joinToString("      ·      ")
+    }
+
+    private fun statusRow(): View = LinearLayout(this).apply {
+        // مستقل تاریخ کی پٹی: گھڑی/الفاظ کی قطار سے الگ، ہمیشہ نظر آئے۔
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(6), dp(2), dp(6), dp(2))
+        val open = View.OnClickListener { feedback(it); calY = 0; mode = 10; render() }
+
+        val top = LinearLayout(this@RahgirIME).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        val a = TextView(this@RahgirIME).apply {
+            textSize = 10f; setTextColor(cFg); maxLines = 1
+            if (!cnt) visibility = View.INVISIBLE
+        }
+        val b = TextView(this@RahgirIME).apply {
+            textSize = 10f; setTextColor(cGold); maxLines = 1; gravity = Gravity.END
+            if (!clk) visibility = View.INVISIBLE
+            setOnClickListener(open)
+        }
+        statusCounts = a; statusClock = b
+         top.addView(a, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+             marginEnd = dp(12)
+         })
+         top.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+             marginStart = dp(8)
+         })
+        addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val d = TextView(this@RahgirIME).apply {
+            textSize = 9.5f
+            setTextColor(cGold)
+            maxLines = 1
+            isSingleLine = true
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(3), dp(2), dp(3), dp(2))
+            setOnClickListener(open)
+            contentDescription = "عیسوی، ہجری اور بکرمی تاریخ"
+        }
+        statusDate = d
+        addView(d, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val ticker = TextView(this@RahgirIME).apply {
+            textSize = 8.5f; setTextColor(cGold); gravity = Gravity.CENTER
+            maxLines = 1; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1; isSelected = true
+            setPadding(dp(4), dp(1), dp(4), dp(1))
+            background = shape(cBar, cStroke, 5)
+            setOnClickListener(open)
+        }
+        calendarTicker = ticker
+        addView(ticker, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)).apply {
+            setMargins(dp(2), dp(1), dp(2), dp(1))
+        })
+         ticker.visibility = if (prefs.getBoolean("show_extra_calendar", false)) View.VISIBLE else View.GONE
+        d.visibility = View.VISIBLE
+        updateStatus(); updateCount()
+        h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
+    }
+
+    // ---------- کیلنڈر ----------
+    private fun calToday() { val c = Calendar.getInstance(); calY = c.get(Calendar.YEAR); calM = c.get(Calendar.MONTH) }
+
+    private fun smallBtn(label: String, w: Float, hDp: Int, bg: Int, fg: Int, size: Float, onClick: () -> Unit) = Button(this).apply {
+        text = label; textSize = size; isAllCaps = false; setTextColor(fg); background = keyShape(bg)
+        minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0)
+        layoutParams = LinearLayout.LayoutParams(0, dp(hDp), w).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
+        setOnClickListener { feedback(it); onClick() }
+    }
+
+    private fun renderCalendarList() {
+        root.addView(row(listOf(
+            smallBtn("واپس", 1f, 40, cAlt, cFg, 12f) { mode = 8; render() },
+            smallBtn("منتخب تاریخ", 2f, 40, cAcc, cAccFg, 12f) { mode = 8; render() }
+        )))
+        val current = selectedExtraCalendar()
+        root.addView(TextView(this).apply {
+            text = "اضافی کیلنڈر منتخب کریں — انتخاب محفوظ رہے گا"
+            textSize = 12f; setTextColor(cGold); gravity = Gravity.CENTER
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+        })
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        extraCalendars.forEachIndexed { index, item ->
+            val sample = extraCalendarText(item.first)
+            val b = Button(this).apply {
+                text = (if (item.first == current) "✓  " else "") + item.second + "\\n" + sample
+                textSize = 12f; isAllCaps = false; maxLines = 2
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setTextColor(if (item.first == current) cAccFg else cFg)
+                background = keyShape(if (item.first == current) cAcc else cKey)
+                minHeight = dp(48); setPadding(dp(12), dp(5), dp(12), dp(5))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(dp(3), dp(2), dp(3), dp(2))
+                }
+                setOnClickListener {
+                    prefs.edit().putString("extra_calendar", item.first).apply()
+                    mode = 8
+                    updateStatus()
+                    render()
+                }
+            }
+            list.addView(b)
+        }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    private fun renderCalendar() {
+        if (calY == 0) calToday()
+        val now = Calendar.getInstance()
+        val first = Calendar.getInstance().apply { set(calY, calM, 1, 12, 0, 0) }
+        val offset = first.get(Calendar.DAY_OF_WEEK) - 1
+        val days = first.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val isThisMonth = now.get(Calendar.YEAR) == calY && now.get(Calendar.MONTH) == calM
+        val title = monthsUr[calM] + " " + calY + (if (isThisMonth) "\n" + hijriText(now) + "\n" + bikramiText(now) else "")
+        root.addView(row(listOf(
+            smallBtn("ABC", 0.8f, 38, cAlt, cFg, 12f) { mode = 0; render() },
+            smallBtn("تمام کیلنڈر", 1.7f, 38, cAlt, cGold, 11f) { mode = 10; render() },
+            smallBtn("◀", 0.7f, 38, cAlt, cFg, 16f) { calM--; if (calM < 0) { calM = 11; calY-- }; render() },
+            smallBtn(title, 2.6f, if (isThisMonth) 52 else 38, cKey, cGold, 11f) { calToday(); render() },
+            smallBtn("▶", 0.8f, 38, cAlt, cFg, 16f) { calM++; if (calM > 11) { calM = 0; calY++ }; render() },
+            smallBtn("آج", 0.9f, 38, cAcc, cAccFg, 12f) { calToday(); render() }
+        )))
+        root.addView(row(daysUr.map { d ->
+            TextView(this).apply {
+                text = d; textSize = 9f; gravity = Gravity.CENTER; setTextColor(cGold); maxLines = 1
+                layoutParams = LinearLayout.LayoutParams(0, dp(16), 1f)
+            }
+        }))
+        val weeks = (offset + days + 6) / 7
+        for (w in 0 until weeks) {
+            root.addView(row((0 until 7).map { d ->
+                val day = w * 7 + d - offset + 1
+                if (day in 1..days) {
+                    val isToday = isThisMonth && day == now.get(Calendar.DAY_OF_MONTH)
+                    smallBtn(day.toString(), 1f, 28, if (isToday) cAcc else cKey, if (isToday) cAccFg else cFg, 13f) {
+                        val c = Calendar.getInstance().apply { set(calY, calM, day, 12, 0, 0) }
+                        put(daysUr[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + day + " " + monthsUr[calM] + " " + calY)
+                        mode = 0; render()
+                    }
+                } else {
+                    TextView(this).apply { layoutParams = LinearLayout.LayoutParams(0, dp(28), 1f) }
+                }
+            }))
+        }
+    }
+
+    // ---------- کیلکولیٹر ----------
+    private fun renderCalc() {
+        val result = Calc.eval(calcExpr)
+        root.addView(row(listOf(
+            smallBtn("ABC", 0.9f, 44, cAlt, cFg, 12f) { mode = 0; render() },
+            TextView(this).apply {
+                text = (if (calcExpr.isEmpty()) "0" else calcExpr) + "\n= " + (result ?: "—")
+                textSize = 15f; setTextColor(cGold); gravity = Gravity.CENTER_VERTICAL or Gravity.END; maxLines = 2
+                setPadding(dp(8), 0, dp(8), 0); background = shape(cBar, cStroke, 8)
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 4f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
+            }
+        )))
+        fun key(l: String, bg: Int = cKey, fg: Int = cFg, act: () -> Unit) = smallBtn(l, 1f, 36, bg, fg, 17f, act)
+        fun add(c: String) = key(c) { calcExpr += c; render() }
+        fun op(c: String) = key(c, cAlt, cFg) { calcExpr += c; render() }
+        root.addView(row(listOf(
+            key("C", cAlt, cFg) { calcExpr = ""; render() }, op("("), op(")"),
+            key("⌫", cAlt, cFg) { calcExpr = calcExpr.dropLast(1); render() }, op("÷"))))
+        root.addView(row(listOf(add("7"), add("8"), add("9"), op("%"), op("×"))))
+        root.addView(row(listOf(add("4"), add("5"), add("6"), add("."), op("−"))))
+        root.addView(row(listOf(add("1"), add("2"), add("3"), add("0"), op("+"))))
+        root.addView(row(listOf(
+            key("=", cAcc, cAccFg) { if (result != null) { calcExpr = result; render() } },
+            smallBtn("نتیجہ لکھیں", 1.5f, 36, cKey, cFg, 12f) { if (result != null) { put(result); mode = 0; render() } },
+            smallBtn("حساب لکھیں", 1.5f, 36, cKey, cFg, 12f) { if (result != null) { put(calcExpr + " = " + result); mode = 0; render() } }
+        )))
+    }
+
+    // ---------- مشترک پینل ----------
+    private fun chipRow(names: List<String>, sel: Int, onPick: (Int) -> Unit) = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(LinearLayout(this@RahgirIME).apply {
+            orientation = LinearLayout.HORIZONTAL
+            names.forEachIndexed { i, n -> addView(chip(n, if (i == sel) cAcc else cKey, if (i == sel) cAccFg else cFg) { onPick(i) }) }
+        })
+    }
+
+    private fun phraseBtn(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
+        text = t; isAllCaps = false; textSize = 11.5f; minHeight = 0; minimumHeight = 0
+        setPadding(dp(8), dp(3), dp(8), dp(3)); gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        if (nast) nastaliq?.let { typeface = it }
+        setTextColor(fg); background = shape(bg)
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }
+        setOnClickListener {
+            feedback(it)
+            onClick()
+        }
+    }
+
+    private fun addList(list: LinearLayout, bottom: List<View>? = null) {
+        root.addView(ScrollView(this).apply { addView(list) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3 * kh - 24)))
+        root.addView(row(bottom ?: listOf(btn("ABC", 1.4f, cAlt) { mode = 0; render() }, backBtn(1f),
+            btn("↵", 1.4f, cAcc, cAccFg) { enter() })))
+    }
+
+    private fun note(t: String) = TextView(this).apply {
+        text = t; setTextColor(cFg); textSize = 14f; layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setPadding(dp(8), dp(6), dp(8), dp(6))
+    }
+
+    // ---------- فقرے ----------
+    private fun renderPhrases() {
+        // ہر منتخب کی بورڈ زبان کے لیے اسی زبان کے فقرے دکھائیں۔
+        val localized: List<Pair<String, List<String>>> = when (lang) {
+            "en" -> listOf(
+                "Condolences" to listOf(
+                    "Please accept my heartfelt condolences. May you and your family find strength and comfort.",
+                    "I am deeply sorry for your loss. You are in my thoughts and prayers.",
+                    "May the memories of your loved one bring you comfort and peace."
+                ),
+                "Get well soon" to listOf(
+                    "Wishing you a speedy recovery and better health. Please take good care of yourself.",
+                    "I hope each new day brings you strength, comfort, and healing.",
+                    "Sending warm wishes for your quick recovery. May you feel better soon."
+                ),
+                "Congratulations" to listOf(
+                    "Many congratulations on your wonderful achievement. Wishing you continued success.",
+                    "May this new chapter bring happiness, growth, and countless opportunities.",
+                    "Heartfelt congratulations to you and your family. Best wishes for the future."
+                ),
+                "Encouragement" to listOf(
+                    "Keep going. Every small step brings you closer to your goal.",
+                    "Difficult times do not last forever. Stay patient and keep believing in yourself.",
+                    "Your effort matters. Learn from today and move forward with confidence."
+                ),
+                "Daily messages" to listOf(
+                    "Good morning! May your day be peaceful, productive, and full of blessings.",
+                    "Thank you for your kindness and support. I truly appreciate it.",
+                    "Please forgive me if my words or actions caused any inconvenience."
+                ),
+                "Business" to listOf(
+                    "Wishing you honesty, growth, and success in your business.",
+                    "Thank you for your trust. We value your time and continued support.",
+                    "May your hard work lead to lasting success and new opportunities."
+                )
+            )
+            "sk" -> listOf(
+                "تعزیت" to listOf(
+                    "تہاݙے پیارے دے وچھوڑے دا ٻݙا افسوس اے۔ اللہ پاک تہاݙے خاندان کوں صبر تے حوصلہ ݙیوے۔",
+                    "اللہ پاک مرحوم دی مغفرت فرمائے تے انہاں دے درجات بلند کرے۔ اس دکھ دی گھڑی وچ اساں تہاݙے نال آں۔",
+                    "اللہ کریم تہاݙے دل کوں سکون عطا فرمائے تے ایہہ صدمہ برداشت کرݨ دی ہمت ݙیوے۔"
+                ),
+                "عیادت" to listOf(
+                    "اللہ پاک تہاکوں جلد صحت کاملہ عطا فرمائے۔ اساں تہاݙی صحت یابی کیتے دعاگو ہاں۔",
+                    "رب کریم ہر تکلیف دور کرے تے تہاݙے وجود کوں صحت تے سکون نال بھر ݙیوے۔",
+                    "اپݨا خیال رکھو، اللہ پاک جلد تندرستی عطا فرمائے۔"
+                ),
+                "مبارکباد" to listOf(
+                    "تہاکوں ایہہ خوشی دی گھڑی بہت بہت مبارک ہووے۔ اللہ پاک ایندے وچ برکت پاوے۔",
+                    "تہاݙی کامیابی تے دلوں مبارکباد۔ رب کریم ایں توں ودھ کامیابیاں عطا فرمائے۔",
+                    "اللہ پاک تہاݙے نویں سفر کوں خیر، خوشی تے کامیابی دا ذریعہ بݨاوے۔"
+                ),
+                "حوصلہ افزائی" to listOf(
+                    "حوصلہ رکھو، مشکل ویلا ہمیشہ کائنی رہندا۔ اللہ پاک آسانی پیدا فرمائے۔",
+                    "محنت جاری رکھو، رب کریم دی رحمت نال کامیابی ضرور ملسی۔",
+                    "مایوس نہ تھیوو، ہر آزمائش دے نال آسانی وی آندی اے۔"
+                ),
+                "روزمرہ" to listOf(
+                    "السلام علیکم، تہاݙا حال چال ٹھیک اے؟ اللہ پاک خوش رکھے۔",
+                    "تہاݙی مہربانی دا بہت شکریہ، اللہ پاک تہاکوں جزائے خیر ݙیوے۔",
+                    "جے میݙی ڳالھ نال تہاݙا دل دکھیا ہووے تاں معاف کر ݙیو۔"
+                ),
+                "کاروبار" to listOf(
+                    "اللہ پاک تہاݙے کاروبار وچ حلال رزق تے ڈھیر برکت عطا فرمائے۔",
+                    "تہاݙے اعتماد دا شکریہ، اساں تہاݙی خدمت کیتے حاضر ہاں۔",
+                    "رب کریم تہاݙی محنت قبول کرے تے کاروبار وچ ترقی عطا فرمائے۔"
+                )
+            )
+            else -> Phrases.categories
+        }
+        val cats = localized + ("⭐ پسندیدہ" to favorites()) + ("✍️ میرے فقرے" to mine())
+        if (cat >= cats.size) cat = 0
+        root.addView(chipRow(listOf("🔍 تلاش") + cats.map { it.first }, cat + 1) { i ->
+            if (i == 0) { mode = 2; sq = "" } else { cat = i - 1; mode = 1 }
+            render()
+        })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val favIndex = localized.size
+        val isFav = cat == favIndex
+        val isMine = cat == cats.size - 1
+        val visiblePhrases = cats[cat].second
+        root.addView(row(listOf(
+            smallBtn("🎲 اتفاقی جملہ", 0.52f, 36, cAlt, cFg, 11f) {
+                val pool = if (visiblePhrases.isNotEmpty()) visiblePhrases else allPhrases()
+                pool.randomOrNull()?.let { put(it) }
+            },
+            smallBtn("⭐ پسندیدہ: ${favorites().size}", 0.48f, 36, cGold, cBg, 11f) {
+                cat = favIndex; mode = 1; render()
+            }
+        )))
+        if (isMine) list.addView(phraseBtn("➕ موجودہ تحریر کو میرے فقروں میں محفوظ کریں", cSar, cAccFg) {
+            val t = currentInputConnection?.getTextBeforeCursor(300, 0)?.toString()?.trim().orEmpty()
+            if (t.isNotEmpty()) {
+                val saved = mine()
+                if (t !in saved) saveMine(saved + t)
+                android.widget.Toast.makeText(this, "آپ کا جملہ محفوظ ہوگیا", android.widget.Toast.LENGTH_SHORT).show()
+                render()
+            } else android.widget.Toast.makeText(this, "پہلے ٹیکسٹ باکس میں کچھ لکھیں", android.widget.Toast.LENGTH_SHORT).show()
+        })
+        if (visiblePhrases.isEmpty()) {
+            list.addView(phraseBtn(if (isFav) "ابھی کوئی پسندیدہ جملہ محفوظ نہیں۔ کسی جملے کو دیر تک دباکر ⭐ منتخب کریں۔" else "اس زمرے میں ابھی کوئی جملہ موجود نہیں۔", cBar, cFg) {})
+        }
+        val phraseBgs = listOf(0xFF203A56.toInt(), 0xFF294536.toInt(), 0xFF4A354F.toInt(), 0xFF4A4430.toInt(), 0xFF28464A.toInt(), 0xFF49383A.toInt())
+        visiblePhrases.forEachIndexed { index, ph ->
+            val phraseBg = if (isFav || isMine) phraseBgs[index % phraseBgs.size] else phraseBgs[index % phraseBgs.size]
+            list.addView(phraseBtn(ph, phraseBg, 0xFFF5F5F5.toInt()) { put(ph) }.apply {
+                textSize = 11.5f
+                setOnLongClickListener { v ->
+                    val fav = favorites()
+                    val options = mutableListOf<Pair<String, () -> Unit>>()
+                    options.add("📋 جملہ کاپی کریں" to { copyPhrase(ph) })
+                    options.add(if (ph in fav) "★ پسندیدہ سے ہٹائیں" to { saveFavorites(fav - ph); render() }
+                        else "☆ پسندیدہ میں محفوظ کریں" to { saveFavorites(fav + ph); render() })
+                    options.add("↗ جملہ شیئر کریں" to { sharePhrase(ph) })
+                    if (isMine) {
+                        options.add("⬆️ اوپر منتقل کریں" to { val l = mine(); val i = l.indexOf(ph); if (i > 0) { l.removeAt(i); l.add(i - 1, ph); saveMine(l); render() } })
+                        options.add("✏️ ایڈٹ کریں" to { saveMine(mine() - ph); put(ph); render() })
+                        options.add("🗑 حذف کریں" to { saveMine(mine() - ph); render() })
+                    }
+                    showMenu(v, options)
+                    true
+                }
+            })
+        }
+        addList(list)
+    }
+    // Close RahgirIME class (previous commit missed this final brace).
+    }
