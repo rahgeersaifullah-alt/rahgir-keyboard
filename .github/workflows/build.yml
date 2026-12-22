@@ -2655,3 +2655,21 @@ jobs:
                   }
                   addList(list)
               }
+          EOF
+
+      - name: Compile and package APK
+        run: |
+          gradle -p proj --no-daemon clean assembleDebug
+
+      - name: Verify APK output
+        run: |
+          test -s proj/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh proj/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rahgeer-keyboard-debug-apk
+          path: proj/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
