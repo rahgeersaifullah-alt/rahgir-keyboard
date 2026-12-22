@@ -45,7 +45,7 @@ object LanguageKeyboardLayouts {
             name = "Brahui",
             scriptLabel = "براہوئی عربی-فارسی رسم الخط",
             rows = listOf(
-                "اا آ",
+                "ا آ ب پ ت ٹ ث ج چ ح خ".replace(" ", ""),
                 "د ڈ ذ ر ڑ ز ژ س ش ص ض",
                 "ط ظ ع غ ف ق ک گ ل ڷ م ن ں و ہ ھ ء ی ے".replace(" ", "")
             ),
