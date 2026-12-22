@@ -2310,30 +2310,30 @@ jobs:
               }
 
               private fun statusRow(): View = LinearLayout(this).apply {
-                  orientation = LinearLayout.VERTICAL
+                  orientation = LinearLayout.HORIZONTAL
+                  gravity = Gravity.CENTER_VERTICAL
                   setPadding(dp(6), dp(2), dp(6), dp(2))
-                  val top = LinearLayout(this@RahgirIME).apply {
-                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                      layoutDirection = View.LAYOUT_DIRECTION_LTR
-                  }
+                  layoutDirection = View.LAYOUT_DIRECTION_LTR
                   val open = View.OnClickListener { feedback(it); calY = 0; mode = 8; render() }
-                  val a = TextView(this@RahgirIME).apply { textSize = 11f; setTextColor(cFg); maxLines = 1; if (!cnt) visibility = View.INVISIBLE }
-                  val b = TextView(this@RahgirIME).apply {
-                      textSize = 11f; setTextColor(cGold); maxLines = 1; gravity = Gravity.END
-                      if (!clk) visibility = View.INVISIBLE
-                      setOnClickListener(open)
+                  val a = TextView(this@RahgirIME).apply {
+                      textSize = 10f; setTextColor(cFg); maxLines = 1
+                      if (!cnt) visibility = View.INVISIBLE
                   }
                   val d = TextView(this@RahgirIME).apply {
-                      textSize = 10f; setTextColor(cGold); maxLines = 2; gravity = Gravity.CENTER
+                      textSize = 9f; setTextColor(cGold); maxLines = 2; gravity = Gravity.CENTER
                       layoutDirection = View.LAYOUT_DIRECTION_RTL
                       if (!clk) visibility = View.GONE
                       setOnClickListener(open)
                   }
+                  val b = TextView(this@RahgirIME).apply {
+                      textSize = 10f; setTextColor(cGold); maxLines = 1; gravity = Gravity.END
+                      if (!clk) visibility = View.INVISIBLE
+                      setOnClickListener(open)
+                  }
                   statusCounts = a; statusClock = b; statusDate = d
-                  top.addView(a, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                  top.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                  addView(top)
-                  addView(d, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                  addView(a, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                  addView(d, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
+                  addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                   updateStatus(); updateCount()
                   h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
               }
