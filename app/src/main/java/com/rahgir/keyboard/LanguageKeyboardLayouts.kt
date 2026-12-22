@@ -67,7 +67,7 @@ object LanguageKeyboardLayouts {
         arabic("mvy", "Indus Kohistani", "ݜݯݮݱݰݲٲٳٴٵٶٷٸ", true),
         latin("kls", "Kalasha"),
         arabic("xka", "Kalkoti", "ݜݯݮݱݰښݽݾݿ", true),
-        latin("xvi", "Kamviri"),
+        latin("xvi", "Komviri / Kamviri"),
         arabic("ks", "Kashmiri", "ٲأإآۍےھژڱڳ", true),
         arabic("shd", "Kundal Shahi", "ݜݯݮݱݰښݽݾݿ", true),
         arabic("khw", "Khowar", "ݾݿښݱݯݮݰڅځٹڈڑھ", false),
