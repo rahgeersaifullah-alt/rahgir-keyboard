@@ -2783,6 +2783,8 @@ jobs:
                   }
                   addList(list)
               }
+              // Close RahgirIME class (previous commit missed this final brace).
+              }
           EOF
 
       - name: Compile and package APK
