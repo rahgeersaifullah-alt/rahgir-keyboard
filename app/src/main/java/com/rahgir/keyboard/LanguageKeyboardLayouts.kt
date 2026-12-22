@@ -31,7 +31,7 @@ object LanguageKeyboardLayouts {
     private const val ARABIC_MARKS = "ًٌٍَُِّْٰٖٜٟٓٔٗ٘ٙٚٛٝٞ"
     private fun phoneticRows(extra: String = ""): List<String> {
         val chunks = (IPA + ARABIC_MARKS + extra).chunked(12)
-        return (0 until 9).map { chunks.getOrElse(it) { "" } }
+        return (0 until 12).map { chunks.getOrElse(it) { "" } }
     }
 
     private fun arabic(code: String, name: String, extra: String, provisional: Boolean = false) = Profile(
