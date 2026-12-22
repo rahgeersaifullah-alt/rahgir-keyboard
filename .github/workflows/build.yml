@@ -1727,7 +1727,7 @@ jobs:
 
               private fun row(views: List<View>) = LinearLayout(this).apply {
                   orientation = LinearLayout.HORIZONTAL
-                  layoutDirection = View.LAYOUT_DIRECTION.LTR
+                  layoutDirection = View.LAYOUT_DIRECTION_LTR
                   clipChildren = false
                   clipToPadding = false
                   // Fixed row geometry: keys keep their allocated bounds when pressed/selected.
