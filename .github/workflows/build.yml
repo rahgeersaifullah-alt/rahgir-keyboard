@@ -1086,6 +1086,9 @@ jobs:
           import android.os.VibrationEffect
           import android.os.Vibrator
           import java.util.Calendar
+          import java.util.Locale
+          import android.icu.text.SimpleDateFormat as IcuDateFormat
+          import android.icu.util.ULocale
           import android.graphics.Bitmap
           import android.graphics.BitmapFactory
           import android.graphics.Canvas
@@ -1254,6 +1257,28 @@ jobs:
               private var statusClock: TextView? = null
               private var calY = 0
               private var calM = 0
+              private var calendarTicker: TextView? = null
+              private val extraCalendars = listOf(
+                  Triple("persian", "فارسی شمسی", "fa_IR@calendar=persian"),
+                  Triple("hebrew", "یہودی", "he_IL@calendar=hebrew"),
+                  Triple("chinese", "چینی", "zh_CN@calendar=chinese"),
+                  Triple("buddhist", "بدھ مت", "th_TH@calendar=buddhist"),
+                  Triple("japanese", "جاپانی", "ja_JP@calendar=japanese"),
+                  Triple("indian", "ہندوستانی قومی", "hi_IN@calendar=indian"),
+                  Triple("coptic", "قبطی", "ar_EG@calendar=coptic"),
+                  Triple("ethiopic", "حبشی", "am_ET@calendar=ethiopic"),
+                  Triple("islamic-civil", "اسلامی مدنی", "ar@calendar=islamic-civil"),
+                  Triple("islamic-umalqura", "اسلامی ام القریٰ", "ar_SA@calendar=islamic-umalqura")
+              )
+              private fun selectedExtraCalendar() = prefs.getString("extra_calendar", "persian") ?: "persian"
+              private fun extraCalendarText(id: String = selectedExtraCalendar()): String {
+                  val item = extraCalendars.firstOrNull { it.first == id } ?: extraCalendars.first()
+                  return try {
+                      val fmt = IcuDateFormat("d MMMM y G", ULocale(item.third))
+                      fmt.timeZone = android.icu.util.TimeZone.getDefault()
+                      fmt.format(java.util.Date())
+                  } catch (e: Exception) { item.second + " — " + clockText() }
+              }
               private var one = 0                 // ایک ہاتھ کا موڈ: 0 بند، 1 بایاں، 2 دایاں
               private var accent = 0
               private var nast = true
@@ -1881,10 +1906,10 @@ jobs:
                       }
                   })
                   if (expanded) root.addView(toolbar())
-                  if (expanded && (clk || cnt)) root.addView(statusRow())
+                  if (expanded) root.addView(statusRow())
                   when (mode) {
                       0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
-                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); else -> renderAi()
+                      3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); 10 -> renderCalendarList(); else -> renderAi()
                   }
                   // انٹر/سینڈ کا ایک بڑا اضافی بار نہیں؛ ہر متعلقہ موڈ کا ایکشن نیچے چھوٹے کلید کی صورت میں ہے۔
               }
@@ -2296,6 +2321,8 @@ jobs:
               private fun updateStatus() {
                   statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
                   statusDate?.text = fullDates()
+                  calendarTicker?.text = "✦ " + extraCalendars.firstOrNull { it.first == selectedExtraCalendar() }?.second.orEmpty() +
+                      "  ·  " + extraCalendarText() + "  　　▾"
               }
 
               // پوری تحریر کے کل الفاظ اور حروف (کرسر سے پہلے اور بعد کا سارا متن)
@@ -2334,6 +2361,19 @@ jobs:
                   addView(a, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                   addView(d, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
                   addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                  val ticker = TextView(this@RahgirIME).apply {
+                      textSize = 8.5f; setTextColor(cGold); gravity = Gravity.CENTER
+                      maxLines = 1; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+                      marqueeRepeatLimit = -1; isSelected = true
+                      setPadding(dp(4), dp(1), dp(4), dp(1))
+                      background = shape(cBar, cStroke, 5)
+                      setOnClickListener(open)
+                  }
+                  calendarTicker = ticker
+                  addView(ticker, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)).apply {
+                      setMargins(dp(2), dp(1), dp(2), dp(1))
+                  })
+                  d.visibility = View.VISIBLE
                   updateStatus(); updateCount()
                   h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
               }
@@ -2348,6 +2388,44 @@ jobs:
                   setOnClickListener { feedback(it); onClick() }
               }
 
+              private fun renderCalendarList() {
+                  root.addView(row(listOf(
+                      smallBtn("واپس", 1f, 40, cAlt, cFg, 12f) { mode = 8; render() },
+                      smallBtn("منتخب تاریخ", 2f, 40, cAcc, cAccFg, 12f) { mode = 8; render() }
+                  )))
+                  val current = selectedExtraCalendar()
+                  root.addView(TextView(this).apply {
+                      text = "اضافی کیلنڈر منتخب کریں — انتخاب محفوظ رہے گا"
+                      textSize = 12f; setTextColor(cGold); gravity = Gravity.CENTER
+                      setPadding(dp(4), dp(8), dp(4), dp(8))
+                  })
+                  val scroll = ScrollView(this)
+                  val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  extraCalendars.forEachIndexed { index, item ->
+                      val sample = extraCalendarText(item.first)
+                      val b = Button(this).apply {
+                          text = (if (item.first == current) "✓  " else "") + item.second + "\\n" + sample
+                          textSize = 12f; isAllCaps = false; maxLines = 2
+                          gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                          setTextColor(if (item.first == current) cAccFg else cFg)
+                          background = keyShape(if (item.first == current) cAcc else cKey)
+                          minHeight = dp(48); setPadding(dp(12), dp(5), dp(12), dp(5))
+                          layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                              setMargins(dp(3), dp(2), dp(3), dp(2))
+                          }
+                          setOnClickListener {
+                              prefs.edit().putString("extra_calendar", item.first).apply()
+                              mode = 8
+                              updateStatus()
+                              render()
+                          }
+                      }
+                      list.addView(b)
+                  }
+                  scroll.addView(list)
+                  root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+              }
+
               private fun renderCalendar() {
                   if (calY == 0) calToday()
                   val now = Calendar.getInstance()
@@ -2357,8 +2435,9 @@ jobs:
                   val isThisMonth = now.get(Calendar.YEAR) == calY && now.get(Calendar.MONTH) == calM
                   val title = monthsUr[calM] + " " + calY + (if (isThisMonth) "\n" + hijriText(now) + "\n" + bikramiText(now) else "")
                   root.addView(row(listOf(
-                      smallBtn("ABC", 0.9f, 38, cAlt, cFg, 12f) { mode = 0; render() },
-                      smallBtn("◀", 0.8f, 38, cAlt, cFg, 16f) { calM--; if (calM < 0) { calM = 11; calY-- }; render() },
+                      smallBtn("ABC", 0.8f, 38, cAlt, cFg, 12f) { mode = 0; render() },
+                      smallBtn("تمام کیلنڈر", 1.7f, 38, cAlt, cGold, 11f) { mode = 10; render() },
+                      smallBtn("◀", 0.7f, 38, cAlt, cFg, 16f) { calM--; if (calM < 0) { calM = 11; calY-- }; render() },
                       smallBtn(title, 2.6f, if (isThisMonth) 52 else 38, cKey, cGold, 11f) { calToday(); render() },
                       smallBtn("▶", 0.8f, 38, cAlt, cFg, 16f) { calM++; if (calM > 11) { calM = 0; calY++ }; render() },
                       smallBtn("آج", 0.9f, 38, cAcc, cAccFg, 12f) { calToday(); render() }
