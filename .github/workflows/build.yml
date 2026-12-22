@@ -1671,7 +1671,7 @@ jobs:
                               alts: String? = null, onClick: () -> Unit): Button = KeyButton(this).apply {
                   text = label; textSize = 22f; isAllCaps = false
                   setTextColor(fg); background = keyShape(bg)
-                  elevation = dp(6).toFloat(); translationZ = dp(2).toFloat()
+                  elevation = dp(6).toFloat(); translationZ = 0f; stateListAnimator = null
                   if (hints && alts != null && alts.isNotEmpty()) {
                       keyHint = (if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)).let { if (isMark(it[0])) "\u0640" + it else it }
                       keyHintColor = cGold
@@ -2618,7 +2618,7 @@ jobs:
                        }
                        weatherDisplay = result
                        weatherBusy = false
-                       h.post { if (statusClock != null && prefs.getBoolean("show_weather", false)) updateStatus() }
+                       h.post { if (statusClock != null && prefs.getBoolean("show_weather", false)) { updateStatus(); updateCount() } }
                    }.start()
                }
 
@@ -2643,7 +2643,9 @@ jobs:
                     val paragraphs = all.split(Regex("\\n+")).count { it.isNotBlank() }
                     val countText = if (cnt) "الفاظ: " + words + " · حروف: " + all.length + " · پیرا: " + paragraphs else ""
                     val seasonTextLine = if (prefs.getBoolean("show_season", true)) "موسم: " + seasonText() else ""
-                    statusCounts?.text = listOf(countText, seasonTextLine).filter { it.isNotBlank() }.joinToString("   ·   ")
+                    fetchWeatherIfNeeded()
+                    val liveWeatherLine = if (prefs.getBoolean("show_weather", false) && weatherDisplay.isNotBlank()) "درجۂ حرارت: " + weatherDisplay.trim().removePrefix("·").trim() else ""
+                    statusCounts?.text = listOf(countText, seasonTextLine, liveWeatherLine).filter { it.isNotBlank() }.joinToString("      ·      ")
               }
 
               private fun statusRow(): View = LinearLayout(this).apply {
@@ -2667,8 +2669,12 @@ jobs:
                       setOnClickListener(open)
                   }
                   statusCounts = a; statusClock = b
-                  top.addView(a, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                  top.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                   top.addView(a, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                       marginEnd = dp(12)
+                   })
+                   top.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                       marginStart = dp(8)
+                   })
                   addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
                   val d = TextView(this@RahgirIME).apply {
