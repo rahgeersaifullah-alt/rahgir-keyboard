@@ -28,7 +28,7 @@ jobs:
           test -s app/src/main/res/drawable/rahgeer_keyboard_logo.png
           test -s app/src/main/assets/NotoNastaliqUrdu.ttf
       - name: Clean build
-        run: gradle --no-daemon --stacktrace clean assembleDebug
+        run: gradle --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
       - name: Verify APK
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
