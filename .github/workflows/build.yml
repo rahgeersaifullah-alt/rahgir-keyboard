@@ -2066,7 +2066,7 @@ jobs:
                       tool("😊", "ایموجی", mode == 3) { toggle(3) },
                       tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
                       tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
-                      tool("📅", "کیلنڈر", mode == 8) { calY = 0; toggle(8) },
+                      tool("📅", "کیلنڈر", mode == 8 || mode == 10) { calY = 0; mode = if (mode == 10) 0 else 10; render() },
                       tool("🧮", "کیلکولیٹر", mode == 9) { toggle(9) },
                       tool("↶", "واپس") { ctrlKey(KeyEvent.KEYCODE_Z, false) },
                       tool("↷", "آگے") { ctrlKey(KeyEvent.KEYCODE_Z, true) },
@@ -2341,7 +2341,7 @@ jobs:
                   gravity = Gravity.CENTER_VERTICAL
                   setPadding(dp(6), dp(2), dp(6), dp(2))
                   layoutDirection = View.LAYOUT_DIRECTION_LTR
-                  val open = View.OnClickListener { feedback(it); calY = 0; mode = 8; render() }
+                  val open = View.OnClickListener { feedback(it); calY = 0; mode = 10; render() }
                   val a = TextView(this@RahgirIME).apply {
                       textSize = 10f; setTextColor(cFg); maxLines = 1
                       if (!cnt) visibility = View.INVISIBLE
