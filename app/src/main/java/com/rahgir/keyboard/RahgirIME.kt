@@ -269,15 +269,15 @@ class RahgirIME : InputMethodService() {
     private val ur = listOf("قوعرتےءیہپ", "اسدفگحجکل", "زشچطبنمںھ", "ٹڈڑثذضظغخص")
     private val sarExtra = "ٻڄڳݙڱݨ"
     // الگ مقامی حروفی قطاریں؛ سندھی، پشتو، بلوچی اور فارسی کے بنیادی/رائج حروف۔
-    private val sdRows = listOf("قوعرتےءيپٻ", "اسدفگھڄچڪک", "زڙشڇٽٺٿڊڏڻ")
-    private val psRows = listOf("قوعرتېۍيپټ", "اسدفګحجکل", "زړښڅځډړڼ")
+    private val sdRows = listOf("ابٻڀتٿٽٺث", "پجڄڃچڇحخد", "ڌڏڊڍذرڙز")
+    private val psRows = listOf("ابپتټثجځ", "چڅحخدډذ", "رړزژږسش")
     private val blRows = listOf("قوعرتےءیپچ", "اسدفگھژکگ", "زڑشٹڈںھ")
     private val faRows = listOf("ضصثقفغعهخح", "شسیبلاتنمک", "ظطزرذدپوژ")
     private val arRows = listOf("ضصثقفغعهخح", "شسيبلاتنمك", "ظطزرذدوج")
     private val hiRows = listOf("अआइईउऊऋएऐओऔ", "कखगघङचछजझञ", "टठडढणतथदधन")
     // دوسرے صفحے پر وہ اضافی حروف جو بنیادی تین قطاروں میں نہیں سما سکے۔
-    private val sdExtraRows = listOf("ڀٿٺثڃجھڇخڌڏ", "ڍذڙصضطظعغڱب", "لمنڻوهءيؤئح")
-    private val psExtraRows = listOf("بپتثجځڅحخدذ", "زژږسښشفغقکګ", "منڼوهءيېۍ")
+    private val sdExtraRows = listOf("سشصضطظعغف", "ڦقڪکگڳڱل م".replace(" ", ""), "منڻوهءي۽۾")
+    private val psExtraRows = listOf("ښصضطظعغف", "قکګلمنڼ", "وهيېیۍئ")
     private val blExtraRows = listOf("بپتثجحخدذڑ", "زژسشصضطظعغ", "فقلمنںوہءی")
     private val faExtraRows = listOf("آأإؤئءةۀ", "گچپژکی", "يى")
     private val arExtraRows = listOf("ءأإآةىئؤ", "لاﻻًٌٍَُِّْٰ", "ـ٠١٢٣٤٥٦٧٨٩")
