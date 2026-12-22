@@ -53,8 +53,8 @@ jobs:
                   applicationId = "com.rahgir.keyboard"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 3
-                  versionName = "2.1"
+                  versionCode = 4
+                  versionName = "2.2"
               }
               signingConfigs {
                   create("rahgir") {
@@ -1727,8 +1727,17 @@ jobs:
 
               private fun row(views: List<View>) = LinearLayout(this).apply {
                   orientation = LinearLayout.HORIZONTAL
-                  layoutDirection = View.LAYOUT_DIRECTION_LTR
-                  views.forEach { addView(it) }
+                  layoutDirection = View.LAYOUT_DIRECTION.LTR
+                  clipChildren = false
+                  clipToPadding = false
+                  // Fixed row geometry: keys keep their allocated bounds when pressed/selected.
+                  views.forEach { child ->
+                      child.scaleX = 1f
+                      child.scaleY = 1f
+                      child.translationX = 0f
+                      child.translationY = 0f
+                      addView(child)
+                  }
               }
 
               private fun chip(t: String, bg: Int = cKey, fg: Int = cFg, onClick: () -> Unit) = Button(this).apply {
@@ -2704,10 +2713,16 @@ jobs:
                     val words = all.split(Regex("\\s+")).count { it.isNotEmpty() }
                     badge?.visibility = View.GONE
                     val paragraphs = all.split(Regex("\\n+")).count { it.isNotBlank() }
-                    val countText = if (cnt) "الفاظ: " + words + " · حروف: " + all.length + " · پیرا: " + paragraphs else ""
+                    val sentences = if (all.isBlank()) 0 else all.split(Regex("[.!?؟۔؛]+|\\n+")).count { it.isNotBlank() }
+                    // ترتیب: حروف، الفاظ، پیراگراف، جملے
+                    val countText = if (cnt) "حروف: " + all.length + " · الفاظ: " + words + " · پیرا: " + paragraphs + " · جملے: " + sentences else ""
                     val seasonTextLine = if (prefs.getBoolean("show_season", true)) "موسم: " + seasonText() else ""
                     fetchWeatherIfNeeded()
-                    val liveWeatherLine = if (prefs.getBoolean("show_weather", false) && weatherDisplay.isNotBlank()) "درجۂ حرارت: " + weatherDisplay.trim().removePrefix("·").trim() else ""
+                    val weatherEnabled = prefs.getBoolean("show_weather", true)
+                    val liveWeatherLine = if (weatherEnabled) {
+                        if (weatherDisplay.isNotBlank()) "درجۂ حرارت: " + weatherDisplay.trim().removePrefix("·").trim()
+                        else "درجۂ حرارت: شہر منتخب کریں"
+                    } else ""
                     statusCounts?.text = listOf(countText, seasonTextLine, liveWeatherLine).filter { it.isNotBlank() }.joinToString("      ·      ")
               }
 
