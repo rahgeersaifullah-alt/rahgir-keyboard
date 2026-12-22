@@ -15,6 +15,7 @@ object LanguageKeyboardLayouts {
         val scriptLabel: String,
         val rows: List<String>,
         val extraRows: List<String>,
+        val phoneticRows: List<String>,
         val isArabic: Boolean,
         val provisional: Boolean = false
     )
@@ -31,21 +32,23 @@ object LanguageKeyboardLayouts {
 
     private fun arabic(code: String, name: String, extra: String, provisional: Boolean = false) = Profile(
         code, name, if (provisional) "عربی بنیاد + مقامی/صوتی اضافے (عبوری)" else "عربی/فارسی رسم الخط",
-        listOf(ARABIC_BASE_1, ARABIC_BASE_2, ARABIC_BASE_3, ARABIC_BASE_4),
-        listOf(extra, IPA, ARABIC_MARKS), true, provisional
+        listOf(ARABIC_BASE_1, ARABIC_BASE_2, ARABIC_BASE_3),
+        listOf((ARABIC_BASE_4 + extra).take(12), (ARABIC_BASE_4 + extra).drop(12).take(12), (ARABIC_BASE_4 + extra).drop(24)),
+        listOf(IPA.take(12), IPA.drop(12).take(12), IPA.drop(24) + ARABIC_MARKS), true, provisional
     )
 
     private fun latin(code: String, name: String, provisional: Boolean = true) = Profile(
         code, name, "Latin + IPA صوتی حروف (عبوری)",
         listOf(LATIN_1, LATIN_2, LATIN_3),
-        listOf(IPA, "áàâäãåāăąǎæǽɓčćĉċçďđéèêëēĕėęěɡǧğģíìîïīĭįıĺľłńňñóòôöõōŏőøœŕřśšşťţŧúùûüūŭůűųýÿžźż"),
+        listOf(IPA.take(12), IPA.drop(12).take(12), IPA.drop(24)),
+        listOf("áàâäãåāăąǎæǽɓčćĉċçďđéèêëēĕėęěɡǧğģíìîïīĭįı", "ĺľłńňñóòôöõōŏőøœŕřśšşťţŧúùûüūŭůűųýÿžźż", "ɐɒʌɜɞɘɚɝɤɯɨʉʊʋʍʎʏʑʒʔʕʡʢ"),
         false, provisional
     )
 
     private val profiles: Map<String, Profile> = listOf(
         // FLI's 32-language northern Pakistan target list; established scripts
         // are used where documented, and provisional profiles are explicit.
-        Profile("bft", "Balti", "عربی/فارسی؛ تبتی متبادل", listOf(ARABIC_BASE_1, ARABIC_BASE_2, ARABIC_BASE_3, "ڃڇݜڗژݜ"), listOf("ཀཁགངཅཆཇཉཏཐདནཔཕབམཙཚཛཝཞཟའཡརལཤསཧཨ", "ིེོུགྲགླགས"), true, false),
+        Profile("bft", "Balti", "عربی/فارسی؛ تبتی متبادل", listOf(ARABIC_BASE_1, ARABIC_BASE_2, ARABIC_BASE_3), listOf("ڃڇݜڗژݜཀཁགངཅཆ", "ཇཉཏཐདནཔཕབམ", "ཙཚཛཝཞཟའཡརལཤསཧཨ"), listOf("ིེོུགྲགླགས", IPA.take(12), IPA.drop(12).take(12)), false, false),
         arabic("btv", "Bateri", "ټډړږښګڼېۍݜݯݮݱݰ", true),
         latin("bkk", "Brokskat"),
         arabic("bsk", "Burushaski", "ڎڞݣݳݴݵݶݷݸݹݺݻݼݽ", false),
@@ -77,8 +80,7 @@ object LanguageKeyboardLayouts {
         arabic("ydg", "Yadgha", "ӕӧүұғқҳҷӣӯ", false),
         arabic("ush", "Ushojo", "ݜݯݮݱݰښݽݾݿ", true),
         // FLI's 32-list uses both Kateviri and Komviri; retain aliases too.
-        latin("bsh", "Kateviri"),
-        latin("xvi-k", "Komviri")
+        latin("bsh", "Kateviri")
     ).associateBy { it.code }
 
     fun get(code: String): Profile? = profiles[code.lowercase()]
@@ -87,6 +89,6 @@ object LanguageKeyboardLayouts {
 
     fun allCharacters(code: String): List<String> {
         val p = get(code) ?: return emptyList()
-        return (p.rows + p.extraRows).flatMap { row -> row.map { it.toString() } }.distinct()
+        return (p.rows + p.extraRows + p.phoneticRows).flatMap { row -> row.map { it.toString() } }.distinct()
     }
 }
