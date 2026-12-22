@@ -421,9 +421,9 @@ class RahgirIME : InputMethodService() {
         accent = prefs.getInt("accent", 0)
         nast = prefs.getBoolean("nast", true)
         lang = prefs.getString("keyboard_lang", lang) ?: lang
-        if (lang !in listOf("ur", "en", "sk", "sd", "ps", "bl", "fa", "ar", "hi")) lang = "ur"
+        if (lang !in (listOf("ur", "en", "sk", "sd", "ps", "bl", "fa", "ar", "hi") + LanguageKeyboardLayouts.supportedCodes())) lang = "ur"
         extraLang = prefs.getString("keyboard_extra_lang", if (lang !in listOf("ur", "sk", "en")) lang else "sd") ?: "sd"
-        if (extraLang !in listOf("sd", "ps", "bl", "fa", "ar", "hi")) extraLang = "sd"
+        if (extraLang !in (listOf("sd", "ps", "bl", "fa", "ar", "hi") + LanguageKeyboardLayouts.supportedCodes())) extraLang = "sd"
         typingFx = prefs.getInt("typing_fx", 0).coerceIn(0, 4)
         val accs = listOf("#16A34A" to "#15803D", "#3B82F6" to "#1D4ED8", "#A855F7" to "#7E22CE", "#EF4444" to "#B91C1C")
         cBg = p(if (dark) "#0A1220" else "#E8EDF3")
@@ -695,7 +695,7 @@ class RahgirIME : InputMethodService() {
         render()
     }
 
-    private val supportedLangs = listOf("ur", "en", "sk", "sd", "ps", "bl", "fa", "ar", "hi")
+    private val supportedLangs = (listOf("ur", "en", "sk", "sd", "ps", "bl", "fa", "ar", "hi") + LanguageKeyboardLayouts.supportedCodes()).distinct()
     private fun cycleLang() {
         val i = supportedLangs.indexOf(lang).let { if (it < 0) 0 else it }
         lang = supportedLangs[(i + 1) % supportedLangs.size]
@@ -705,7 +705,8 @@ class RahgirIME : InputMethodService() {
 
     private fun languageName(code: String) = when (code) {
         "ur" -> "اردو"; "en" -> "English"; "sk" -> "سرائیکی"; "sd" -> "سنڌي"
-        "ps" -> "پښتو"; "bl" -> "بلوچی"; "fa" -> "فارسی"; "ar" -> "العربية"; "hi" -> "हिन्दी"; else -> code
+        "ps" -> "پښتو"; "bl" -> "بلوچی"; "fa" -> "فارسی"; "ar" -> "العربية"; "hi" -> "हिन्दी"
+        else -> LanguageKeyboardLayouts.get(code)?.name ?: code
     }
 
     // Language search uses this IME's own key handling, not an EditText inside a popup.
@@ -1313,8 +1314,29 @@ class RahgirIME : InputMethodService() {
     }
     private fun uletter(c: Char) = btn("$c", alts = altOf(c)) { put("$c") }.also { if (lang != "hi") nq(it, 21f) else it.textSize = 20f; (it as? KeyButton)?.centerInk = true }
 
+    private fun profileKey(text: String, profile: LanguageKeyboardLayouts.Profile): Button =
+        btn(text) { put(text) }.apply {
+            if (profile.isArabic) nq(this, 19f) else textSize = 18f
+            (this as? KeyButton)?.centerInk = true
+            contentDescription = profile.name + ": " + text
+        }
+
     private fun renderKeys() {
-        if (lang == "en") {
+        val profile = LanguageKeyboardLayouts.get(lang)
+        if (profile != null) {
+            val rows = when (page) {
+                0 -> profile.rows
+                1 -> profile.extraRows
+                else -> profile.phoneticRows
+            }
+            val pg = btn(if (page == 2) "⇆" else "⇄", 1.2f, if (page != 0) cAcc else cAlt, if (page != 0) cAccFg else cFg) {
+                page = (page + 1) % 3
+                render()
+            }.apply { setOnLongClickListener { marksTab = 0; mode = 7; render(); true } }
+            root.addView(row(rows[0].map { profileKey(it.toString(), profile) } + backBtn(1.2f)))
+            root.addView(row(rows[1].map { profileKey(it.toString(), profile) }))
+            root.addView(row(listOf(pg) + rows[2].map { profileKey(it.toString(), profile) }))
+        } else if (lang == "en") {
             root.addView(row(en[0].map { letter(it) } + backBtn(1.4f)))
             root.addView(row(en[1].map { letter(it) }))
             root.addView(row(listOf(btn(if (caps) "⇪" else "⇧", 1.4f, if (caps) cGold else if (shift) cAcc else cAlt, if (caps) cBg else if (shift) cAccFg else cFg) { shiftTap() }) +
