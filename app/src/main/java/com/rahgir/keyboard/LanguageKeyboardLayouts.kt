@@ -93,7 +93,8 @@ object LanguageKeyboardLayouts {
         arabic("odk", "Oadki", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
         arabic("gjk", "Kachhi / Kachi", "ٻڀٿٺٽڄڃڇڌڏڍڙڱڳھ", true),
         // FLI's 32-list uses both Kateviri and Komviri; retain aliases too.
-        latin("bsh", "Kateviri")
+        latin("bsh", "Kateviri"),
+        latin("bdz", "Badeshi")
     ).associateBy { it.code }
 
     fun get(code: String): Profile? = profiles[code.lowercase()]
