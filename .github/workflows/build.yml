@@ -1792,7 +1792,7 @@ jobs:
                   }
                   val search = EditText(this).apply {
                       hint = "زبان تلاش کریں / Search language"
-                      singleLine = true
+                      isSingleLine = true
                   }
                   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   val scroll = ScrollView(this).apply { addView(list) }
