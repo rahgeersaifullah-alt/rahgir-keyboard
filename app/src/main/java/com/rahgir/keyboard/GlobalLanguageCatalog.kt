@@ -50,7 +50,8 @@ object GlobalLanguageCatalog {
             Language("oru", "Ormuri", "اورمڑی", "Arab"),
             Language("ydg", "Yidgha", "یدغہ", "Arab"),
             Language("bsh", "Kati", "کاتی", ""),
-            Language("xvi", "Kamviri", "کامویری", ""),
+            Language("xvi", "Komviri / Kamviri", "کامویری", ""),
+            Language("bsh", "Kateviri", "کاتیویری", ""),
             Language("bkk", "Brokskat", "بروکسکَٹ", ""),
             Language("bdz", "Badeshi", "بدیشی", ""),
             Language("mki", "Dhatki", "ڈھاٹکی", ""),
@@ -118,14 +119,13 @@ object GlobalLanguageCatalog {
     fun countryName(code: String, locale: Locale = Locale.getDefault()): String =
         Locale("", code).getDisplayCountry(locale).ifBlank { code }
 
-    fun supportedKeyboardCode(code: String): String? = when (code.lowercase(Locale.ROOT)) {
-        "ur" -> "ur"
-        "en" -> "en"
-        "skr" -> "sk"
-        "sd", "ps", "bal", "fa", "ar", "hi" -> when (code.lowercase(Locale.ROOT)) {
+    fun supportedKeyboardCode(code: String): String? {
+        val key = code.lowercase(Locale.ROOT)
+        return when (key) {
+            "ur", "en", "sd", "ps", "fa", "ar", "hi" -> key
+            "skr" -> "sk"
             "bal" -> "bl"
-            else -> code.lowercase(Locale.ROOT)
+            else -> key.takeIf { LanguageKeyboardLayouts.get(it) != null }
         }
-        else -> null
     }
 }
