@@ -598,6 +598,7 @@ jobs:
                       listOf(t("عام", "Off"), t("بایاں", "Left"), t("دایاں", "Right")), idx(3), 0)
                   switchRow(l, t("گھڑی اور تاریخ دکھائیں", "Show clock and date"), t("تاریخ پر ٹیپ کریں تو کیلنڈر کھلتا ہے۔", "Tap the date to open the calendar."), "clk", true)
                   switchRow(l, t("اضافی کیلنڈر کی تاریخ دکھائیں", "Show optional calendar date"), t("فارسی شمسی اور دوسرے اضافی کیلنڈر صرف اس اختیار کو چالو کرنے پر اوپر دکھیں گے۔", "Persian Solar Hijri and other extra calendars stay hidden unless enabled."), "show_extra_calendar", false)
+                  switchRow(l, t("موسم کا نام دکھائیں", "Show season name"), t("موسم کا نام موجودہ مہینے کے مطابق دکھایا جائے گا۔", "Season name is based on the current month."), "show_season", true)
                   choiceRow(l, t("ہجری تاریخ میں فرق (دن)", "Hijri date adjustment (days)"),
                       t("پاکستان میں چاند کی رویت سے ہجری تاریخ سعودی حساب سے عموماً ایک دن بعد ہوتی ہے؛ فرق نظر آئے تو −1 چنیں۔ عیسوی تاریخ اور وقت فون کی گھڑی سے آتے ہیں، جو انٹرنیٹ سے خود درست ہو جاتی ہے۔",
                         "In Pakistan the Hijri date is often one day after the Saudi calculation; choose −1 if it looks ahead. Gregorian date and time come from the phone clock, which syncs with the network."),
@@ -2521,9 +2522,18 @@ jobs:
                       h.postDelayed(this, 15000)
                   }
               }
+               private fun seasonText(): String {
+                   return when (Calendar.getInstance().get(Calendar.MONTH)) {
+                       2, 3, 4 -> "بہار"
+                       5, 6, 7 -> "گرمی"
+                       8, 9 -> "خزاں"
+                       else -> "سردی"
+                   }
+               }
 
-              private fun updateStatus() {
-                  statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
+               private fun updateStatus() {
+                   val season = if (prefs.getBoolean("show_season", true)) " · موسم: " + seasonText() else ""
+                   statusClock?.text = "🕐 " + clockText() + " · " + daysUr[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1] + season
                   statusDate?.text = fullDates()
                   calendarTicker?.apply {
                        text = "✦ " + extraCalendars.firstOrNull { it.first == selectedExtraCalendar() }?.second.orEmpty() +
