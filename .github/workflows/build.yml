@@ -2465,30 +2465,45 @@ jobs:
               }
 
               private fun statusRow(): View = LinearLayout(this).apply {
-                  orientation = LinearLayout.HORIZONTAL
-                  gravity = Gravity.CENTER_VERTICAL
+                  // مستقل تاریخ کی پٹی: گھڑی/الفاظ کی قطار سے الگ، ہمیشہ نظر آئے۔
+                  orientation = LinearLayout.VERTICAL
                   setPadding(dp(6), dp(2), dp(6), dp(2))
-                  layoutDirection = View.LAYOUT_DIRECTION_LTR
                   val open = View.OnClickListener { feedback(it); calY = 0; mode = 10; render() }
+
+                  val top = LinearLayout(this@RahgirIME).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutDirection = View.LAYOUT_DIRECTION_LTR
+                  }
                   val a = TextView(this@RahgirIME).apply {
                       textSize = 10f; setTextColor(cFg); maxLines = 1
                       if (!cnt) visibility = View.INVISIBLE
-                  }
-                  val d = TextView(this@RahgirIME).apply {
-                      textSize = 9f; setTextColor(cGold); maxLines = 2; gravity = Gravity.CENTER
-                      layoutDirection = View.LAYOUT_DIRECTION_RTL
-                      if (!clk) visibility = View.GONE
-                      setOnClickListener(open)
                   }
                   val b = TextView(this@RahgirIME).apply {
                       textSize = 10f; setTextColor(cGold); maxLines = 1; gravity = Gravity.END
                       if (!clk) visibility = View.INVISIBLE
                       setOnClickListener(open)
                   }
-                  statusCounts = a; statusClock = b; statusDate = d
-                  addView(a, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                  addView(d, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
-                  addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                  statusCounts = a; statusClock = b
+                  top.addView(a, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                  top.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                  addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+                  val d = TextView(this@RahgirIME).apply {
+                      textSize = 9.5f
+                      setTextColor(cGold)
+                      maxLines = 1
+                      isSingleLine = true
+                      gravity = Gravity.CENTER
+                      layoutDirection = View.LAYOUT_DIRECTION_RTL
+                      ellipsize = android.text.TextUtils.TruncateAt.END
+                      setPadding(dp(3), dp(2), dp(3), dp(2))
+                      setOnClickListener(open)
+                      contentDescription = "عیسوی، ہجری اور بکرمی تاریخ"
+                  }
+                  statusDate = d
+                  addView(d, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
                   val ticker = TextView(this@RahgirIME).apply {
                       textSize = 8.5f; setTextColor(cGold); gravity = Gravity.CENTER
                       maxLines = 1; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
