@@ -81,6 +81,15 @@ object LanguageKeyboardLayouts {
         arabic("scl", "Shina", "ݜݯݮݱݰښݽݾݿ", true),
         arabic("ydg", "Yadgha", "ӕӧүұғқҳҷӣӯ", false),
         arabic("ush", "Ushojo", "ݜݯݮݱݰښݽݾݿ", true),
+        // Additional documented Pakistan languages; Latin/IPA is explicitly provisional pending community orthography review.
+        latin("aeq", "Aer"),
+        latin("bgq", "Bagri"),
+        latin("bhb", "Bhaya"),
+        latin("doi", "Dogri"),
+        latin("gu", "Gujarati"),
+        latin("srh", "Sarikoli"),
+        latin("ssi", "Sansi"),
+        latin("ug", "Uyghur"),
         // Other Pakistan regional languages in the country catalogue.
         arabic("pa", "Punjabi (Shahmukhi)", "ٹڈڑھٻڄݙݨڱڳ", true),
         arabic("brh", "Brahui", "ٹڈڑھڴݜݯݮ", true),
