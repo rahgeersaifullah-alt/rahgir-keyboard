@@ -164,7 +164,9 @@ jobs:
           mkdir -p proj/$(dirname app/src/main/java/com/rahgir/keyboard/Words.kt)
           cp app/src/main/java/com/rahgir/keyboard/Words.kt proj/app/src/main/java/com/rahgir/keyboard/Words.kt
           cp app/src/main/java/com/rahgir/keyboard/GlobalLanguageCatalog.kt proj/app/src/main/java/com/rahgir/keyboard/GlobalLanguageCatalog.kt
+          cp app/src/main/java/com/rahgir/keyboard/LanguageKeyboardLayouts.kt proj/app/src/main/java/com/rahgir/keyboard/LanguageKeyboardLayouts.kt
           test -s proj/app/src/main/java/com/rahgir/keyboard/GlobalLanguageCatalog.kt
+          test -s proj/app/src/main/java/com/rahgir/keyboard/LanguageKeyboardLayouts.kt
           mkdir -p proj/$(dirname app/src/main/res/drawable-nodpi/logo.jpg)
           base64 -d > proj/app/src/main/res/drawable-nodpi/logo.jpg <<'EOF'
           /9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUS
