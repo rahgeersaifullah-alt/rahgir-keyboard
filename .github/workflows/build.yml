@@ -2125,7 +2125,7 @@ jobs:
                   root.addView(row(listOfNotNull(
                       btn("123", 1.4f, cAlt) { mode = 5; render() }.apply { textSize = 14f },
                       btn("😊", 1f, cAlt) { mode = 3; render() },
-                      btn("📋", 1f, cAlt) { pasteNewest() }.apply { setOnLongClickListener { mode = 4; render(); true } },
+                      btn(actionLabel(actionCode()) ?: "↵", 1f, cAcc, cAccFg) { doAction() },
                       if (lang != "en") btn("\uFDFA", 1f, cAlt, cGold) { put("\uFDFA") }.apply {
                           textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
                       } else null,
