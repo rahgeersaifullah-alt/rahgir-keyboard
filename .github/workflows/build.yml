@@ -53,8 +53,8 @@ jobs:
                   applicationId = "com.rahgir.keyboard"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 2
+                  versionName = "2.0"
               }
               signingConfigs {
                   create("rahgir") {
@@ -395,6 +395,7 @@ jobs:
               private var updInstall: Button? = null
               private var updBrowser: Button? = null
               private var autoInstall = false
+              private var retryInstallAfterPermission = false
               private var step1: TextView? = null
               private var step2: TextView? = null
               private val repo = "rahgeersaifullah-alt/rahgir-keyboard"
@@ -725,7 +726,14 @@ jobs:
                   checkUpdate()
               }
 
-              override fun onResume() { super.onResume(); refreshSteps() }
+              override fun onResume() {
+                  super.onResume()
+                  refreshSteps()
+                  if (retryInstallAfterPermission && Build.VERSION.SDK_INT >= 26 && packageManager.canRequestPackageInstalls()) {
+                      retryInstallAfterPermission = false
+                      installUpdate()
+                  }
+              }
 
               override fun onDestroy() {
                   try { installRcv?.let { unregisterReceiver(it) } } catch (e: Exception) {}
@@ -803,7 +811,7 @@ jobs:
                           val c = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
                           c.setRequestProperty("Accept", "application/vnd.github+json")
                           c.setRequestProperty("User-Agent", "RahgirKeyboard")
-                          c.connectTimeout = 15000; c.readTimeout = 20000
+                          c.connectTimeout = 7000; c.readTimeout = 10000
                           val code = c.responseCode
                           if (code == 404) throw Exception("NOREL")
                           if (code != 200) throw Exception("HTTP $code")
@@ -844,7 +852,8 @@ jobs:
               private fun installUpdate() {
                   val url = updUrl ?: return
                   if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                      say(t("پہلے اس ایپ کو انسٹال کی اجازت دیں، پھر واپس آ کر دوبارہ دبائیں", "First allow this app to install apps, then come back and press again"))
+                      retryInstallAfterPermission = true
+                      say(t("ایک بار راہگیر کی بورڈ کو ایپ انسٹال کرنے کی اجازت دیں؛ واپس آتے ہی اپ ڈیٹ خود شروع ہو جائے گا۔", "Allow Rahgeer Keyboard to install apps once; the update will resume automatically when you return."))
                       startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                       return
                   }
@@ -852,10 +861,12 @@ jobs:
                   Thread {
                       try {
                           val c = URL(url).openConnection() as HttpURLConnection
-                          c.connectTimeout = 20000; c.readTimeout = 60000
+                          c.connectTimeout = 10000; c.readTimeout = 30000
                           if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode)
                           val f = File(cacheDir, "update.apk")
-                          c.inputStream.use { ins -> f.outputStream().use { ins.copyTo(it) } }
+                          c.inputStream.buffered(64 * 1024).use { ins ->
+                              f.outputStream().buffered(64 * 1024).use { out -> ins.copyTo(out, 64 * 1024) }
+                          }
                           if (f.length() < 500000) throw Exception(t("فائل چھوٹی ہے: ", "file too small: ") + f.length())
                           if (!sameSigner(f)) {
                               status(t("نئی ایپ کے دستخط پرانی سے مختلف ہیں، اس لیے اس کے اوپر انسٹال نہیں ہو گی۔ پرانی ایپ ایک بار ہٹا کر انسٹال کریں (یا نیچے براؤزر والا بٹن)، پھر اپ ڈیٹ یہیں سے چلیں گے۔",
@@ -2000,7 +2011,7 @@ jobs:
               // دن میں دو بار نیا ورژن دیکھتا ہے؛ ملے تو اوپر کی پٹی میں اپ ڈیٹ کا بٹن آ جاتا ہے
               private fun checkUpdateBg() {
                   val now = System.currentTimeMillis()
-                  if (now - prefs.getLong("upd_checked", 0L) < 12L * 3600L * 1000L) return
+                  if (now - prefs.getLong("upd_checked", 0L) < 1L * 3600L * 1000L) return
                   prefs.edit().putLong("upd_checked", now).apply()
                   Thread {
                       try {
