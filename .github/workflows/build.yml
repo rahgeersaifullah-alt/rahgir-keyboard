@@ -1772,7 +1772,7 @@ jobs:
                   sug.forEach { w -> box.addView(chip(w) { pickWord(pre, w) }) }
                   // Update notices belong only in the app's Updates screen.
                   // Keep the keyboard suggestion row reserved for actual word suggestions.
-                  val show = sug.isNotEmpty
+                  val show = sug.isNotEmpty()
                   sugScroll?.visibility = if (show) View.VISIBLE else View.GONE
                   titlesWrap?.visibility = if (show) View.INVISIBLE else View.VISIBLE
               }
