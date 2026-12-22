@@ -218,7 +218,7 @@ class MainActivity : Activity() {
                 if (code == null) {
                     Toast.makeText(this, "اس زبان کا مخصوص کی بورڈ لے آؤٹ ابھی تیار نہیں؛ اسے غلط لے آؤٹ پر نہیں بدلا گیا۔", Toast.LENGTH_LONG).show()
                 } else {
-                    prefs.edit().putString("keyboard_lang", code).apply()
+                    prefs.edit().putString("keyboard_lang", code).putString("keyboard_extra_lang", code).apply()
                     Toast.makeText(this, "ٹائپنگ زبان منتخب ہوگئی: ${entry.first}", Toast.LENGTH_SHORT).show()
                     dialog.dismiss()
                 }
