@@ -1648,20 +1648,30 @@ jobs:
                   (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt())
 
               // کلید کی شکل: کنارے، سادہ یا گریڈینٹ، لکیر (ایپ کی ترتیبات سے)
-              private fun keyShape(c: Int): GradientDrawable {
-                  val g = GradientDrawable()
-                  if (kg == 1) { g.setColors(intArrayOf(blend(c, Color.WHITE, 0.16f), c)); g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM) }
-                  else g.setColor(c)
-                  g.cornerRadius = dp(kr).toFloat()
-                  if (kb > 0) g.setStroke(dp(kb), cStroke)
-                  return g
+              private fun keyShape(c: Int): android.graphics.drawable.Drawable {
+                  // Raised 3D key: dark lower rim + softly highlighted upper face.
+                  val base = GradientDrawable().apply {
+                      setColor(blend(c, Color.BLACK, 0.48f))
+                      cornerRadius = dp(kr + 2).toFloat()
+                  }
+                  val face = GradientDrawable().apply {
+                      if (kg == 1) {
+                          setColors(intArrayOf(blend(c, Color.WHITE, 0.22f), blend(c, Color.BLACK, 0.04f)))
+                          setOrientation(GradientDrawable.Orientation.TOP_BOTTOM)
+                      } else setColor(c)
+                      cornerRadius = dp(kr).toFloat()
+                      setStroke(dp(if (kb > 0) kb else 1), if (kb > 0) cStroke else blend(c, Color.WHITE, 0.30f))
+                  }
+                  return android.graphics.drawable.LayerDrawable(arrayOf(base, face)).apply {
+                      setLayerInset(1, 0, 0, 0, dp(4))
+                  }
               }
 
               private fun btn(label: String, w: Float = 1f, bg: Int = cKey, fg: Int = cFg,
                               alts: String? = null, onClick: () -> Unit): Button = KeyButton(this).apply {
                   text = label; textSize = 22f; isAllCaps = false
                   setTextColor(fg); background = keyShape(bg)
-                  elevation = dp(3).toFloat(); translationZ = dp(1).toFloat()
+                  elevation = dp(6).toFloat(); translationZ = dp(2).toFloat()
                   if (hints && alts != null && alts.isNotEmpty()) {
                       keyHint = (if (alts[0].isHighSurrogate() && alts.length > 1) alts.substring(0, 2) else alts.substring(0, 1)).let { if (isMark(it[0])) "\u0640" + it else it }
                       keyHintColor = cGold
@@ -2147,7 +2157,8 @@ jobs:
                   text = t; textSize = 11f; isAllCaps = false; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
                   setPadding(dp(5), 0, dp(5), 0)
                   setTextColor(if (on) cAccFg else cFg)
-                  background = shape(if (on) cAcc else cKey, if (on) cAcc else cStroke, 16)
+                  background = keyShape(if (on) cAcc else cKey)
+                  elevation = dp(4).toFloat(); translationZ = dp(1).toFloat()
                   layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply { setMargins(dp(1), 0, dp(1), 0) }
                   setOnClickListener { onClick() }
               }
@@ -2165,8 +2176,9 @@ jobs:
                   val img = ImageView(this).apply {
                       userBmp = try { BitmapFactory.decodeFile(File(filesDir, "user_logo.jpg").path) } catch (e: Exception) { null }
                       logoView = this
-                      scaleType = ImageView.ScaleType.CENTER_CROP
-                      background = GradientDrawable().apply { setShape(GradientDrawable.RECTANGLE); cornerRadius = dp(9).toFloat(); setColor(Color.TRANSPARENT) }
+                      scaleType = ImageView.ScaleType.FIT_CENTER
+                      background = GradientDrawable().apply { setShape(GradientDrawable.RECTANGLE); cornerRadius = dp(11).toFloat(); setColor(Color.TRANSPARENT); setStroke(dp(1), cGold) }
+                      elevation = dp(6).toFloat()
                       clipToOutline = true
                       contentDescription = "راہگیر"
                       setOnClickListener { feedback(it); expanded = !expanded; render() }
@@ -2181,9 +2193,9 @@ jobs:
                   countBadge = badge
                   h.post { updateCount() }
                   return FrameLayout(this).apply {
-                      addView(img, FrameLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+                      addView(img, FrameLayout.LayoutParams(dp(54), dp(50)).apply { setMargins(dp(2), dp(2), dp(2), dp(4)) })
                       addView(badge, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END))
-                      layoutParams = LinearLayout.LayoutParams(dp(46), dp(42)).apply { setMargins(0, 0, dp(2), 0) }
+                      layoutParams = LinearLayout.LayoutParams(dp(58), dp(54)).apply { setMargins(0, 0, dp(3), 0) }
                   }
               }
 
@@ -2224,10 +2236,10 @@ jobs:
                   val col = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       addView(TextView(this@RahgirIME).apply {
-                          text = "RAHGEER"; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(cGold); maxLines = 1
+                          text = "RAHGEER KEYBOARD"; textSize = 14f; setTypeface(null, Typeface.BOLD); setTextColor(cGold); maxLines = 1; letterSpacing = 0.035f; setShadowLayer(dp(3).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
                       })
                       val tv = TextView(this@RahgirIME).apply {
-                          text = titleTexts[titleIdx]; textSize = 11f; setTypeface(null, Typeface.BOLD)
+                          text = titleTexts[titleIdx]; textSize = 11f; setTypeface(null, Typeface.BOLD); setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
                           setTextColor(cGold); maxLines = 1; letterSpacing = 0.12f
                       }
                       titleView = tv
@@ -2262,7 +2274,8 @@ jobs:
               private fun tool(icon: String, label: String, on: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
                   orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                   layoutParams = LinearLayout.LayoutParams(dp(54), dp(50))
-                  if (on) background = shape(cKey, cGold, 8)
+                  background = keyShape(if (on) blend(cKey, cGold, 0.18f) else cAlt)
+                  elevation = dp(3).toFloat(); translationZ = dp(1).toFloat()
                   addView(TextView(this@RahgirIME).apply { text = icon; textSize = 18f; gravity = Gravity.CENTER; setTextColor(cFg) })
                   addView(TextView(this@RahgirIME).apply {
                       text = label; textSize = 10f; gravity = Gravity.CENTER; maxLines = 1
