@@ -315,6 +315,7 @@ class RahgirIME : InputMethodService() {
         one = prefs.getInt("one", 0)
         accent = prefs.getInt("accent", 0)
         nast = prefs.getBoolean("nast", true)
+        lang = prefs.getString("keyboard_lang", lang) ?: lang
         val accs = listOf("#16A34A" to "#15803D", "#3B82F6" to "#1D4ED8", "#A855F7" to "#7E22CE", "#EF4444" to "#B91C1C")
         cBg = p(if (dark) "#0A1220" else "#E8EDF3")
         cKey = p(if (dark) "#1A2437" else "#FFFFFF")
@@ -569,79 +570,98 @@ class RahgirIME : InputMethodService() {
         render()
     }
 
-    private fun cycleLang() { lang = when (lang) { "ur" -> "sk"; "sk" -> "en"; else -> "ur" }; shift = false; caps = false; page = 0; mode = 0; render() }
+    private fun cycleLang() {
+        val extra = prefs.getString("extra_lang", "").orEmpty()
+        val order = listOf("ur", "sk", "en") + listOfNotNull(extra.takeIf { it.isNotBlank() })
+        val i = order.indexOf(lang).let { if (it < 0) 0 else it }
+        lang = order[(i + 1) % order.size]
+        prefs.edit().putString("keyboard_lang", lang).apply()
+        shift = false; caps = false; page = 0; mode = 0; render()
+    }
 
-    // Searchable selector for keyboard layouts that are actually implemented.
-    // A language is never activated unless its own alphabet/layout exists.
+    // Optional Pakistani language packs are separate from the original three layouts.
     private fun languagePicker() {
-        // Only layouts with verified alphabets are selectable. Other Pakistani
-        // languages are listed transparently as not yet implemented.
-        val options = listOf(
-            Triple("اردو", "Urdu", "ur" to true),
-            Triple("سرائیکی", "Saraiki", "sk" to true),
-            Triple("English", "English", "en" to true),
-            Triple("سندھی", "Sindhi", "sd" to false),
-            Triple("پنجابی (شاہ مکھی)", "Punjabi (Shahmukhi)", "pa" to false),
-            Triple("پشتو", "Pashto", "ps" to false),
-            Triple("بلوچی", "Balochi", "bal" to false),
-            Triple("ہندکو", "Hindko", "hnd" to false),
-            Triple("براہوی", "Brahui", "brh" to false),
-            Triple("کشمیری", "Kashmiri", "ks" to false),
-            Triple("فارسی", "Persian", "fa" to false)
-        )
         try {
             val wrap = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(8), dp(14), dp(4))
             }
             val search = EditText(this).apply {
-                hint = "زبان یا ملک تلاش کریں / Search"
+                hint = "زبان تلاش کریں / Search language"
                 isSingleLine = true
             }
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val scroll = ScrollView(this).apply { addView(list) }
             val dialog = android.app.AlertDialog.Builder(this)
-                .setTitle("پاکستانی زبانیں / Keyboard language")
+                .setTitle("پاکستانی زبانیں / Optional languages")
                 .setView(wrap)
                 .setNegativeButton("بند کریں / Close", null)
                 .create()
+
             fun fill(query: String) {
                 list.removeAllViews()
                 val q = query.trim()
-                options.filter { (urName, enName, _) ->
-                    q.isBlank() || urName.contains(q, true) || enName.contains(q, true) ||
-                        ("پاکستان پاکستان".contains(q, true) && q.isNotBlank())
-                }.forEach { (urName, enName, pair) ->
-                    val code = pair.first
-                    val enabled = pair.second
+                val selected = prefs.getString("extra_lang", "").orEmpty()
+                val base = listOf(
+                    LanguagePack("ur", "اردو", "Urdu", emptyList()),
+                    LanguagePack("sk", "سرائیکی", "Saraiki", emptyList()),
+                    LanguagePack("en", "English", "English", emptyList())
+                )
+                val entries = base + LanguagePacks.all
+                entries.filter { pack ->
+                    q.isBlank() || pack.nameUr.contains(q, true) || pack.nameEn.contains(q, true)
+                }.forEach { pack ->
+                    val isBase = pack.code == "ur" || pack.code == "sk" || pack.code == "en"
+                    val isChosen = if (isBase) lang == pack.code else selected == pack.code
+                    val label = if (isBase) {
+                        (if (isChosen) "✓  " else "") + pack.nameUr + " · " + pack.nameEn + "  (بنیادی)"
+                    } else {
+                        (if (isChosen) "✓  " else "+  ") + pack.nameUr + " · " + pack.nameEn +
+                            if (isChosen) "  (چوتھی زبان)" else "  (شامل کریں)"
+                    }
                     val b = Button(this).apply {
-                        text = (if (lang == code) "✓  " else "") + urName + " · " + enName +
-                            if (enabled) "" else "  (تیاری جاری ہے)"
+                        text = label
                         isAllCaps = false
-                        isEnabled = enabled
-                        alpha = if (enabled) 1f else 0.58f
                         setTextColor(cFg)
-                        background = keyShape(if (lang == code) cAcc else cKey)
+                        background = keyShape(if (isChosen) cAcc else cKey)
                         setOnClickListener {
-                            if (!enabled) {
-                                toast("اس زبان کے مکمل حروفی بٹن ابھی تیار نہیں؛ موجودہ زبان برقرار ہے۔")
+                            if (isBase) {
+                                lang = pack.code
                             } else {
-                                lang = code
-                                prefs.edit().putString("keyboard_lang", code).apply()
-                                shift = false; caps = false; page = 0; mode = 0
-                                dialog.dismiss()
-                                render()
+                                prefs.edit().putString("extra_lang", pack.code).apply()
+                                lang = pack.code
                             }
+                            prefs.edit().putString("keyboard_lang", lang).apply()
+                            shift = false; caps = false; page = 0; mode = 0
+                            dialog.dismiss()
+                            render()
                         }
                     }
                     list.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
                         setMargins(0, dp(2), 0, dp(2))
                     })
                 }
-                if (list.childCount == 0) list.addView(note("کوئی زبان نہیں ملی۔"))
+                if (list.childCount == 0) list.addView(note("کوئی زبان نہیں ملی۔ / No language found."))
+                val currentExtra = LanguagePacks.find(selected)
+                if (currentExtra != null && (q.isBlank() || currentExtra.nameUr.contains(q, true) || currentExtra.nameEn.contains(q, true))) {
+                    val remove = Button(this).apply {
+                        text = "چوتھی زبان ہٹائیں: ${currentExtra.nameUr}  ×"
+                        isAllCaps = false
+                        setTextColor(cFg)
+                        background = keyShape(cAlt)
+                        setOnClickListener {
+                            prefs.edit().remove("extra_lang").apply()
+                            if (lang == currentExtra.code) lang = "ur"
+                            prefs.edit().putString("keyboard_lang", lang).apply()
+                            dialog.dismiss()
+                            render()
+                        }
+                    }
+                    list.addView(remove, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+                }
             }
             wrap.addView(search)
-            wrap.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(280)))
+            wrap.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300)))
             dialog.setOnShowListener { fill(search.text?.toString().orEmpty()) }
             dialog.show()
             search.addTextChangedListener(object : TextWatcher {
@@ -650,10 +670,11 @@ class RahgirIME : InputMethodService() {
                 override fun afterTextChanged(s: Editable?) {}
             })
         } catch (e: Exception) {
-            android.util.Log.e("RahgeerIME", "Language picker failed", e)
-            toast("زبانوں کی فہرست کھولنے میں مسئلہ؛ کی بورڈ کی موجودہ زبان برقرار ہے۔")
+            android.util.Log.e("RahgirIME", "Language picker failed", e)
+            toast("زبانوں کی فہرست کھولنے میں مسئلہ؛ موجودہ زبان برقرار ہے۔")
         }
     }
+
     private fun toggle(m: Int) { mode = if (mode == m) 0 else m; render() }
 
     private fun altOf(c: Char): String? {
@@ -921,7 +942,16 @@ class RahgirIME : InputMethodService() {
                 addView(chipsScroll(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             listOf("اردو" to "ur", "English" to "en", "سرائیکی" to "sk").forEach { (n, c) ->
-                addView(pill(n, lang == c) { lang = c; shift = false; caps = false; page = 0; mode = 0; render() })
+                addView(pill(n, lang == c) {
+                    lang = c; prefs.edit().putString("keyboard_lang", c).apply()
+                    shift = false; caps = false; page = 0; mode = 0; render()
+                })
+            }
+            LanguagePacks.find(prefs.getString("extra_lang", "").orEmpty())?.let { extra ->
+                addView(pill(extra.nameUr, lang == extra.code) {
+                    lang = extra.code; prefs.edit().putString("keyboard_lang", lang).apply()
+                    shift = false; caps = false; page = 0; mode = 0; render()
+                })
             }
         })
         if (expanded) root.addView(toolbar())
@@ -1138,7 +1168,31 @@ class RahgirIME : InputMethodService() {
     }
 
     private fun renderKeys() {
-        if (lang == "en") {
+        val optionalPack = LanguagePacks.find(lang)
+        if (optionalPack != null) {
+            val letters = optionalPack.letters
+            letters.chunked(8).forEachIndexed { index, group ->
+                val keys = group.map { glyph ->
+                    btn(glyph, 1f, cKey, cFg) { put(glyph) }.apply {
+                        textSize = if (glyph.length > 1) 17f else 21f
+                        includeFontPadding = false
+                        if (hasUrdu(glyph)) nastaliq?.let { typeface = it }
+                        (this as? KeyButton)?.centerInk = true
+                    }
+                }
+                root.addView(row(if (index == 0) keys + backBtn(1.05f) else keys))
+            }
+            root.addView(row(listOf(
+                btn("؟", 1f, cAlt) { put("؟") },
+                btn("،", 1f, cAlt) { put("،") },
+                btn("۔", 1f, cAlt) { put("۔") },
+                btn("َ", 1f, cAlt) { put("َ") },
+                btn("ِ", 1f, cAlt) { put("ِ") },
+                btn("ُ", 1f, cAlt) { put("ُ") },
+                btn("ء", 1f, cAlt) { put("ء") },
+                btn("↵", 1.1f, cAcc, cAccFg) { enter() }
+            )))
+        } else if (lang == "en") {
             root.addView(row(en[0].map { letter(it) } + backBtn(1.05f)))
             root.addView(row(en[1].map { letter(it) }))
             root.addView(row(listOf(btn(if (caps) "⇪" else "⇧", 1.4f, if (caps) cGold else if (shift) cAcc else cAlt, if (caps) cBg else if (shift) cAccFg else cFg) { shiftTap() }) +
