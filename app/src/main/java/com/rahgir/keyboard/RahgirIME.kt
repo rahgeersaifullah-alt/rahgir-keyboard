@@ -407,6 +407,9 @@ class RahgirIME : InputMethodService() {
     private fun btn(label: String, w: Float = 1f, bg: Int = cKey, fg: Int = cFg,
                     alts: String? = null, onClick: () -> Unit): Button = KeyButton(this).apply {
         text = label; textSize = 22f; isAllCaps = false
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        minHeight = 0; minimumHeight = 0
         setTextColor(fg); background = keyShape(bg)
         elevation = dp(6).toFloat(); translationZ = 0f; stateListAnimator = null
         // Keep key bounds and position identical in pressed and released states.
