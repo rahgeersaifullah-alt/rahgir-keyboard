@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private var installRcv: BroadcastReceiver? = null
     private var updUrl: String? = null
     private var updStatus: TextView? = null
+    private var updateCard: View? = null
     private var updInstall: Button? = null
     private var updBrowser: Button? = null
     private var autoInstall = false
@@ -212,6 +213,8 @@ class MainActivity : Activity() {
             t("نیا ورژن آئے تو یہیں سے انسٹال ہو جاتا ہے؛ کہیں اور جانے کی ضرورت نہیں۔", "When a new version is out, install it right here."))
         updStatus = tv(t("ورژن چیک ہو رہا ہے…", "Checking…"), 14f)
         u.addView(updStatus)
+        updateCard = u
+        u.visibility = View.GONE
         updInstall = action(u, t("اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں", "Download and install update"), true) { installUpdate() }.apply { visibility = View.GONE }
         updBrowser = action(u, t("براؤزر سے ڈاؤن لوڈ کریں (متبادل)", "Download with browser (alternative)")) {
             updUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
@@ -358,7 +361,13 @@ class MainActivity : Activity() {
                     }
                     PackageInstaller.STATUS_SUCCESS -> {
                         updateInstalling = false
-                        runOnUiThread { updInstall?.isEnabled = true }
+                        runOnUiThread {
+                            updInstall?.isEnabled = true
+                            updInstall?.visibility = View.GONE
+                            updBrowser?.visibility = View.GONE
+                            updateCard?.visibility = View.GONE
+                            updUrl = null
+                        }
                         status(t("اپ ڈیٹ مکمل ہو گیا ✓", "Update installed ✓"))
                     }
                     PackageInstaller.STATUS_FAILURE_ABORTED -> {
@@ -464,6 +473,8 @@ class MainActivity : Activity() {
 
     // GitHub کی تازہ ریلیز دیکھتا ہے
     private fun checkUpdate() {
+        updateCard?.visibility = View.GONE
+        updUrl = null
         status(t("ورژن چیک ہو رہا ہے…", "Checking…"))
         Thread {
             var msg: String
@@ -485,14 +496,14 @@ class MainActivity : Activity() {
                     if (a.getString("name").endsWith(".apk")) { url = a.getString("browser_download_url"); break }
                 }
                 if (url != null && remote > mine) msg = t("نیا ورژن موجود ہے (آپ کا: $mine ← نیا: $remote)", "New version available (yours: $mine → new: $remote)")
-                else { msg = t("آپ کے پاس تازہ ترین ورژن ہے (ورژن $mine)", "You have the latest version (version $mine)"); url = null }
+                else { msg = ""; url = null }
             } catch (e: Exception) {
                 url = null
-                msg = if (e.message == "NOREL") t("ابھی کوئی ریلیز نہیں (پہلا بلڈ مکمل ہونے دیں)", "No release yet (let the first build finish)")
-                      else t("ورژن چیک نہیں ہو سکا (انٹرنیٹ دیکھیں): ", "Could not check (check internet): ") + (e.message ?: "")
+                msg = ""
             }
             runOnUiThread {
                 updStatus?.text = msg; updUrl = url
+                updateCard?.visibility = if (url != null) View.VISIBLE else View.GONE
                 updInstall?.visibility = if (url != null) View.VISIBLE else View.GONE
                 updBrowser?.visibility = if (url != null) View.VISIBLE else View.GONE
                 if (autoInstall && url != null) { autoInstall = false; installUpdate() }
