@@ -1171,7 +1171,7 @@ class RahgirIME : InputMethodService() {
         val optionalPack = LanguagePacks.find(lang)
         if (optionalPack != null) {
             val letters = optionalPack.letters
-            letters.chunked(8).forEachIndexed { index, group ->
+            letters.chunked(10).forEachIndexed { index, group ->
                 val keys = group.map { glyph ->
                     btn(glyph, 1f, cKey, cFg) { put(glyph) }.apply {
                         textSize = if (glyph.length > 1) 17f else 21f
