@@ -69,6 +69,7 @@ class RahgirIME : InputMethodService() {
     private var mode = 0             // 0 حروف 1 فقرے 2 تلاش 3 ایموجی 4 کلپ بورڈ 5 علامات 6 AI
     private var cat = 0
     private var emojiSel = 1
+    private var emojiCategory = 0
     private var snd = false
     private var vibStyle = 0
     private var hints = true
@@ -865,17 +866,86 @@ class RahgirIME : InputMethodService() {
     }
 
     private fun renderEmoji() {
-        panelTitle("ایموجی")
-        val groups = listOf("😀 😃 😄 😁 😆 😅 😂 🙂 🙃 😉 😊 😍 🥰 😘 😎 🤔 😢 😭 😡", "👍 👎 👏 🙏 🤝 💪 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💯 ✨ 🔥", "🌹 🌷 🌸 🌺 🌻 🌼 🌙 ⭐ ☀️ 🌈 🌧️ ⚡ 🎉 🎊 🎁", "🍎 🍉 🍇 🍓 🍌 🍕 🍔 ☕ 🥤 ⚽ 🏏 🚗 ✈️ 🏠")
-        groups.forEach { line ->
-            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            line.split(" ").forEach { em -> r.addView(Button(this).apply {
-                text = em; textSize = 22f; minWidth = 0; isAllCaps = false
-                setOnClickListener { currentInputConnection?.commitText(em, 1) }
-                layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
-            }) }
-            root.addView(r)
+        panelTitle("ایموجی — تمام کیٹیگریز")
+        val categories = try {
+            EmojiCatalog.load(this)
+        } catch (e: Exception) {
+            root.addView(note("ایموجی فہرست لوڈ نہیں ہو سکی۔"))
+            root.addView(panelButton("واپس") { mode = 0; render() })
+            return
         }
+        if (categories.isEmpty()) {
+            root.addView(note("ایموجی فہرست خالی ہے۔"))
+            root.addView(panelButton("واپس") { mode = 0; render() })
+            return
+        }
+        emojiCategory = emojiCategory.coerceIn(0, categories.lastIndex)
+        fun categoryLabel(name: String): String = when (name) {
+            "Smileys & Emotion" -> "😊 مسکراہٹیں"
+            "People & Body" -> "👋 لوگ"
+            "Animals & Nature" -> "🐾 جانور"
+            "Food & Drink" -> "🍎 کھانا"
+            "Travel & Places" -> "🚗 سفر"
+            "Activities" -> "⚽ کھیل"
+            "Objects" -> "💡 اشیاء"
+            "Symbols" -> "❤️ علامات"
+            "Flags" -> "🇵🇰 پرچم"
+            else -> name
+        }
+        val categoryStrip = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42))
+            addView(LinearLayout(this@RahgirIME).apply {
+                orientation = LinearLayout.HORIZONTAL
+                categories.forEachIndexed { index, category ->
+                    addView(chip(categoryLabel(category.name), if (index == emojiCategory) cAcc else cKey,
+                        if (index == emojiCategory) cAccFg else cFg) {
+                        emojiCategory = index
+                        render()
+                    })
+                }
+            })
+        }
+        root.addView(categoryStrip)
+        val selected = categories[emojiCategory]
+        root.addView(note("${categoryLabel(selected.name)}  •  ${selected.symbols.size}"))
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val columns = 8
+        selected.symbols.forEachIndexed { index, emoji ->
+            if (index % columns == 0) {
+                grid.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
+                })
+            }
+            val line = grid.getChildAt(grid.childCount - 1) as LinearLayout
+            line.addView(Button(this).apply {
+                text = emoji
+                textSize = 22f
+                isAllCaps = false
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(0, 0, 0, 0)
+                setTextColor(cFg)
+                background = shape(cKey, cStroke, 8)
+                layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                    setMargins(dp(1), dp(1), dp(1), dp(1))
+                }
+                setOnClickListener {
+                    currentInputConnection?.commitText(emoji, 1)
+                    refreshSug()
+                }
+            })
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            addView(grid)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        root.addView(scroll)
         root.addView(panelButton("واپس") { mode = 0; render() })
     }
 
