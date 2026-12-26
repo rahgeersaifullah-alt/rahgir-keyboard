@@ -17,6 +17,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Vibrator
 import android.provider.Settings
 import android.text.Editable
@@ -30,6 +32,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -45,7 +48,10 @@ class MainActivity : Activity() {
     private var installRcv: BroadcastReceiver? = null
     private var updUrl: String? = null
     private var updStatus: TextView? = null
+    private var updProgressText: TextView? = null
+    private var updProgressBar: ProgressBar? = null
     private var updateCard: View? = null
+    private var installSessionCallback: PackageInstaller.SessionCallback? = null
     private var updInstall: Button? = null
     private var updBrowser: Button? = null
     private var autoInstall = false
@@ -213,6 +219,13 @@ class MainActivity : Activity() {
             t("نیا ورژن آئے تو یہیں سے انسٹال ہو جاتا ہے؛ کہیں اور جانے کی ضرورت نہیں۔", "When a new version is out, install it right here."))
         updStatus = tv(t("ورژن چیک ہو رہا ہے…", "Checking…"), 14f)
         u.addView(updStatus)
+        updProgressText = tv("", 12.5f, false, SUB).apply { visibility = View.GONE }
+        u.addView(updProgressText)
+        updProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0; visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(12)).apply { setMargins(0, dp(4), 0, dp(8)) }
+        }
+        u.addView(updProgressBar)
         updateCard = u
         u.visibility = View.GONE
         updInstall = action(u, t("اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں", "Download and install update"), true) { installUpdate() }.apply { visibility = View.GONE }
@@ -409,6 +422,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         try { installRcv?.let { unregisterReceiver(it) } } catch (e: Exception) {}
+        try { installSessionCallback?.let { packageManager.packageInstaller.unregisterSessionCallback(it) } } catch (e: Exception) {}
         super.onDestroy()
     }
 
@@ -465,6 +479,22 @@ class MainActivity : Activity() {
 
     // ---------- اپ ڈیٹ ----------
     private fun status(m: String) = runOnUiThread { updStatus?.text = m }
+
+    private fun installProgress(stage: String, percent: Int? = null, detail: String = "") {
+        runOnUiThread {
+            updProgressText?.visibility = View.VISIBLE
+            updProgressBar?.visibility = View.VISIBLE
+            updProgressBar?.isIndeterminate = percent == null
+            if (percent != null) updProgressBar?.progress = percent.coerceIn(0, 100)
+            updProgressText?.text = if (detail.isBlank()) stage else "$stage\n$detail"
+        }
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        val mb = bytes / 1024.0 / 1024.0
+        return if (mb >= 1.0) String.format(java.util.Locale.US, "%.2f MB", mb)
+               else String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0)
+    }
 
     private fun installedCode(): Int {
         val pi = packageManager.getPackageInfo(packageName, 0)
@@ -537,7 +567,8 @@ class MainActivity : Activity() {
             return
         }
         runOnUiThread { updInstall?.isEnabled = false }
-        status(t("ڈاؤن لوڈ/تیاری ہو رہی ہے…", "Preparing update…"))
+        installProgress(t("تیاری شروع ہو رہی ہے…", "Preparing update…"), 0)
+        status(t("اپ ڈیٹ شروع ہو گئی ہے۔", "Update started."))
         Thread {
             try {
                 val f = File(cacheDir, "update.apk")
@@ -546,11 +577,34 @@ class MainActivity : Activity() {
                 if (!cacheValid) {
                     val c = URL(url).openConnection() as HttpURLConnection
                     c.connectTimeout = 10000; c.readTimeout = 30000
+                    c.setRequestProperty("Accept-Encoding", "identity")
                     if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode)
+                    val total = c.contentLengthLong
                     val temp = File(cacheDir, "update.apk.part")
+                    var downloaded = 0L
+                    val startedAt = System.currentTimeMillis()
                     c.inputStream.buffered(64 * 1024).use { ins ->
-                        temp.outputStream().buffered(64 * 1024).use { out -> ins.copyTo(out, 64 * 1024) }
+                        temp.outputStream().buffered(64 * 1024).use { out ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val count = ins.read(buffer)
+                                if (count < 0) break
+                                out.write(buffer, 0, count)
+                                downloaded += count
+                                val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L) / 1000.0
+                                val speed = downloaded / elapsed
+                                val pct = if (total > 0) ((downloaded * 100L) / total).toInt().coerceIn(0, 99) else null
+                                val remaining = if (total > downloaded && speed > 0.0) ((total - downloaded) / speed).toLong() else -1L
+                                val details = if (total > 0) {
+                                    val eta = if (remaining >= 0) t("باقی وقت: تقریباً ${remaining} سیکنڈ", "About ${remaining}s remaining") else ""
+                                    "${formatBytes(downloaded)} / ${formatBytes(total)}  •  ${formatBytes(speed.toLong())}/s  •  ${pct ?: 0}%  $eta"
+                                } else "${formatBytes(downloaded)}  •  ${formatBytes(speed.toLong())}/s"
+                                installProgress(t("APK ڈاؤن لوڈ ہو رہی ہے", "Downloading APK"), pct, details)
+                            }
+                            out.flush()
+                        }
                     }
+                    c.disconnect()
                     if (temp.length() < 500000) { temp.delete(); throw Exception(t("فائل چھوٹی ہے: ", "file too small: ") + temp.length()) }
                     if (!sameSigner(temp)) { temp.delete(); throw Exception("SIGNATURE_MISMATCH") }
                     if (f.exists()) f.delete()
@@ -565,6 +619,7 @@ class MainActivity : Activity() {
                     runOnUiThread { updInstall?.isEnabled = true; updBrowser?.visibility = View.VISIBLE }
                     return@Thread
                 }
+                installProgress(t("فائل کی تصدیق مکمل؛ انسٹالر تیار ہو رہا ہے", "File verified; preparing installer"), 100)
                 status(t("انسٹالر کھل رہا ہے…", "Opening installer…"))
                 val inst = packageManager.packageInstaller
                 val sessionParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -574,7 +629,40 @@ class MainActivity : Activity() {
                 sessionParams.setAppPackageName(packageName)
                 val id = inst.createSession(sessionParams)
                 val s = inst.openSession(id)
-                f.inputStream().use { ins -> s.openWrite("rahgir.apk", 0, f.length()).use { out -> ins.copyTo(out); s.fsync(out) } }
+                var staged = 0L
+                val stagedTotal = f.length()
+                f.inputStream().buffered(64 * 1024).use { ins ->
+                    s.openWrite("rahgir.apk", 0, stagedTotal).use { out ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = ins.read(buffer)
+                            if (count < 0) break
+                            out.write(buffer, 0, count)
+                            staged += count
+                            val pct = ((staged * 100L) / stagedTotal).toInt().coerceIn(0, 100)
+                            installProgress(t("اینڈروئیڈ انسٹالر کو فائل منتقل ہو رہی ہے", "Transferring APK to Android installer"), pct,
+                                "${formatBytes(staged)} / ${formatBytes(stagedTotal)}  •  $pct%")
+                        }
+                        s.fsync(out)
+                    }
+                }
+                val callback = object : PackageInstaller.SessionCallback() {
+                    override fun onCreated(sessionId: Int) {}
+                    override fun onBadgingChanged(sessionId: Int) {}
+                    override fun onActiveChanged(sessionId: Int, active: Boolean) {}
+                    override fun onProgressChanged(sessionId: Int, progress: Float) {
+                        if (sessionId == id) installProgress(t("اینڈروئیڈ انسٹال کر رہا ہے", "Android is installing"),
+                            (progress * 100f).toInt().coerceIn(0, 100), t("یہ پیش رفت اینڈروئیڈ سسٹم سے موصول ہوئی ہے۔ باقی وقت سسٹم فراہم نہیں کرتا۔", "Progress is reported by Android; the system does not provide a reliable remaining-time estimate."))
+                    }
+                    override fun onFinished(sessionId: Int, success: Boolean) {
+                        if (sessionId == id && !success) installProgress(t("اینڈروئیڈ انسٹالیشن مکمل نہ کر سکا", "Android could not complete installation"))
+                        try { inst.unregisterSessionCallback(this) } catch (_: Exception) {}
+                    }
+                }
+                installSessionCallback = callback
+                inst.registerSessionCallback(callback, Handler(Looper.getMainLooper()))
+                installProgress(t("اینڈروئیڈ انسٹالیشن شروع کر رہا ہے", "Android is starting installation"), null,
+                    t("اب اگلا مرحلہ سسٹم کے زیرِ اختیار ہے؛ اجازت یا تصدیق مانگی جا سکتی ہے۔", "The next stage is controlled by Android; confirmation may be required."))
                 val pi = PendingIntent.getBroadcast(this, id, Intent(INSTALL_ACTION).setPackage(packageName),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                 s.commit(pi.intentSender)
