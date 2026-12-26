@@ -1652,9 +1652,13 @@ class RahgirIME : InputMethodService() {
     }
 
     // ---------- نماز کے اوقات: الگ اور خودمختار پینل ----------
-    private fun prayerCity() = PrayerTimesPakistan.cities.firstOrNull {
-        it.id == (prefs.getString("prayer_city", "lahore") ?: "lahore")
-    } ?: PrayerTimesPakistan.cities.first()
+    private fun prayerCity(): PrayerCity {
+        val saved = prefs.getString("prayer_city", "pk617") ?: "pk617"
+        return PrayerTimesPakistan.cities.firstOrNull { it.id == saved }
+            ?: PrayerTimesPakistan.cities.firstOrNull { it.nameEn.equals(saved.replace("-", " "), ignoreCase = true) }
+            ?: PrayerTimesPakistan.cities.firstOrNull { it.id == "pk617" }
+            ?: PrayerTimesPakistan.cities.first()
+    }
 
     private fun prayerDate(): Calendar = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, prayerDateOffset) }
 
