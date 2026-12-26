@@ -187,9 +187,11 @@ internal object PrayerTimesPakistan {
 
     val provinces: List<String> get() = cities.map { it.provinceUr }.distinct()
 
-    fun fetch(city: PrayerCity, date: Date): JSONObject {
+    fun fetch(city: PrayerCity, date: Date, fiqh: String = "hanafi"): JSONObject {
         val day = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(date)
-        val url = "https://api.aladhan.com/v1/timings/$day?latitude=${city.lat}&longitude=${city.lon}&method=1&school=1"
+        val method = if (fiqh == "jafari") 0 else 1 // 0: Ja'fari (Ithna-Ashari), 1: Hanafi
+        val school = if (fiqh == "jafari") 0 else 1
+        val url = "https://api.aladhan.com/v1/timings/$day?latitude=${city.lat}&longitude=${city.lon}&method=$method&school=$school"
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
