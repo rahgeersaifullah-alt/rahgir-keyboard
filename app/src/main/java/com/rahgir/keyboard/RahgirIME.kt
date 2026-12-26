@@ -168,6 +168,7 @@ class RahgirIME : InputMethodService() {
     private val prefs by lazy { getSharedPreferences("rahgir", MODE_PRIVATE) }
 
     private var dark = true
+    private var themeIndex = 0
     private var expanded = false
     private var kh = 44
     private var vib = true
@@ -291,7 +292,8 @@ class RahgirIME : InputMethodService() {
     private fun feedback(v: View) { buzz(); playClick() }
 
     private fun loadPrefs() {
-        dark = prefs.getBoolean("dark", true)
+        themeIndex = prefs.getInt("theme_index", if (prefs.getBoolean("dark", true)) 0 else 1).coerceIn(0, 6)
+        dark = themeIndex in setOf(0, 2, 3, 4, 5)
         kh = prefs.getInt("kh", 44)
         vib = prefs.getBoolean("vib", true)
         vibStyle = prefs.getInt("vibStyle", 0)
@@ -316,17 +318,23 @@ class RahgirIME : InputMethodService() {
         accent = prefs.getInt("accent", 0)
         nast = prefs.getBoolean("nast", true)
         lang = prefs.getString("keyboard_lang", lang) ?: lang
+        // سات الگ تھیم؛ ہر تھیم کا رنگی نظام ایک ہی جگہ سے کنٹرول ہوتا ہے۔
+        val palettes = listOf(
+            listOf("#0A1220", "#1A2437", "#141D2E", "#0F1828", "#2B3A55", "#F2F5FA", "#E8C46A", "#16A34A", "#15803D", "#F0A15C"),
+            listOf("#E8EDF3", "#FFFFFF", "#D5DEE8", "#F6F8FB", "#C5D0DD", "#0F172A", "#8A5F00", "#16A34A", "#15803D", "#B4540A"),
+            listOf("#071B2B", "#10334A", "#0C293D", "#092438", "#24516B", "#EAF7FF", "#8ED8F5", "#0EA5E9", "#0284C7", "#67D5C5"),
+            listOf("#09251D", "#153B2E", "#102F25", "#0D2C22", "#2B5A45", "#ECFDF5", "#B7E4C7", "#22C55E", "#15803D", "#F0B37E"),
+            listOf("#211533", "#34234A", "#2B1D3D", "#281B38", "#59416F", "#F7F0FF", "#E9C7FF", "#A855F7", "#7E22CE", "#F0A15C"),
+            listOf("#2A1720", "#422432", "#351D29", "#301A25", "#674052", "#FFF1F5", "#FFC7D8", "#EC4899", "#BE185D", "#F7B267"),
+            listOf("#FFF4E5", "#FFFFFF", "#F4DFC3", "#FFF8EF", "#E8C9A0", "#3B2818", "#9A5B16", "#F59E0B", "#D97706", "#B45309")
+        )
+        val colors = palettes[themeIndex]
+        cBg = p(colors[0]); cKey = p(colors[1]); cAlt = p(colors[2]); cBar = p(colors[3])
+        cStroke = p(colors[4]); cFg = p(colors[5]); cGold = p(colors[6])
         val accs = listOf("#16A34A" to "#15803D", "#3B82F6" to "#1D4ED8", "#A855F7" to "#7E22CE", "#EF4444" to "#B91C1C")
-        cBg = p(if (dark) "#0A1220" else "#E8EDF3")
-        cKey = p(if (dark) "#1A2437" else "#FFFFFF")
-        cAlt = p(if (dark) "#141D2E" else "#D5DEE8")
-        cBar = p(if (dark) "#0F1828" else "#F6F8FB")
-        cStroke = p(if (dark) "#2B3A55" else "#C5D0DD")
-        cFg = p(if (dark) "#F2F5FA" else "#0F172A")
-        cGold = p(if (dark) "#E8C46A" else "#8A5F00")
-        cAcc = p(accs[accent.coerceIn(0, 3)].let { if (dark) it.first else it.second })
+        cAcc = p(if (themeIndex == 0 || themeIndex == 1) accs[accent.coerceIn(0, 3)].let { if (dark) it.first else it.second } else colors[7])
         cAccFg = p("#FFFFFF")
-        cSar = p(if (dark) "#F0A15C" else "#B4540A")
+        cSar = p(colors[9])
     }
 
     private fun shape(c: Int, s: Int = cStroke, r: Int = 10) = GradientDrawable().apply {
@@ -1212,6 +1220,22 @@ class RahgirIME : InputMethodService() {
         ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
     }
 
+    // صارف اپنی پسند کے سات رنگین تھیمز میں سے انتخاب کر سکتا ہے۔
+    private fun showThemePicker() {
+        val names = arrayOf("مڈنائٹ ڈارک", "کلاسک وائٹ", "اوشن بلیو", "فاریسٹ گرین", "رائل پرپل", "روز پنک", "سن رائز")
+        android.app.AlertDialog.Builder(this)
+            .setTitle("کی بورڈ تھیم منتخب کریں")
+            .setSingleChoiceItems(names, themeIndex) { dialog, which ->
+                themeIndex = which
+                prefs.edit().putInt("theme_index", which).putBoolean("dark", which != 1 && which != 6).apply()
+                loadPrefs()
+                render()
+                dialog.dismiss()
+            }
+            .setNegativeButton("بند کریں", null)
+            .show()
+    }
+
     // بٹنوں کی پٹی دائیں بائیں سرکتی ہے
     private fun toolbar(): View = HorizontalScrollView(this).apply {
         isHorizontalScrollBarEnabled = false
@@ -1228,7 +1252,7 @@ class RahgirIME : InputMethodService() {
             tool("🧮", "کیلکولیٹر", mode == 9) { toggle(9) },
             tool("↶", "واپس") { ctrlKey(KeyEvent.KEYCODE_Z, false) },
             tool("↷", "آگے") { ctrlKey(KeyEvent.KEYCODE_Z, true) },
-            tool(if (dark) "☀️" else "🌙", "تھیم") { prefs.edit().putBoolean("dark", !dark).apply(); loadPrefs(); render() },
+            tool("🎨", "تھیم") { showThemePicker() },
         tool("⬆️", "اپ ڈیٹ") { openUpdate() },
         tool("⚙️", "سیٹنگز") { openSettings() }
         )))
