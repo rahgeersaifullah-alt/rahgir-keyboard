@@ -1,41 +1,72 @@
 name: Publish Rahgeer Keyboard Update
 on:
-  workflow_run:
-    workflows: ["Build Rahgir Keyboard APK"]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
 permissions:
-  actions: read
   contents: write
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Download APK from successful current build
-        uses: actions/download-artifact@v4
-        with:
-          name: rahgeer-keyboard-debug-apk
-          path: release
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ github.event.workflow_run.id }}
-      - name: Publish versioned in-app update release
+      - name: Check release signing secrets
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          test -s release/app-debug.apk
+          test -n "$KEYSTORE_BASE64" || (echo "Missing KEYSTORE_BASE64 secret" && exit 1)
+          test -n "$KEYSTORE_PASS" || (echo "Missing KEYSTORE_PASS secret" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "Missing KEY_ALIAS secret" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "Missing KEY_PASSWORD secret" && exit 1)
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Restore assets and signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -s .github/assets/rahgeer_keyboard_logo.b64
+          base64 -d .github/assets/rahgeer_keyboard_logo.b64 > app/src/main/res/drawable/rahgeer_keyboard_logo.png
+          mkdir -p app/src/main/assets
+          curl -fL --retry 3 --retry-delay 2 "https://github.com/google/fonts/raw/main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o app/src/main/assets/NotoNastaliqUrdu.ttf
+          echo "$KEYSTORE_BASE64" | base64 --decode > app/rahgir.p12
+          test -s app/rahgir.p12
+      - name: Build signed direct APK
+        env:
+          KEYSTORE_FILE: rahgir.p12
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace clean testDirectReleaseUnitTest assembleDirectRelease
+      - name: Prepare update APK
+        run: |
+          test -s app/build/outputs/apk/direct/release/app-direct-release.apk
+          mkdir -p release
+          cp app/build/outputs/apk/direct/release/app-direct-release.apk release/rahgeer-keyboard-direct.apk
           VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
           VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
           test -n "$VERSION_CODE"
           test -n "$VERSION_NAME"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+      - name: Publish versioned manual-update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
           TAG="v$VERSION_CODE"
           TITLE="Rahgeer Keyboard $VERSION_NAME"
-          NOTES="Rahgeer Keyboard $VERSION_NAME (version $VERSION_CODE). Install over the existing app; do not uninstall the previous version."
+          NOTES="Rahgeer Keyboard $VERSION_NAME (version $VERSION_CODE). The app only downloads and starts installation after the user taps Update. Keep the existing app installed; do not uninstall unless Android reports a signing conflict."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/app-debug.apk --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" release/rahgeer-keyboard-direct.apk --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" release/app-debug.apk --title "$TITLE" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" release/rahgeer-keyboard-direct.apk --title "$TITLE" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           fi
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f app/rahgir.p12

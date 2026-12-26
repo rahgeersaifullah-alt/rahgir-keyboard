@@ -9,10 +9,10 @@ object ClipStore {
     val slots = arrayOfNulls<String>(SLOTS)
     var next = 0
     var last = -1
-    var on = true
+    var on = false
 
     fun load(p: SharedPreferences) {
-        on = p.getBoolean("clip_on", true)
+        on = p.getBoolean("clip_on", false)
         val parts = p.getString("clips2", "")?.split("\u0001") ?: emptyList()
         val oldLast = p.getInt("clip_last", -1)
         val oldNext = p.getInt("clip_next", 0)

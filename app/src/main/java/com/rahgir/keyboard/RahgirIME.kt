@@ -831,6 +831,11 @@ class RahgirIME : InputMethodService() {
 
     // دن میں دو بار نیا ورژن دیکھتا ہے؛ ملے تو اوپر کی پٹی میں اپ ڈیٹ کا بٹن آ جاتا ہے
     private fun checkUpdateBg() {
+        if (BuildConfig.PLAY_STORE_DISTRIBUTION) {
+            prefs.edit().putBoolean("upd_available", false).apply()
+            h.post { refreshUpdateTool() }
+            return
+        }
         val now = System.currentTimeMillis()
         if (now - prefs.getLong("upd_checked", 0L) < 1L * 3600L * 1000L) return
         prefs.edit().putLong("upd_checked", now).apply()
@@ -843,7 +848,17 @@ class RahgirIME : InputMethodService() {
                 if (c.responseCode == 200) {
                     val j = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                     val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
-                    val available = remote > installedCode()
+                    val assets = j.optJSONArray("assets")
+                    var apkAvailable = false
+                    if (assets != null) {
+                        for (index in 0 until assets.length()) {
+                            if (assets.optJSONObject(index)?.optString("name") == "rahgeer-keyboard-direct.apk") {
+                                apkAvailable = true
+                                break
+                            }
+                        }
+                    }
+                    val available = apkAvailable && remote > installedCode()
                     prefs.edit().putInt("upd_remote", remote).putBoolean("upd_available", available).apply()
                     h.post {
                         refreshUpdateTool()
