@@ -890,6 +890,7 @@ class RahgirIME : InputMethodService() {
             "Objects" -> "💡 اشیاء"
             "Symbols" -> "❤️ علامات"
             "Flags" -> "🇵🇰 پرچم"
+            "Rahgeer" -> "🌙 راہگیر خصوصی"
             else -> name
         }
         val categoryStrip = HorizontalScrollView(this).apply {
