@@ -566,8 +566,8 @@ class MainActivity : Activity() {
             val fl = PackageManager.GET_SIGNING_CERTIFICATES
             val a = packageManager.getPackageArchiveInfo(apk.path, fl)?.signingInfo?.apkContentsSigners
             val b = packageManager.getPackageInfo(packageName, fl).signingInfo?.apkContentsSigners
-            if (a == null || b == null) true else a.map { it.toCharsString() }.toSet() == b.map { it.toCharsString() }.toSet()
-        } catch (e: Exception) { true }
+            if (a == null || b == null) false else a.map { it.toCharsString() }.toSet() == b.map { it.toCharsString() }.toSet()
+        } catch (e: Exception) { false }
     }
 
     // پہلے فائل اتارتا ہے، دستخط جانچتا ہے، پھر سسٹم انسٹالر کو دیتا ہے
