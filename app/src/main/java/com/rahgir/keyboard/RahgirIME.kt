@@ -50,6 +50,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.BaseAdapter
+import android.widget.GridView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -901,9 +903,61 @@ class RahgirIME : InputMethodService() {
             "Activities" -> "⚽ کھیل"
             "Objects" -> "💡 اشیاء"
             "Symbols" -> "❤️ علامات"
-            "Flags" -> "🇵🇰 پرچم"
+            "Flags - Islamic countries" -> "☪️ اسلامی ممالک"
+            "Flags - Other countries" -> "🌍 دیگر ممالک"
             "Rahgeer" -> "🌙 راہگیر خصوصی"
             else -> name
+        }
+        val chips = ArrayList<Button>(categories.size)
+        val selectedInfo = note("")
+        val grid = GridView(this).apply {
+            numColumns = 8
+            columnWidth = dp(40)
+            stretchMode = GridView.STRETCH_COLUMN_WIDTH
+            horizontalSpacing = dp(2)
+            verticalSpacing = dp(2)
+            isVerticalScrollBarEnabled = true
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        var selected = categories[emojiCategory]
+        val adapter = object : BaseAdapter() {
+            override fun getCount(): Int = selected.symbols.size
+            override fun getItem(position: Int): String = selected.symbols[position]
+            override fun getItemId(position: Int): Long = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val button = (convertView as? Button) ?: Button(this@RahgirIME).apply {
+                    isAllCaps = false
+                    minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+                    setPadding(0, 0, 0, 0)
+                    setTextColor(cFg)
+                    background = shape(cKey, cStroke, 8)
+                    gravity = Gravity.CENTER
+                }
+                val emoji = getItem(position)
+                button.text = emoji
+                button.tag = emoji
+                button.textSize = if (selected.name == "Rahgeer") 15f else 22f
+                button.setOnClickListener {
+                    val value = it.tag as? String ?: return@setOnClickListener
+                    currentInputConnection?.commitText(value, 1)
+                    refreshSug()
+                }
+                return button
+            }
+        }
+        grid.adapter = adapter
+        fun showCategory(index: Int) {
+            emojiCategory = index
+            selected = categories[index]
+            selectedInfo.text = "${categoryLabel(selected.name)}  •  ${selected.symbols.size}"
+            grid.numColumns = if (selected.name == "Rahgeer") 1 else 8
+            chips.forEachIndexed { i, button ->
+                val active = i == index
+                button.setTextColor(if (active) cAccFg else cFg)
+                button.background = shape(if (active) cAcc else cKey, cStroke, 16)
+            }
+            adapter.notifyDataSetChanged()
+            grid.setSelection(0)
         }
         val categoryStrip = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -911,54 +965,19 @@ class RahgirIME : InputMethodService() {
             addView(LinearLayout(this@RahgirIME).apply {
                 orientation = LinearLayout.HORIZONTAL
                 categories.forEachIndexed { index, category ->
-                    addView(chip(categoryLabel(category.name), if (index == emojiCategory) cAcc else cKey,
+                    val button = chip(categoryLabel(category.name), if (index == emojiCategory) cAcc else cKey,
                         if (index == emojiCategory) cAccFg else cFg) {
-                        emojiCategory = index
-                        render()
-                    })
+                        if (index != emojiCategory) showCategory(index)
+                    }
+                    chips.add(button)
+                    addView(button)
                 }
             })
         }
         root.addView(categoryStrip)
-        val selected = categories[emojiCategory]
-        root.addView(note("${categoryLabel(selected.name)}  •  ${selected.symbols.size}"))
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val columns = if (selected.name == "Rahgeer") 1 else 8
-        selected.symbols.forEachIndexed { index, emoji ->
-            if (index % columns == 0) {
-                grid.addView(LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (selected.name == "Rahgeer") 52 else 44))
-                })
-            }
-            val line = grid.getChildAt(grid.childCount - 1) as LinearLayout
-            line.addView(Button(this).apply {
-                text = emoji
-                textSize = if (selected.name == "Rahgeer") 16f else 22f
-                isAllCaps = false
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = 0
-                minimumHeight = 0
-                setPadding(0, 0, 0, 0)
-                setTextColor(cFg)
-                background = shape(cKey, cStroke, 8)
-                layoutParams = LinearLayout.LayoutParams(0, dp(if (selected.name == "Rahgeer") 50 else 42), 1f).apply {
-                    setMargins(dp(1), dp(1), dp(1), dp(1))
-                }
-                setOnClickListener {
-                    currentInputConnection?.commitText(emoji, 1)
-                    refreshSug()
-                }
-            })
-        }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = false
-            addView(grid)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        root.addView(scroll)
+        root.addView(selectedInfo)
+        root.addView(grid)
+        showCategory(emojiCategory)
         root.addView(panelButton("واپس") { mode = 0; render() })
     }
 
