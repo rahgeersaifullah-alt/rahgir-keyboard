@@ -99,6 +99,11 @@ class RahgirIME : InputMethodService() {
     private var calY = 0
     private var calM = 0
     private var calendarTicker: TextView? = null
+    private var prayerDateOffset = 0
+    private var prayerBusy = false
+    private var prayerResult: JSONObject? = null
+    private var prayerError = ""
+    private var prayerRequestKey = ""
     @Volatile private var weatherDisplay = ""
     @Volatile private var weatherBusy = false
     @Volatile private var weatherLastAttempt = 0L
@@ -1045,7 +1050,7 @@ class RahgirIME : InputMethodService() {
         if (expanded) root.addView(statusRow())
         when (mode) {
             0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
-            3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); 10 -> renderCalendarList(); else -> renderAi()
+            3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); 10 -> renderCalendarList(); 11 -> renderPrayerTimes(); else -> renderAi()
         }
         // انٹر/سینڈ کا ایک بڑا اضافی بار نہیں؛ ہر متعلقہ موڈ کا ایکشن نیچے چھوٹے کلید کی صورت میں ہے۔
     }
@@ -1208,6 +1213,7 @@ class RahgirIME : InputMethodService() {
             tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
             tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
             tool("📅", "کیلنڈر", mode == 8 || mode == 10) { calY = 0; mode = if (mode == 10) 0 else 10; render() },
+            tool("🕌", "نماز", mode == 11) { mode = if (mode == 11) 0 else 11; prayerDateOffset = 0; loadPrayerTimes(); render() },
             tool("🧮", "کیلکولیٹر", mode == 9) { toggle(9) },
             tool("↶", "واپس") { ctrlKey(KeyEvent.KEYCODE_Z, false) },
             tool("↷", "آگے") { ctrlKey(KeyEvent.KEYCODE_Z, true) },
@@ -1638,6 +1644,140 @@ class RahgirIME : InputMethodService() {
         d.visibility = View.VISIBLE
         updateStatus(); updateCount()
         h.removeCallbacks(clockRun); h.postDelayed(clockRun, 15000)
+    }
+
+    // ---------- نماز کے اوقات: الگ اور خودمختار پینل ----------
+    private fun prayerCity() = PrayerTimesPakistan.cities.firstOrNull {
+        it.id == (prefs.getString("prayer_city", "lahore") ?: "lahore")
+    } ?: PrayerTimesPakistan.cities.first()
+
+    private fun prayerDate(): Calendar = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, prayerDateOffset) }
+
+    private fun loadPrayerTimes(force: Boolean = false) {
+        val city = prayerCity()
+        val date = prayerDate()
+        val key = city.id + "|" + java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(date.time)
+        if (!force && key == prayerRequestKey && (prayerBusy || prayerResult != null)) return
+        prayerRequestKey = key
+        prayerBusy = true
+        prayerError = ""
+        prayerResult = null
+        Thread {
+            try {
+                val data = PrayerTimesPakistan.fetch(city, date.time)
+                h.post {
+                    if (prayerRequestKey == key) {
+                        prayerResult = data
+                        prayerBusy = false
+                        prayerError = ""
+                        if (mode == 11) render()
+                    }
+                }
+            } catch (e: Exception) {
+                h.post {
+                    if (prayerRequestKey == key) {
+                        prayerBusy = false
+                        prayerError = e.message ?: "اوقات حاصل نہیں ہوسکے"
+                        if (mode == 11) render()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun renderPrayerTimes() {
+        val city = prayerCity()
+        val date = prayerDate()
+        val dateLabel = java.text.SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ur", "PK")).format(date.time)
+        root.addView(row(listOf(
+            smallBtn("کی بورڈ", 1f, 34, cAlt, cFg, 10f) { mode = 0; render() },
+            smallBtn("شہر: ${city.nameUr}", 2.1f, 34, cKey, cGold, 10f) { showPrayerCityPicker() },
+            smallBtn("آج", 0.7f, 34, cAcc, cAccFg, 10f) { prayerDateOffset = 0; loadPrayerTimes(true); render() }
+        )))
+        root.addView(TextView(this).apply {
+            text = dateLabel
+            textSize = 12f; setTextColor(cGold); gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(3))
+            if (nast) nastaliq?.let { typeface = it }
+        })
+        root.addView(TextView(this).apply {
+            text = "پاکستانی نماز اوقات • یونیورسٹی آف اسلامک سائنسز کراچی • حنفی عصر"
+            textSize = 9f; setTextColor(cFg); gravity = Gravity.CENTER
+        })
+        root.addView(row(listOf(
+            smallBtn("◀ پچھلا دن", 1f, 32, cAlt, cFg, 10f) { prayerDateOffset--; loadPrayerTimes(true); render() },
+            smallBtn("اگلا دن ▶", 1f, 32, cAlt, cFg, 10f) { prayerDateOffset++; loadPrayerTimes(true); render() },
+            smallBtn("تازہ کریں", 0.9f, 32, cAlt, cGold, 10f) { loadPrayerTimes(true); render() }
+        )))
+        val data = prayerResult
+        if (prayerBusy) {
+            root.addView(note("نماز کے اوقات حاصل کیے جا رہے ہیں…"))
+        } else if (data == null) {
+            root.addView(note(if (prayerError.isNotBlank()) "اوقات دستیاب نہیں: $prayerError\nانٹرنیٹ کنکشن چیک کرکے دوبارہ کوشش کریں۔" else "نماز کے اوقات لوڈ ہو رہے ہیں۔"))
+            root.addView(smallBtn("دوبارہ کوشش کریں", 1f, 38, cAcc, cAccFg, 11f) { loadPrayerTimes(true); render() })
+        } else {
+            val timings = data.optJSONObject("timings") ?: JSONObject()
+            val hijri = data.optJSONObject("date")?.optJSONObject("hijri")
+            val hijriLine = hijri?.let { it.optString("day") + " " + it.optJSONObject("month")?.optString("en").orEmpty() + " " + it.optString("year") + "ھ" }.orEmpty()
+            root.addView(TextView(this).apply {
+                text = "ہجری تاریخ: $hijriLine"
+                textSize = 10f; setTextColor(cGold); gravity = Gravity.CENTER
+            })
+            val entries = listOf(
+                "فجر" to "Fajr", "طلوعِ آفتاب" to "Sunrise", "ظہر" to "Dhuhr",
+                "عصر" to "Asr", "غروبِ آفتاب / مغرب" to "Maghrib", "عشاء" to "Isha"
+            )
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            entries.forEachIndexed { index, pair ->
+                val raw = timings.optString(pair.second, "--").substringBefore(" ")
+                val end = when (pair.second) {
+                    "Fajr" -> "طلوعِ آفتاب"
+                    "Dhuhr" -> "عصر"
+                    "Asr" -> "غروبِ آفتاب"
+                    "Maghrib" -> "عشاء"
+                    "Isha" -> "اگلے دن فجر"
+                    else -> "فجر کا اختتام"
+                }
+                list.addView(row(listOf(
+                    TextView(this).apply {
+                        text = pair.first + (if (pair.second == "Sunrise") " (نماز نہیں)" else "")
+                        textSize = 11f; setTextColor(cFg); gravity = Gravity.CENTER_VERTICAL
+                        if (nast) nastaliq?.let { typeface = it }
+                        layoutParams = LinearLayout.LayoutParams(0, dp(30), 1.5f)
+                    },
+                    TextView(this).apply {
+                        text = raw; textSize = 13f; setTypeface(null, Typeface.BOLD)
+                        setTextColor(if (index == 0) cGold else cAcc); gravity = Gravity.CENTER
+                        layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f)
+                    },
+                    TextView(this).apply {
+                        text = if (pair.second == "Sunrise") "فجر کا وقت ختم" else "اختتام: $end"
+                        textSize = 8f; setTextColor(cGold); gravity = Gravity.CENTER_VERTICAL or Gravity.END
+                        layoutParams = LinearLayout.LayoutParams(0, dp(30), 1.4f)
+                    }
+                )))
+            }
+            root.addView(ScrollView(this).apply { addView(list) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            root.addView(note("یہ نماز کے شرعی اوقاتِ آغاز ہیں، مسجد کی جماعت کے اوقات نہیں۔ مقامی مسجد کے اعلان کو ترجیح دیں۔ عصر حنفی طریقے سے ہے۔"))
+        }
+    }
+
+    private fun showPrayerCityPicker() {
+        val names = PrayerTimesPakistan.cities.map { it.nameUr + " — " + it.nameEn }.toTypedArray()
+        val selected = PrayerTimesPakistan.cities.indexOfFirst { it.id == prayerCity().id }.coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("پاکستان کا شہر / علاقہ منتخب کریں")
+            .setSingleChoiceItems(names, selected) { dialog, which ->
+                prefs.edit().putString("prayer_city", PrayerTimesPakistan.cities[which].id).apply()
+                prayerDateOffset = 0
+                prayerRequestKey = ""
+                dialog.dismiss()
+                loadPrayerTimes(true)
+                render()
+            }
+            .setNegativeButton("بند کریں", null)
+            .show()
     }
 
     // ---------- کیلنڈر ----------
