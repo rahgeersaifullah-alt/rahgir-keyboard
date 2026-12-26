@@ -1665,6 +1665,9 @@ class RahgirIME : InputMethodService() {
         Thread {
             try {
                 val data = PrayerTimesPakistan.fetch(city, date.time)
+                val nextDay = Calendar.getInstance().apply { time = date.time; add(Calendar.DAY_OF_YEAR, 1) }
+                val nextData = PrayerTimesPakistan.fetch(city, nextDay.time)
+                data.put("NextFajr", nextData.optJSONObject("timings")?.optString("Fajr").orEmpty())
                 h.post {
                     if (prayerRequestKey == key) {
                         prayerResult = data
@@ -1730,14 +1733,14 @@ class RahgirIME : InputMethodService() {
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             entries.forEachIndexed { index, pair ->
                 val raw = timings.optString(pair.second, "--").substringBefore(" ")
-                val end = when (pair.second) {
-                    "Fajr" -> "طلوعِ آفتاب"
-                    "Dhuhr" -> "عصر"
-                    "Asr" -> "غروبِ آفتاب"
-                    "Maghrib" -> "عشاء"
-                    "Isha" -> "اگلے دن فجر"
-                    else -> "فجر کا اختتام"
-                }
+                val endTime = when (pair.second) {
+                    "Fajr" -> timings.optString("Sunrise", "--")
+                    "Dhuhr" -> timings.optString("Asr", "--")
+                    "Asr" -> timings.optString("Maghrib", "--")
+                    "Maghrib" -> timings.optString("Isha", "--")
+                    "Isha" -> data.optString("NextFajr", "--")
+                    else -> "--"
+                }.substringBefore(" ")
                 list.addView(row(listOf(
                     TextView(this).apply {
                         text = pair.first + (if (pair.second == "Sunrise") " (نماز نہیں)" else "")
@@ -1751,7 +1754,7 @@ class RahgirIME : InputMethodService() {
                         layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f)
                     },
                     TextView(this).apply {
-                        text = if (pair.second == "Sunrise") "فجر کا وقت ختم" else "اختتام: $end"
+                        text = if (pair.second == "Sunrise") "فجر ختم" else "اختتام: $endTime"
                         textSize = 8f; setTextColor(cGold); gravity = Gravity.CENTER_VERTICAL or Gravity.END
                         layoutParams = LinearLayout.LayoutParams(0, dp(30), 1.4f)
                     }
