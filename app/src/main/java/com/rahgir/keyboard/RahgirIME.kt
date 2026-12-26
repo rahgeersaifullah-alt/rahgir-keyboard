@@ -126,6 +126,7 @@ class RahgirIME : InputMethodService() {
     private var one = 0                 // ایک ہاتھ کا موڈ: 0 بند، 1 بایاں، 2 دایاں
     private var accent = 0
     private var nast = true
+    private var updateToolView: View? = null
     private var sugBox: LinearLayout? = null
     private var sugScroll: View? = null
     private var titlesWrap: View? = null
@@ -835,11 +836,26 @@ class RahgirIME : InputMethodService() {
                 if (c.responseCode == 200) {
                     val j = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                     val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
-                    prefs.edit().putInt("upd_remote", remote).apply()
-                    h.post { fillSuggestions() }
+                    val available = remote > installedCode()
+                    prefs.edit().putInt("upd_remote", remote).putBoolean("upd_available", available).apply()
+                    h.post {
+                        refreshUpdateTool()
+                        fillSuggestions()
+                    }
                 }
             } catch (e: Exception) {}
         }.start()
+    }
+
+    private fun refreshUpdateTool() {
+        val v = updateToolView ?: return
+        val available = prefs.getBoolean("upd_available", false)
+        v.background = keyShape(if (available) Color.parseColor("#16A34A") else cAlt)
+        (v as? LinearLayout)?.let { box ->
+            for (i in 0 until box.childCount) {
+                (box.getChildAt(i) as? TextView)?.setTextColor(if (available) Color.WHITE else cFg)
+            }
+        }
     }
 
     private fun openSettings() {
@@ -1156,12 +1172,14 @@ class RahgirIME : InputMethodService() {
     private fun tool(icon: String, label: String, on: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(dp(54), dp(50))
-        background = keyShape(if (on) blend(cKey, cGold, 0.18f) else cAlt)
+        val updateAlert = label == "اپ ڈیٹ" && prefs.getBoolean("upd_available", false)
+        background = keyShape(if (updateAlert) Color.parseColor("#16A34A") else if (on) blend(cKey, cGold, 0.18f) else cAlt)
+        if (label == "اپ ڈیٹ") updateToolView = this
         elevation = dp(3).toFloat(); translationZ = dp(1).toFloat()
-        addView(TextView(this@RahgirIME).apply { text = icon; textSize = 18f; gravity = Gravity.CENTER; setTextColor(cFg) })
+        addView(TextView(this@RahgirIME).apply { text = icon; textSize = 18f; gravity = Gravity.CENTER; setTextColor(if (updateAlert) Color.WHITE else cFg) })
         addView(TextView(this@RahgirIME).apply {
             text = label; textSize = 10f; gravity = Gravity.CENTER; maxLines = 1
-            setTextColor(if (on) cGold else cFg)
+            setTextColor(if (updateAlert) Color.WHITE else if (on) cGold else cFg)
             if (hasUrdu(label)) nq(this, 10f)
         })
         setOnClickListener {
