@@ -73,6 +73,7 @@ class RahgirIME : InputMethodService() {
     private var cat = 0
     private var emojiSel = 1
     private var emojiCategory = 0
+    private var emojiStripOpen = false
     private var snd = false
     private var vibStyle = 0
     private var hints = true
@@ -474,7 +475,7 @@ class RahgirIME : InputMethodService() {
         if (searching()) { sq += t; render(); return }
         currentInputConnection?.commitText(t, 1); refreshSug()
     }
-    private fun refreshSug() { h.removeCallbacks(sugRun); h.postDelayed(sugRun, 40) }
+    private fun refreshSug() { h.removeCallbacks(sugRun); h.post(sugRun) }
 
     // لکھے جا رہے لفظ کو ذاتی لغت میں یاد رکھتا ہے (پاس ورڈ خانوں میں نہیں)
     private fun learnWord() {
@@ -887,6 +888,82 @@ class RahgirIME : InputMethodService() {
         root.addView(panelButton("کی بورڈ پر واپس") { mode = 0; sq = ""; render() })
     }
 
+    // ایموجی کی مستقل نچلی پٹی: حروف، SEND اور اسپیس اپنی جگہ برقرار رہتے ہیں۔
+    private fun renderEmojiStrip() {
+        val categories = try { EmojiCatalog.load(this) } catch (_: Exception) { emptyList() }
+        if (categories.isEmpty()) {
+            root.addView(note("ایموجی فہرست دستیاب نہیں۔"))
+            return
+        }
+        emojiCategory = emojiCategory.coerceIn(0, categories.lastIndex)
+        fun categoryLabel(name: String): String = when (name) {
+            "Smileys & Emotion" -> "😊"
+            "People & Body" -> "👋"
+            "Animals & Nature" -> "🐾"
+            "Food & Drink" -> "🍎"
+            "Travel & Places" -> "🚗"
+            "Activities" -> "⚽"
+            "Objects" -> "💡"
+            "Symbols" -> "❤️"
+            "Flags - Islamic countries" -> "☪️"
+            "Flags - Other countries" -> "🌍"
+            "Rahgeer" -> "🌙"
+            else -> name.take(8)
+        }
+        val strip = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = shape(cBar, cStroke, 10)
+            setPadding(dp(3), dp(2), dp(3), dp(2))
+        }
+        val categoriesScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(LinearLayout(this@RahgirIME).apply {
+                orientation = LinearLayout.HORIZONTAL
+                categories.forEachIndexed { index, category ->
+                    val selected = index == emojiCategory
+                    addView(chip(categoryLabel(category.name),
+                        if (selected) cAcc else cKey,
+                        if (selected) cAccFg else cFg) {
+                        if (emojiCategory != index) {
+                            emojiCategory = index
+                            render()
+                        }
+                    })
+                }
+            })
+        }
+        val symbolsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
+            addView(LinearLayout(this@RahgirIME).apply {
+                orientation = LinearLayout.HORIZONTAL
+                categories[emojiCategory].symbols.forEach { symbol ->
+                    addView(Button(this@RahgirIME).apply {
+                        text = symbol
+                        textSize = 23f
+                        isAllCaps = false
+                        minWidth = dp(40); minimumWidth = dp(40)
+                        minHeight = dp(40); minimumHeight = dp(40)
+                        setPadding(0, 0, 0, 0)
+                        setTextColor(cFg)
+                        background = shape(cKey, cStroke, 8)
+                        setOnClickListener {
+                            currentInputConnection?.commitText(symbol, 1)
+                            refreshSug()
+                        }
+                    }, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                        setMargins(dp(1), 0, dp(1), 0)
+                    })
+                }
+            })
+        }
+        strip.addView(categoriesScroll)
+        strip.addView(symbolsScroll)
+        root.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(0, dp(2), 0, dp(1))
+        })
+    }
+
     private fun renderEmoji() {
         panelTitle("ایموجی — تمام کیٹیگریز")
         val categories = try {
@@ -1071,6 +1148,7 @@ class RahgirIME : InputMethodService() {
             0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
             3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); 10 -> renderCalendarList(); 11 -> renderPrayerTimes(); else -> renderAi()
         }
+        if (mode == 0 && emojiStripOpen) renderEmojiStrip()
         // انٹر/سینڈ کا ایک بڑا اضافی بار نہیں؛ ہر متعلقہ موڈ کا ایکشن نیچے چھوٹے کلید کی صورت میں ہے۔
     }
 
@@ -1244,7 +1322,7 @@ class RahgirIME : InputMethodService() {
             tool("🌐", "زبان تبدیل") { languagePicker() },
             tool("✨", "AI مدد", mode == 6) { toggle(6) },
             tool("📝", "جملے", mode == 1 || mode == 2) { toggle(1) },
-            tool("😊", "ایموجی", mode == 3) { toggle(3) },
+            tool("😊", "ایموجی", emojiStripOpen) { emojiStripOpen = !emojiStripOpen; mode = 0; render() },
             tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
             tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
             tool("📅", "کیلنڈر", mode == 8 || mode == 10) { calY = 0; mode = if (mode == 10) 0 else 10; render() },
@@ -1367,8 +1445,11 @@ class RahgirIME : InputMethodService() {
             if (lang != "en") btn("\uFDFA", 1f, cAlt, cGold) { put("\uFDFA") }.apply {
                 textSize = 18f; setOnLongClickListener { put("صلی اللہ علیہ وسلم"); true }
             } else null,
-            btn(comma, 1f, cAlt) { put(comma) },
-            btn("اردو • English • سرائیکی", 3.8f, cAlt) { spaceTap() }.apply {
+            btn("😊", 0.85f, if (emojiStripOpen) cAcc else cAlt, if (emojiStripOpen) cAccFg else cFg) {
+                emojiStripOpen = !emojiStripOpen; render()
+            }.apply { textSize = 18f; contentDescription = "ایموجی کھولیں" },
+            btn(comma, 0.9f, cAlt) { put(comma) },
+            btn("اردو • English • سرائیکی", 3.25f, cAlt) { spaceTap() }.apply {
                 textSize = 9.5f; maxLines = 1; includeFontPadding = false
                 setOnLongClickListener { languagePicker(); true }
             },
