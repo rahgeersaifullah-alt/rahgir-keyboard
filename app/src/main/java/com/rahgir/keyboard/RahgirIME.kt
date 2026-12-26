@@ -83,6 +83,8 @@ class RahgirIME : InputMethodService() {
     private var calcTab = 0
     private var calcDob = Calendar.getInstance().apply { set(2000, 0, 1) }
     private var landUnit = 0
+    private var areaFrom = 0
+    private var areaTo = 1
     private var lastSpaceAt = 0L
     private var statusDate: TextView? = null
     private var bgBmp: Bitmap? = null
@@ -1999,16 +2001,14 @@ class RahgirIME : InputMethodService() {
         }
         root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         val units = listOf("مربع فٹ", "مربع میٹر", "مربع گز", "مرلہ", "کنال", "ایکڑ")
-        var from = 0
-        var to = 1
         root.addView(note("کس پیمائش سے؟"))
-        root.addView(chipRow(units, from) { from = it; render() })
+        root.addView(chipRow(units, areaFrom) { areaFrom = it; render() })
         root.addView(note("کس پیمائش میں تبدیل کریں؟"))
-        root.addView(chipRow(units, to) { to = it; render() })
+        root.addView(chipRow(units, areaTo) { areaTo = it; render() })
         root.addView(panelButton("تبدیل کریں") {
             val v = input.text.toString().toDoubleOrNull()
-            val out = v?.let { CalculatorSuite.convertArea(it, from, to) }
-            toast(if (out == null) "درست مقدار درج کریں" else "نتیجہ: ${fmtCalc(out)} ${units[to]}")
+            val out = v?.let { CalculatorSuite.convertArea(it, areaFrom, areaTo) }
+            toast(if (out == null) "درست مقدار درج کریں" else "نتیجہ: ${fmtCalc(out)} ${units[areaTo]}")
         })
     }
 
