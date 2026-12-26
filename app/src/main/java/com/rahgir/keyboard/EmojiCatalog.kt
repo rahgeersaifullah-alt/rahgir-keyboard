@@ -38,7 +38,26 @@ internal object EmojiCatalog {
             }
             val result = groups.mapNotNull { (name, symbols) ->
                 if (symbols.isEmpty()) null else Category(name, symbols.toList())
-            }
+            } + Category("Rahgeer", listOf(
+                "🌙✨ عید مبارک",
+                "🌙🕌 رمضان مبارک",
+                "🕌🤲 جمعہ مبارک",
+                "📖✨ قرآنِ پاک",
+                "🌹💐 محبت",
+                "💐🌷 پھولوں کا تحفہ",
+                "🎂🎉 سالگرہ مبارک",
+                "💍❤️ شادی مبارک",
+                "🎁🎊 مبارک ہو",
+                "🇵🇰💚 پاکستان زندہ باد",
+                "☪️🇵🇰 سبز ہلالی پرچم",
+                "⚔️💚 اسلام زندہ باد",
+                "⚔️⭐ راہگیر زندہ باد",
+                "🕋🤍 اللہ اکبر",
+                "🤲🌸 دعاؤں میں یاد رکھیں",
+                "🕯️🌙 شبِ قدر مبارک",
+                "🌟🕌 شبِ معراج مبارک",
+                "🕊️💚 امن و محبت"
+            ))
             cached = result
             return result
         }
