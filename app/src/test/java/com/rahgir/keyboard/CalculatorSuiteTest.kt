@@ -31,7 +31,7 @@ class CalculatorSuiteTest {
     }
 
     @Test fun areaConverterSupportsMetricAndLocalUnits() {
-        assertEquals(10.0, CalculatorSuite.convertArea(1.0, 1, 0)!!, 0.001)
+        assertEquals(10.7639104167, CalculatorSuite.convertArea(1.0, 1, 0)!!, 0.000001)
         assertEquals(9.0, CalculatorSuite.convertArea(1.0, 2, 0)!!, 0.000001)
         assertEquals(8.0, CalculatorSuite.convertArea(1.0, 5, 4)!!, 0.000001)
         assertNull(CalculatorSuite.convertArea(-1.0, 0, 1))
