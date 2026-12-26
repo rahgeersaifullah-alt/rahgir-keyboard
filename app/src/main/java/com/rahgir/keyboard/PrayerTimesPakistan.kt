@@ -187,6 +187,24 @@ internal object PrayerTimesPakistan {
 
     val provinces: List<String> get() = cities.map { it.provinceUr }.distinct()
 
+    fun fetchMonth(city: PrayerCity, year: Int, month: Int, fiqh: String = "hanafi"): JSONArray {
+        val method = if (fiqh == "jafari") 0 else 1
+        val school = if (fiqh == "jafari") 0 else 1
+        val url = "https://api.aladhan.com/v1/calendar/$year/$month?latitude=${city.lat}&longitude=${city.lon}&method=$method&school=$school"
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 20000; readTimeout = 20000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "RahgirKeyboard/2.6")
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val json = JSONObject(stream.bufferedReader().use { it.readText() })
+            if (code !in 200..299 || json.optInt("code") != 200) throw IllegalStateException(json.optString("status", "ماہانہ اوقات حاصل نہیں ہوئے"))
+            return json.getJSONArray("data")
+        } finally { connection.disconnect() }
+    }
+
     fun fetch(city: PrayerCity, date: Date, fiqh: String = "hanafi"): JSONObject {
         val day = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(date)
         val method = if (fiqh == "jafari") 0 else 1 // 0: Ja'fari (Ithna-Ashari), 1: Hanafi
