@@ -95,6 +95,7 @@ internal object EmojiCatalog {
                 "📰✍️ حق اور سچ کی آواز", "🎤🗞️ صحافت زندہ باد",
                 "🌹🇵🇰 پاکستان ہمارا فخر", "🤝💚 اتحاد و اتفاق"
             )))
+            }
             cached = result
             return result
         }
