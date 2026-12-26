@@ -318,7 +318,7 @@ class MainActivity : Activity() {
         w.addView(tv(t("📋 کلپ بورڈ", "📋 Clipboard"), 14f, true))
         w.addView(Switch(this).apply {
             text = t("کاپی کی ہوئی چیزیں یاد رکھنا", "Remember copied items"); textSize = 15f; setTextColor(INK)
-            isChecked = prefs.getBoolean("clip_on", true)
+            isChecked = prefs.getBoolean("clip_on", false)
             setOnCheckedChangeListener { _, v -> ClipStore.load(prefs); ClipStore.setOn(prefs, v) }
         })
         sub(w, t("تازہ ترین کاپی نمبر 1 پر آتی ہے اور پرانی نیچے؛ ایک قطار میں تین خانے۔ خانے پر ٹیپ: چپکائیں، دیر تک دبائیں: ہٹائیں۔ پچاس بھر جائیں تو سب سے پرانی خود ہٹ کر نئی کی جگہ بنتی ہے۔ کی بورڈ میں 📋 کی دبانے سے تازہ ترین کاپی فوراً چپک جاتی ہے؛ اسے دیر تک دبائیں تو پوری فہرست کھلتی ہے۔ پاس ورڈ کے خانوں کا متن شامل نہیں ہوتا۔",
@@ -537,7 +537,7 @@ class MainActivity : Activity() {
                 val assets = j.getJSONArray("assets")
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
-                    if (a.getString("name").endsWith(".apk")) { url = a.getString("browser_download_url"); break }
+                    if (a.getString("name") == "rahgeer-keyboard-direct.apk") { url = a.getString("browser_download_url"); break }
                 }
                 if (url != null && remote > mine) msg = t("نیا ورژن موجود ہے (آپ کا: $mine ← نیا: $remote)", "New version available (yours: $mine → new: $remote)")
                 else { msg = ""; url = null }
