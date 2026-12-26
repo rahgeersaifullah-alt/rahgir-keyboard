@@ -390,6 +390,7 @@ class MainActivity : Activity() {
                         status(t("انسٹال منسوخ کر دیا گیا۔", "Installation cancelled."))
                     }
                     else -> {
+                        updateInstalling = false
                         val m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
                         val conflict = m.contains("INCOMPATIBLE", true) || m.contains("signature", true) || m.contains("conflict", true)
                         status(if (conflict) t("پرانی ایپ کے دستخط مختلف ہیں۔ پرانی ایپ ایک بار ہٹا کر انسٹال کریں، پھر اپ ڈیٹ یہیں سے چلیں گے۔\n(", "The old app has a different signature. Uninstall the old app once and install again; later updates will work here.\n(") + m + ")"
