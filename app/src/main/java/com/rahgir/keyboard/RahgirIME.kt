@@ -1794,11 +1794,13 @@ class RahgirIME : InputMethodService() {
         }
     }
 
-    private fun prayerClock(raw: String): String = try {
-        val value = raw.trim().substringBefore(" ")
-        val parsed = java.text.SimpleDateFormat("HH:mm", Locale.US).parse(value) ?: return raw
-        java.text.SimpleDateFormat("hh:mm a", Locale.US).format(parsed)
-    } catch (_: Exception) { raw }
+    private fun prayerClock(raw: String): String {
+        return try {
+            val value = raw.trim().substringBefore(" ")
+            val parsed = java.text.SimpleDateFormat("HH:mm", Locale.US).parse(value)
+            if (parsed == null) raw else java.text.SimpleDateFormat("hh:mm a", Locale.US).format(parsed)
+        } catch (_: Exception) { raw }
+    }
 
     private fun showPrayerCityPicker() {
         val districts = PrayerTimesPakistan.cities
