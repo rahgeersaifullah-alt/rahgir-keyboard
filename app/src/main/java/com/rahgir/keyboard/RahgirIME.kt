@@ -831,6 +831,11 @@ class RahgirIME : InputMethodService() {
 
     // دن میں دو بار نیا ورژن دیکھتا ہے؛ ملے تو اوپر کی پٹی میں اپ ڈیٹ کا بٹن آ جاتا ہے
     private fun checkUpdateBg() {
+        if (BuildConfig.PLAY_STORE_DISTRIBUTION) {
+            prefs.edit().putBoolean("upd_available", false).apply()
+            h.post { refreshUpdateTool() }
+            return
+        }
         val now = System.currentTimeMillis()
         if (now - prefs.getLong("upd_checked", 0L) < 1L * 3600L * 1000L) return
         prefs.edit().putLong("upd_checked", now).apply()
