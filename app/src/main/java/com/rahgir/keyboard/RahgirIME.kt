@@ -936,7 +936,8 @@ class RahgirIME : InputMethodService() {
                 val emoji = getItem(position)
                 button.text = emoji
                 button.tag = emoji
-                button.textSize = if (selected.name == "Rahgeer") 15f else 22f
+                button.textSize = if (selected.name == "Rahgeer") 22f else 22f
+                if (selected.name == "Rahgeer") button.background = shape(cKey, cGold, 16)
                 button.setOnClickListener {
                     val value = it.tag as? String ?: return@setOnClickListener
                     currentInputConnection?.commitText(value, 1)
