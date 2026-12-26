@@ -1698,10 +1698,12 @@ class RahgirIME : InputMethodService() {
         val date = prayerDate()
         val dateLabel = java.text.SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ur", "PK")).format(date.time)
         root.addView(row(listOf(
-            smallBtn("کی بورڈ", 1f, 34, cAlt, cFg, 10f) { mode = 0; render() },
-            smallBtn("شہر: ${city.nameUr}", 2.1f, 34, cKey, cGold, 10f) { showPrayerCityPicker() },
+            smallBtn("کی بورڈ", 0.9f, 34, cAlt, cFg, 10f) { mode = 0; render() },
+            smallBtn("ضلع: ${city.nameUr}", 2.1f, 34, cKey, cGold, 10f) { showPrayerCityPicker() },
+            smallBtn("تاریخ", 0.9f, 34, cAlt, cGold, 10f) { showPrayerDatePicker() },
             smallBtn("آج", 0.7f, 34, cAcc, cAccFg, 10f) { prayerDateOffset = 0; loadPrayerTimes(true); render() }
         )))
+        root.addView(note("صوبہ: ${city.provinceUr} • ضلعی مرکز کے مقامی جغرافیائی نقاط پر حساب"))
         root.addView(TextView(this).apply {
             text = dateLabel
             textSize = 12f; setTextColor(cGold); gravity = Gravity.CENTER
@@ -1731,6 +1733,10 @@ class RahgirIME : InputMethodService() {
                 text = "ہجری تاریخ: $hijriLine"
                 textSize = 10f; setTextColor(cGold); gravity = Gravity.CENTER
             })
+            val fastingFajr = timings.optString("Fajr", "--").substringBefore(" ")
+            val fastingMaghrib = timings.optString("Maghrib", "--").substringBefore(" ")
+            root.addView(note("روزہ • سحری ختم: $fastingFajr   |   افطار: $fastingMaghrib"))
+            root.addView(note("سحری کا آخری وقت فجر کا آغاز ہے، اور افطار غروبِ آفتاب/مغرب کے وقت ہے۔"))
             val entries = listOf(
                 "فجر" to "Fajr", "طلوعِ آفتاب" to "Sunrise", "ظہر" to "Dhuhr",
                 "عصر" to "Asr", "غروبِ آفتاب / مغرب" to "Maghrib", "عشاء" to "Isha"
@@ -1772,12 +1778,13 @@ class RahgirIME : InputMethodService() {
     }
 
     private fun showPrayerCityPicker() {
-        val names = PrayerTimesPakistan.cities.map { it.nameUr + " — " + it.nameEn }.toTypedArray()
-        val selected = PrayerTimesPakistan.cities.indexOfFirst { it.id == prayerCity().id }.coerceAtLeast(0)
+        val districts = PrayerTimesPakistan.cities
+        val names = districts.map { it.provinceUr + "  •  " + it.nameUr + " (" + it.nameEn + ")" }.toTypedArray()
+        val selected = districts.indexOfFirst { it.id == prayerCity().id }.coerceAtLeast(0)
         android.app.AlertDialog.Builder(this)
-            .setTitle("پاکستان کا شہر / علاقہ منتخب کریں")
+            .setTitle("صوبہ وار ضلع منتخب کریں")
             .setSingleChoiceItems(names, selected) { dialog, which ->
-                prefs.edit().putString("prayer_city", PrayerTimesPakistan.cities[which].id).apply()
+                prefs.edit().putString("prayer_city", districts[which].id).apply()
                 prayerDateOffset = 0
                 prayerRequestKey = ""
                 dialog.dismiss()
@@ -1786,6 +1793,18 @@ class RahgirIME : InputMethodService() {
             }
             .setNegativeButton("بند کریں", null)
             .show()
+    }
+
+    private fun showPrayerDatePicker() {
+        val selected = prayerDate()
+        android.app.DatePickerDialog(this, { _, year, month, day ->
+            val chosen = Calendar.getInstance().apply { set(year, month, day, 12, 0, 0); set(Calendar.MILLISECOND, 0) }
+            val today = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+            prayerDateOffset = ((chosen.timeInMillis - today.timeInMillis) / 86400000L).toInt()
+            prayerRequestKey = ""
+            loadPrayerTimes(true)
+            render()
+        }, selected.get(Calendar.YEAR), selected.get(Calendar.MONTH), selected.get(Calendar.DAY_OF_MONTH)).show()
     }
 
     // ---------- کیلنڈر ----------
