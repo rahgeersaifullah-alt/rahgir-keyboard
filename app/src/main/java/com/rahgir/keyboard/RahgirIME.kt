@@ -80,6 +80,9 @@ class RahgirIME : InputMethodService() {
     private var dblSpace = true
     private var hijriOff = 0
     private var calcExpr = ""
+    private var calcTab = 0
+    private var calcDob = Calendar.getInstance().apply { set(2000, 0, 1) }
+    private var landUnit = 0
     private var lastSpaceAt = 0L
     private var statusDate: TextView? = null
     private var bgBmp: Bitmap? = null
@@ -1934,8 +1937,109 @@ class RahgirIME : InputMethodService() {
         }
     }
 
-    // ---------- کیلکولیٹر ----------
+    // ---------- کیلکولیٹر: الگ ذیلی ماڈیولز ----------
     private fun renderCalc() {
+        root.addView(chipRow(listOf("عام", "عمر", "زمین", "رقبہ", "فیصد/قسط"), calcTab) { selected ->
+            calcTab = selected
+            render()
+        })
+        when (calcTab) {
+            0 -> renderBasicCalc()
+            1 -> renderAgeCalc()
+            2 -> renderLandCalc()
+            3 -> renderAreaCalc()
+            else -> renderFinanceCalc()
+        }
+    }
+
+    private fun renderAgeCalc() {
+        val now = Calendar.getInstance()
+        val age = CalculatorSuite.age(calcDob, now)
+        root.addView(note("تاریخِ پیدائش منتخب کریں، عمر سال، ماہ اور دن میں معلوم ہوگی۔"))
+        root.addView(panelButton("تاریخِ پیدائش: ${java.text.SimpleDateFormat("dd MMMM yyyy", Locale("ur")).format(calcDob.time)}") {
+            android.app.DatePickerDialog(this, { _, year, month, day ->
+                calcDob = Calendar.getInstance().apply { set(year, month, day, 12, 0, 0) }
+                render()
+            }, calcDob.get(Calendar.YEAR), calcDob.get(Calendar.MONTH), calcDob.get(Calendar.DAY_OF_MONTH)).show()
+        })
+        root.addView(note(if (age == null) "درست تاریخِ پیدائش منتخب کریں۔" else "آپ کی عمر: ${age.years} سال، ${age.months} ماہ، ${age.days} دن"))
+        root.addView(panelButton("آج کی تاریخ پر دوبارہ حساب") { render() })
+    }
+
+    private fun renderLandCalc() {
+        val input = EditText(this).apply {
+            hint = "زمین کی مقدار لکھیں"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextColor(cFg); setHintTextColor(cGold); textSize = 17f
+            setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+        }
+        root.addView(note("پاکستانی عام پیمائش: 1 کنال = 20 مرلہ، 1 ایکڑ = 8 کنال۔ یہاں 1 مرلہ = 272.25 مربع فٹ رکھا گیا ہے۔"))
+        root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        root.addView(chipRow(listOf("مربع فٹ", "مرلہ", "کنال", "ایکڑ"), landUnit) { landUnit = it; render() })
+        root.addView(panelButton("زمین کا حساب کریں") {
+            val value = input.text.toString().toDoubleOrNull()
+            val result = value?.let { CalculatorSuite.land(it, landUnit) }
+            if (result == null) toast("درست مقدار درج کریں")
+            else {
+                root.addView(note("مربع فٹ: ${fmtCalc(result.squareFeet)}"))
+                root.addView(note("مرلہ: ${fmtCalc(result.marlas)}"))
+                root.addView(note("کنال: ${fmtCalc(result.kanals)}"))
+                root.addView(note("ایکڑ: ${fmtCalc(result.acres)}"))
+            }
+        })
+    }
+
+    private fun renderAreaCalc() {
+        root.addView(note("رقبے کی مقدار درج کریں اور مطلوبہ پیمائش منتخب کریں۔"))
+        val input = EditText(this).apply {
+            hint = "رقبہ"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextColor(cFg); setHintTextColor(cGold); textSize = 17f
+            setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+        }
+        root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        val units = listOf("مربع فٹ", "مربع میٹر", "مربع گز", "مرلہ", "کنال", "ایکڑ")
+        var from = 0
+        var to = 1
+        root.addView(note("کس پیمائش سے؟"))
+        root.addView(chipRow(units, from) { from = it; render() })
+        root.addView(note("کس پیمائش میں تبدیل کریں؟"))
+        root.addView(chipRow(units, to) { to = it; render() })
+        root.addView(panelButton("تبدیل کریں") {
+            val v = input.text.toString().toDoubleOrNull()
+            val out = v?.let { CalculatorSuite.convertArea(it, from, to) }
+            toast(if (out == null) "درست مقدار درج کریں" else "نتیجہ: ${fmtCalc(out)} ${units[to]}")
+        })
+    }
+
+    private fun renderFinanceCalc() {
+        val amount = EditText(this).apply {
+            hint = "اصل رقم"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextColor(cFg); setHintTextColor(cGold); textSize = 16f
+            setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+        }
+        val percent = EditText(this).apply {
+            hint = "فیصد"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextColor(cFg); setHintTextColor(cGold); textSize = 16f
+            setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+        }
+        root.addView(note("رقم اور شرحِ فیصد درج کریں۔ یہ حصہ فیصد، رعایت اور اضافے کا حساب کرے گا۔"))
+        root.addView(amount, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
+        root.addView(percent, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
+        root.addView(panelButton("فیصد کا حساب") {
+            val a = amount.text.toString().toDoubleOrNull()
+            val p = percent.text.toString().toDoubleOrNull()
+            if (a == null || p == null || p < 0) toast("درست رقم اور فیصد درج کریں")
+            else toast("${fmtCalc(a*p/100)} فیصدی رقم — کل جمع: ${fmtCalc(a+a*p/100)} — رعایت کے بعد: ${fmtCalc(a-a*p/100)}")
+        })
+    }
+
+    private fun fmtCalc(value: Double): String =
+        java.math.BigDecimal(value).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+    private fun renderBasicCalc() {
         val result = Calc.eval(calcExpr)
         root.addView(row(listOf(
             smallBtn("ABC", 0.9f, 44, cAlt, cFg, 12f) { mode = 0; render() },
