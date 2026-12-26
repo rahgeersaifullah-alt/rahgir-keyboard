@@ -228,7 +228,11 @@ class MainActivity : Activity() {
         u.addView(updProgressBar)
         updateCard = u
         u.visibility = View.GONE
-        updInstall = action(u, t("اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں", "Download and install update"), true) { installUpdate() }.apply { visibility = View.GONE }
+        updInstall = action(u, t("اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں", "Download and install update"), true) {
+            // ہر کلک پر تازہ ترین ریلیز دوبارہ چیک کریں؛ پرانا URL استعمال نہ ہو۔
+            autoInstall = true
+            checkUpdate()
+        }.apply { visibility = View.GONE }
         updBrowser = action(u, t("براؤزر سے ڈاؤن لوڈ کریں (متبادل)", "Download with browser (alternative)")) {
             updUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
         }.apply { visibility = View.GONE }
@@ -517,6 +521,8 @@ class MainActivity : Activity() {
                 val c = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
                 c.setRequestProperty("Accept", "application/vnd.github+json")
                 c.setRequestProperty("User-Agent", "RahgirKeyboard")
+                c.setRequestProperty("Cache-Control", "no-cache")
+                c.setRequestProperty("Pragma", "no-cache")
                 c.connectTimeout = 7000; c.readTimeout = 10000
                 val code = c.responseCode
                 if (code == 404) throw Exception("NOREL")
@@ -541,7 +547,11 @@ class MainActivity : Activity() {
                 updateCard?.visibility = if (url != null) View.VISIBLE else View.GONE
                 updInstall?.visibility = if (url != null) View.VISIBLE else View.GONE
                 updBrowser?.visibility = if (url != null) View.VISIBLE else View.GONE
-                if (autoInstall && url != null) { autoInstall = false; installUpdate() }
+                if (autoInstall) {
+                    autoInstall = false
+                    if (url != null) installUpdate()
+                    else status(t("آپ کے پاس تازہ ترین ورژن موجود ہے۔", "You already have the latest version."))
+                }
             }
         }.start()
     }
