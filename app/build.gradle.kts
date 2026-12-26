@@ -4,13 +4,13 @@ plugins {
 }
 android {
     namespace = "com.rahgir.keyboard"
-    compileSdk = 34
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.rahgir.keyboard"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 10
-        versionName = "2.8"
+        targetSdk = 36
+        versionCode = 11
+        versionName = "2.9"
     }
     signingConfigs {
         create("rahgir") {
