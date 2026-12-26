@@ -105,6 +105,7 @@ class RahgirIME : InputMethodService() {
     private var calM = 0
     private var calendarTicker: TextView? = null
     private var prayerDateOffset = 0
+    private fun prayerFiqh(): String = prefs.getString("prayer_fiqh", "hanafi")?.takeIf { it == "jafari" } ?: "hanafi"
     private var prayerBusy = false
     private var prayerResult: JSONObject? = null
     private var prayerError = ""
@@ -1665,7 +1666,8 @@ class RahgirIME : InputMethodService() {
     private fun loadPrayerTimes(force: Boolean = false) {
         val city = prayerCity()
         val date = prayerDate()
-        val key = city.id + "|" + java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(date.time)
+        val fiqh = prayerFiqh()
+        val key = city.id + "|" + fiqh + "|" + java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(date.time)
         if (!force && key == prayerRequestKey && (prayerBusy || prayerResult != null)) return
         prayerRequestKey = key
         prayerBusy = true
@@ -1673,9 +1675,9 @@ class RahgirIME : InputMethodService() {
         prayerResult = null
         Thread {
             try {
-                val data = PrayerTimesPakistan.fetch(city, date.time)
+                val data = PrayerTimesPakistan.fetch(city, date.time, fiqh)
                 val nextDay = Calendar.getInstance().apply { time = date.time; add(Calendar.DAY_OF_YEAR, 1) }
-                val nextData = PrayerTimesPakistan.fetch(city, nextDay.time)
+                val nextData = PrayerTimesPakistan.fetch(city, nextDay.time, fiqh)
                 data.put("NextFajr", nextData.optJSONObject("timings")?.optString("Fajr").orEmpty())
                 h.post {
                     if (prayerRequestKey == key) {
@@ -1708,6 +1710,16 @@ class RahgirIME : InputMethodService() {
             smallBtn("آج", 0.7f, 34, cAcc, cAccFg, 10f) { prayerDateOffset = 0; loadPrayerTimes(true); render() }
         )))
         root.addView(note("صوبہ: ${city.provinceUr} • ضلعی مرکز کے مقامی جغرافیائی نقاط پر حساب"))
+        val selectedFiqh = prayerFiqh()
+        root.addView(chipRow(listOf("فقہ حنفی", "فقہ جعفری"), if (selectedFiqh == "jafari") 1 else 0) { selected ->
+            val nextFiqh = if (selected == 1) "jafari" else "hanafi"
+            if (nextFiqh != prayerFiqh()) {
+                prefs.edit().putString("prayer_fiqh", nextFiqh).apply()
+                prayerRequestKey = ""
+                loadPrayerTimes(true)
+                render()
+            }
+        })
         root.addView(TextView(this).apply {
             text = dateLabel
             textSize = 12f; setTextColor(cGold); gravity = Gravity.CENTER
@@ -1715,7 +1727,7 @@ class RahgirIME : InputMethodService() {
             if (nast) nastaliq?.let { typeface = it }
         })
         root.addView(TextView(this).apply {
-            text = "پاکستانی نماز اوقات • یونیورسٹی آف اسلامک سائنسز کراچی • حنفی عصر"
+            text = if (selectedFiqh == "jafari") "فقہ جعفری • اثنا عشری طریقۂ حساب" else "فقہ حنفی • یونیورسٹی آف اسلامک سائنسز کراچی"
             textSize = 9f; setTextColor(cFg); gravity = Gravity.CENTER
         })
         root.addView(row(listOf(
@@ -1737,8 +1749,8 @@ class RahgirIME : InputMethodService() {
                 text = "ہجری تاریخ: $hijriLine"
                 textSize = 10f; setTextColor(cGold); gravity = Gravity.CENTER
             })
-            val fastingFajr = timings.optString("Fajr", "--").substringBefore(" ")
-            val fastingMaghrib = timings.optString("Maghrib", "--").substringBefore(" ")
+            val fastingFajr = prayerClock(timings.optString("Fajr", "--"))
+            val fastingMaghrib = prayerClock(timings.optString("Maghrib", "--"))
             root.addView(note("روزہ • سحری ختم: $fastingFajr   |   افطار: $fastingMaghrib"))
             root.addView(note("سحری کا آخری وقت فجر کا آغاز ہے، اور افطار غروبِ آفتاب/مغرب کے وقت ہے۔"))
             val entries = listOf(
@@ -1747,7 +1759,7 @@ class RahgirIME : InputMethodService() {
             )
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             entries.forEachIndexed { index, pair ->
-                val raw = timings.optString(pair.second, "--").substringBefore(" ")
+                val raw = prayerClock(timings.optString(pair.second, "--"))
                 val endTime = when (pair.second) {
                     "Fajr" -> timings.optString("Sunrise", "--")
                     "Dhuhr" -> timings.optString("Asr", "--")
@@ -1755,7 +1767,8 @@ class RahgirIME : InputMethodService() {
                     "Maghrib" -> timings.optString("Isha", "--")
                     "Isha" -> data.optString("NextFajr", "--")
                     else -> "--"
-                }.substringBefore(" ")
+                }
+                val formattedEndTime = prayerClock(endTime)
                 list.addView(row(listOf(
                     TextView(this).apply {
                         text = pair.first + (if (pair.second == "Sunrise") " (نماز نہیں)" else "")
@@ -1769,7 +1782,7 @@ class RahgirIME : InputMethodService() {
                         layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f)
                     },
                     TextView(this).apply {
-                        text = if (pair.second == "Sunrise") "فجر ختم" else "اختتام: $endTime"
+                        text = if (pair.second == "Sunrise") "فجر ختم" else "اختتام: $formattedEndTime"
                         textSize = 8f; setTextColor(cGold); gravity = Gravity.CENTER_VERTICAL or Gravity.END
                         layoutParams = LinearLayout.LayoutParams(0, dp(30), 1.4f)
                     }
@@ -1777,9 +1790,15 @@ class RahgirIME : InputMethodService() {
             }
             root.addView(ScrollView(this).apply { addView(list) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            root.addView(note("یہ نماز کے شرعی اوقاتِ آغاز ہیں، مسجد کی جماعت کے اوقات نہیں۔ مقامی مسجد کے اعلان کو ترجیح دیں۔ عصر حنفی طریقے سے ہے۔"))
+            root.addView(note(if (selectedFiqh == "jafari") "اوقات فقہ جعفری کے حساب سے ہیں۔ یہ مسجد کی جماعت کے اوقات نہیں؛ مقامی مسجد کے اعلان کو ترجیح دیں۔" else "اوقات فقہ حنفی کے حساب سے ہیں۔ یہ مسجد کی جماعت کے اوقات نہیں؛ مقامی مسجد کے اعلان کو ترجیح دیں۔"))
         }
     }
+
+    private fun prayerClock(raw: String): String = try {
+        val value = raw.trim().substringBefore(" ")
+        val parsed = java.text.SimpleDateFormat("HH:mm", Locale.US).parse(value) ?: return raw
+        java.text.SimpleDateFormat("hh:mm a", Locale.US).format(parsed)
+    } catch (_: Exception) { raw }
 
     private fun showPrayerCityPicker() {
         val districts = PrayerTimesPakistan.cities
