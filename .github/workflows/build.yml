@@ -1,4 +1,4 @@
-name: Build Rahgir Keyboard APK
+name: Build Rahgeer Keyboard variants
 on:
   push:
   workflow_dispatch:
@@ -27,16 +27,24 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 "https://github.com/google/fonts/raw/main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o app/src/main/assets/NotoNastaliqUrdu.ttf
           test -s app/src/main/res/drawable/rahgeer_keyboard_logo.png
           test -s app/src/main/assets/NotoNastaliqUrdu.ttf
-      - name: Clean build
-        run: gradle --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
-      - name: Verify APK
+      - name: Clean build both distributions
+        run: gradle --no-daemon --stacktrace clean testDirectDebugUnitTest testPlayStoreDebugUnitTest assembleDirectDebug assemblePlayStoreDebug
+      - name: Verify APK variants
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload APK artifact
+          test -s app/build/outputs/apk/direct/debug/app-direct-debug.apk
+          test -s app/build/outputs/apk/playStore/debug/app-playStore-debug.apk
+          ls -lh app/build/outputs/apk/direct/debug/app-direct-debug.apk app/build/outputs/apk/playStore/debug/app-playStore-debug.apk
+      - name: Upload direct APK
         uses: actions/upload-artifact@v4
         with:
-          name: rahgeer-keyboard-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: rahgeer-keyboard-direct-debug-apk
+          path: app/build/outputs/apk/direct/debug/app-direct-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Play Store test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rahgeer-keyboard-playstore-debug-apk
+          path: app/build/outputs/apk/playStore/debug/app-playStore-debug.apk
           if-no-files-found: error
           retention-days: 14
