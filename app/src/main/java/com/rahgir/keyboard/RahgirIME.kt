@@ -843,7 +843,17 @@ class RahgirIME : InputMethodService() {
                 if (c.responseCode == 200) {
                     val j = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                     val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
-                    val available = remote > installedCode()
+                    val assets = j.optJSONArray("assets")
+                    var apkAvailable = false
+                    if (assets != null) {
+                        for (index in 0 until assets.length()) {
+                            if (assets.optJSONObject(index)?.optString("name") == "rahgeer-keyboard-direct.apk") {
+                                apkAvailable = true
+                                break
+                            }
+                        }
+                    }
+                    val available = apkAvailable && remote > installedCode()
                     prefs.edit().putInt("upd_remote", remote).putBoolean("upd_available", available).apply()
                     h.post {
                         refreshUpdateTool()
