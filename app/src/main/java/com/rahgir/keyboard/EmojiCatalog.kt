@@ -38,15 +38,17 @@ internal object EmojiCatalog {
             }
             val rawFlags = groups["Flags"].orEmpty().toList()
             val islamicCodes = listOf(
-                "AF","AL","AZ","BH","BD","BN","BF","TD","KM","DJ","EG","GM","GN","GW",
-                "ID","IR","IQ","JO","KZ","KW","KG","LB","LY","MY","MV","ML","MR","MA",
-                "MZ","NE","NG","OM","PK","PS","QA","SA","SN","SL","SO","SD","SY","TJ",
-                "TN","TR","TM","AE","UZ","YE"
+                "AF","AL","DZ","AZ","BH","BD","BJ","BN","BF","CM","TD","KM","CI","DJ","EG","GA",
+                "GM","GN","GW","GY","ID","IR","IQ","JO","KZ","KW","KG","LB","LY","MY","MV",
+                "ML","MR","MA","MZ","NE","NG","OM","PK","PS","QA","SA","SN","SL","SO","SR",
+                "SD","SY","TJ","TG","TN","TR","TM","UG","AE","UZ","YE"
             ).toSet()
             fun regionalCode(flag: String): String? {
-                val cps = flag.codePoints().toArray()
-                if (cps.size != 2 || cps.any { it !in 0x1F1E6..0x1F1FF }) return null
-                return cps.map { (it - 0x1F1E6 + 65).toChar() }.joinToString("")
+                if (flag.codePointCount(0, flag.length) != 2) return null
+                val first = Character.codePointAt(flag, 0)
+                val second = Character.codePointAt(flag, Character.charCount(first))
+                if (first !in 0x1F1E6..0x1F1FF || second !in 0x1F1E6..0x1F1FF) return null
+                return charArrayOf((first - 0x1F1E6 + 65).toChar(), (second - 0x1F1E6 + 65).toChar()).concatToString()
             }
             val islamicFlags = rawFlags.filter { regionalCode(it) in islamicCodes }
                 .sortedBy { regionalCode(it) }
