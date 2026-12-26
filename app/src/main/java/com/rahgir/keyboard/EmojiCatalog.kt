@@ -36,9 +36,28 @@ internal object EmojiCatalog {
                     }
                 }
             }
+            val rawFlags = groups["Flags"].orEmpty().toList()
+            val islamicCodes = listOf(
+                "AF","AL","AZ","BH","BD","BN","BF","TD","KM","DJ","EG","GM","GN","GW",
+                "ID","IR","IQ","JO","KZ","KW","KG","LB","LY","MY","MV","ML","MR","MA",
+                "MZ","NE","NG","OM","PK","PS","QA","SA","SN","SL","SO","SD","SY","TJ",
+                "TN","TR","TM","AE","UZ","YE"
+            ).toSet()
+            fun regionalCode(flag: String): String? {
+                val cps = flag.codePoints().toArray()
+                if (cps.size != 2 || cps.any { it !in 0x1F1E6..0x1F1FF }) return null
+                return cps.map { (it - 0x1F1E6 + 65).toChar() }.joinToString("")
+            }
+            val islamicFlags = rawFlags.filter { regionalCode(it) in islamicCodes }
+                .sortedBy { regionalCode(it) }
+            val otherFlags = rawFlags.filterNot { regionalCode(it) in islamicCodes }
+                .sortedBy { regionalCode(it) ?: it }
             val result = groups.mapNotNull { (name, symbols) ->
-                if (symbols.isEmpty()) null else Category(name, symbols.toList())
-            } + Category("Rahgeer", listOf(
+                if (symbols.isEmpty() || name == "Flags") null else Category(name, symbols.toList())
+            }.toMutableList().apply {
+                add(Category("Flags - Islamic countries", islamicFlags))
+                add(Category("Flags - Other countries", otherFlags))
+                add(Category("Rahgeer", listOf(
                 // Greetings & Islamic occasions
                 "🌙✨ عید مبارک", "🌙🕌 رمضان مبارک", "🕌🤲 جمعہ مبارک",
                 "🕯️🌙 شبِ قدر مبارک", "🌟🕌 شبِ معراج مبارک", "🕋🤍 اللہ اکبر",
