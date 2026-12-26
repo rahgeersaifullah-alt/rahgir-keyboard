@@ -12,6 +12,8 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
       - name: Download APK from successful build
         uses: actions/download-artifact@v4
         with:
@@ -27,7 +29,7 @@ jobs:
           if gh release view v3 >/dev/null 2>&1; then
             gh release upload v3 release/app-debug.apk --clobber
           else
-            gh release create v3 release/app-debug.apk \
-              --title "Rahgeer Keyboard 2.1" \
+            gh release create v3 release/app-debug.apk \\
+              --title "Rahgeer Keyboard 2.1" \\
               --notes "Rahgeer Keyboard 2.1. Install over the existing app; do not uninstall the previous version."
           fi
