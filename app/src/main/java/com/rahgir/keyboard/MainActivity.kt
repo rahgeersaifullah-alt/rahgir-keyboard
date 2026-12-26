@@ -367,6 +367,7 @@ class MainActivity : Activity() {
                             updBrowser?.visibility = View.GONE
                             updateCard?.visibility = View.GONE
                             updUrl = null
+                            prefs.edit().putBoolean("upd_available", false).putInt("upd_remote", installedCode()).apply()
                         }
                         status(t("اپ ڈیٹ مکمل ہو گیا ✓", "Update installed ✓"))
                     }
@@ -479,6 +480,7 @@ class MainActivity : Activity() {
         Thread {
             var msg: String
             var url: String? = null
+            var remoteVersion = 0
             val mine = try { installedCode() } catch (e: Exception) { 0 }
             try {
                 val c = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
@@ -490,6 +492,7 @@ class MainActivity : Activity() {
                 if (code != 200) throw Exception("HTTP $code")
                 val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
+                remoteVersion = remote
                 val assets = j.getJSONArray("assets")
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
@@ -503,6 +506,7 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 updStatus?.text = msg; updUrl = url
+                prefs.edit().putBoolean("upd_available", url != null && remoteVersion > mine).apply()
                 updateCard?.visibility = if (url != null) View.VISIBLE else View.GONE
                 updInstall?.visibility = if (url != null) View.VISIBLE else View.GONE
                 updBrowser?.visibility = if (url != null) View.VISIBLE else View.GONE
