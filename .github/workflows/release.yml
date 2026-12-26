@@ -26,8 +26,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           test -s release/app-debug.apk
-          if gh release view v6 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v6 release/app-debug.apk --clobber --repo "$GITHUB_REPOSITORY"
+          if gh release view v7 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v7 release/app-debug.apk --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v6 release/app-debug.apk --title "Rahgeer Keyboard 2.4" --notes "Rahgeer Keyboard 2.4. Install over the existing app; do not uninstall the previous version." --repo "$GITHUB_REPOSITORY"
+            gh release create v7 release/app-debug.apk --title "Rahgeer Keyboard 2.5" --notes "Rahgeer Keyboard 2.5. Install over the existing app; do not uninstall the previous version." --repo "$GITHUB_REPOSITORY"
           fi
