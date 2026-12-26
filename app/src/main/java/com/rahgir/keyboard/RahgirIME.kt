@@ -1632,31 +1632,77 @@ class RahgirIME : InputMethodService() {
         setOnClickListener { feedback(it); onClick() }
     }
 
+    private fun calendarEnglish(): Boolean =
+        (prefs.getString("calendar_language", if (lang == "en") "en" else "ur") ?: "ur") == "en"
+
+    private val calendarNamesEn = mapOf(
+        "persian" to "Persian Solar", "hebrew" to "Hebrew", "chinese" to "Chinese Lunar",
+        "buddhist" to "Buddhist", "japanese" to "Japanese Era", "indian" to "Indian National",
+        "coptic" to "Coptic", "ethiopic" to "Ethiopian", "islamic-civil" to "Islamic Civil",
+        "islamic-umalqura" to "Islamic Umm al-Qura"
+    )
+    private val calendarNamesUr = mapOf(
+        "persian" to "فارسی شمسی", "hebrew" to "یہودی", "chinese" to "چینی قمری",
+        "buddhist" to "بدھ مت", "japanese" to "جاپانی", "indian" to "ہندوستانی قومی",
+        "coptic" to "قبطی", "ethiopic" to "حبشی", "islamic-civil" to "اسلامی مدنی",
+        "islamic-umalqura" to "اسلامی ام القریٰ"
+    )
+
     private fun renderCalendarList() {
-        root.addView(row(listOf(
-            smallBtn("واپس", 1f, 40, cAlt, cFg, 12f) { mode = 8; render() },
-            smallBtn("منتخب تاریخ", 2f, 40, cAcc, cAccFg, 12f) { mode = 8; render() }
-        )))
+        val english = calendarEnglish()
         val current = selectedExtraCalendar()
         root.addView(TextView(this).apply {
-            text = "اضافی کیلنڈر منتخب کریں — انتخاب محفوظ رہے گا"
-            textSize = 12f; setTextColor(cGold); gravity = Gravity.CENTER
-            setPadding(dp(4), dp(8), dp(4), dp(8))
+            text = if (english) "Choose a calendar system" else "اپنا کیلنڈر منتخب کریں"
+            textSize = 15f; setTextColor(cGold); gravity = Gravity.CENTER
+            setPadding(dp(6), dp(7), dp(6), dp(4))
+            if (!english && nast) nastaliq?.let { typeface = it }
         })
-        val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        extraCalendars.forEachIndexed { index, item ->
-            val sample = extraCalendarText(item.first)
-            val b = Button(this).apply {
-                text = (if (item.first == current) "✓  " else "") + item.second + "\\n" + sample
-                textSize = 12f; isAllCaps = false; maxLines = 2
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                setTextColor(if (item.first == current) cAccFg else cFg)
-                background = keyShape(if (item.first == current) cAcc else cKey)
-                minHeight = dp(48); setPadding(dp(12), dp(5), dp(12), dp(5))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    setMargins(dp(3), dp(2), dp(3), dp(2))
+        root.addView(chipRow(listOf("اردو نستعلیق", "English"), if (english) 1 else 0) { i ->
+            prefs.edit().putString("calendar_language", if (i == 1) "en" else "ur").apply()
+            render()
+        })
+        root.addView(TextView(this).apply {
+            text = if (english) "Tap a card to select it. Your choice will be saved." else "کیلنڈر منتخب کرنے کے لیے اس کے کارڈ کو دبائیں، انتخاب محفوظ رہے گا۔"
+            textSize = 10.5f; setTextColor(cFg); gravity = Gravity.CENTER
+            setPadding(dp(5), dp(4), dp(5), dp(8))
+            if (!english && nast) nastaliq?.let { typeface = it }
+        })
+        val grid = android.widget.GridLayout(this).apply {
+            columnCount = 3
+            useDefaultMargins = false
+            alignmentMode = android.widget.GridLayout.ALIGN_MARGINS
+        }
+        extraCalendars.forEach { item ->
+            val name = if (english) calendarNamesEn[item.first] ?: item.second
+                       else calendarNamesUr[item.first] ?: item.second
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(9), dp(4), dp(8))
+                background = shape(if (item.first == current) cAcc else cKey, if (item.first == current) cGold else cStroke, 12)
+                isClickable = true
+                isFocusable = true
+                val icon = TextView(this@RahgirIME).apply {
+                    text = when(item.first) {
+                        "persian" -> "☀️"; "hebrew" -> "✡️"; "chinese" -> "🌙"
+                        "buddhist" -> "☸️"; "japanese" -> "🗾"; "indian" -> "🇮🇳"
+                        "coptic" -> "📜"; "ethiopic" -> "🌍"; "islamic-civil", "islamic-umalqura" -> "🌙🕌"
+                        else -> "📅"
+                    }
+                    textSize = 23f; gravity = Gravity.CENTER
                 }
+                addView(icon, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)))
+                addView(TextView(this@RahgirIME).apply {
+                    text = (if (item.first == current) "✓ " else "") + name
+                    textSize = 10.5f; setTextColor(if (item.first == current) cAccFg else cFg)
+                    gravity = Gravity.CENTER; maxLines = 2
+                    if (!english && nast) nastaliq?.let { typeface = it }
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+                addView(TextView(this@RahgirIME).apply {
+                    text = calendarNamesEn[item.first] ?: item.first
+                    textSize = 8f; setTextColor(if (item.first == current) cAccFg else cGold)
+                    gravity = Gravity.CENTER; maxLines = 1
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(17)))
                 setOnClickListener {
                     prefs.edit().putString("extra_calendar", item.first).apply()
                     mode = 8
@@ -1664,32 +1710,50 @@ class RahgirIME : InputMethodService() {
                     render()
                 }
             }
-            list.addView(b)
+            val lp = android.widget.GridLayout.LayoutParams().apply {
+                width = 0; height = dp(94)
+                columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            }
+            grid.addView(card, lp)
         }
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(ScrollView(this).apply { isFillViewport = true; addView(grid) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(row(listOf(
+            smallBtn(if (english) "Back" else "واپس", 1f, 40, cAlt, cFg, 12f) { mode = 8; render() },
+            smallBtn(if (english) "Calendar" else "کیلنڈر", 1f, 40, cAcc, cAccFg, 12f) { mode = 8; render() }
+        )))
     }
 
     private fun renderCalendar() {
         if (calY == 0) calToday()
+        val english = calendarEnglish()
+        val months = if (english) listOf("January","February","March","April","May","June","July","August","September","October","November","December") else monthsUr
+        val daysNames = if (english) listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat") else daysUr
         val now = Calendar.getInstance()
         val first = Calendar.getInstance().apply { set(calY, calM, 1, 12, 0, 0) }
         val offset = first.get(Calendar.DAY_OF_WEEK) - 1
         val days = first.getActualMaximum(Calendar.DAY_OF_MONTH)
         val isThisMonth = now.get(Calendar.YEAR) == calY && now.get(Calendar.MONTH) == calM
-        val title = monthsUr[calM] + " " + calY + (if (isThisMonth) "\n" + hijriText(now) + "\n" + bikramiText(now) else "")
+        val title = months[calM] + " " + calY + (if (isThisMonth) "\n" + hijriText(now) + "\n" + bikramiText(now) else "")
+        root.addView(chipRow(listOf("اردو نستعلیق", "English"), if (english) 1 else 0) { i ->
+            prefs.edit().putString("calendar_language", if (i == 1) "en" else "ur").apply()
+            render()
+        })
         root.addView(row(listOf(
-            smallBtn("ABC", 0.8f, 38, cAlt, cFg, 12f) { mode = 0; render() },
-            smallBtn("تمام کیلنڈر", 1.7f, 38, cAlt, cGold, 11f) { mode = 10; render() },
-            smallBtn("◀", 0.7f, 38, cAlt, cFg, 16f) { calM--; if (calM < 0) { calM = 11; calY-- }; render() },
-            smallBtn(title, 2.6f, if (isThisMonth) 52 else 38, cKey, cGold, 11f) { calToday(); render() },
-            smallBtn("▶", 0.8f, 38, cAlt, cFg, 16f) { calM++; if (calM > 11) { calM = 0; calY++ }; render() },
-            smallBtn("آج", 0.9f, 38, cAcc, cAccFg, 12f) { calToday(); render() }
+            smallBtn(if (english) "Keyboard" else "کی بورڈ", 1.2f, 38, cAlt, cFg, 10f) { mode = 0; render() },
+            smallBtn(if (english) "All calendars" else "تمام کیلنڈر", 1.5f, 38, cAlt, cGold, 10f) { mode = 10; render() },
+            smallBtn("◀", 0.65f, 38, cAlt, cFg, 16f) { calM--; if (calM < 0) { calM = 11; calY-- }; render() },
+            smallBtn(title, 2.4f, if (isThisMonth) 52 else 38, cKey, cGold, 10f) { calToday(); render() },
+            smallBtn("▶", 0.65f, 38, cAlt, cFg, 16f) { calM++; if (calM > 11) { calM = 0; calY++ }; render() },
+            smallBtn(if (english) "Today" else "آج", 0.9f, 38, cAcc, cAccFg, 10f) { calToday(); render() }
         )))
-        root.addView(row(daysUr.map { d ->
+        root.addView(row(daysNames.map { d ->
             TextView(this).apply {
-                text = d; textSize = 9f; gravity = Gravity.CENTER; setTextColor(cGold); maxLines = 1
-                layoutParams = LinearLayout.LayoutParams(0, dp(16), 1f)
+                text = d; textSize = if (english) 9f else 8.5f; gravity = Gravity.CENTER
+                setTextColor(cGold); maxLines = 1
+                if (!english && nast) nastaliq?.let { typeface = it }
+                layoutParams = LinearLayout.LayoutParams(0, dp(20), 1f)
             }
         }))
         val weeks = (offset + days + 6) / 7
@@ -1698,14 +1762,13 @@ class RahgirIME : InputMethodService() {
                 val day = w * 7 + d - offset + 1
                 if (day in 1..days) {
                     val isToday = isThisMonth && day == now.get(Calendar.DAY_OF_MONTH)
-                    smallBtn(day.toString(), 1f, 28, if (isToday) cAcc else cKey, if (isToday) cAccFg else cFg, 13f) {
+                    smallBtn(day.toString(), 1f, 30, if (isToday) cAcc else cKey, if (isToday) cAccFg else cFg, 13f) {
                         val c = Calendar.getInstance().apply { set(calY, calM, day, 12, 0, 0) }
-                        put(daysUr[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + day + " " + monthsUr[calM] + " " + calY)
+                        put(if (english) "${daysNames[c.get(Calendar.DAY_OF_WEEK) - 1]} $day ${months[calM]} $calY"
+                            else daysUr[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + day + " " + months[calM] + " " + calY)
                         mode = 0; render()
                     }
-                } else {
-                    TextView(this).apply { layoutParams = LinearLayout.LayoutParams(0, dp(28), 1f) }
-                }
+                } else TextView(this).apply { layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f) }
             }))
         }
     }
