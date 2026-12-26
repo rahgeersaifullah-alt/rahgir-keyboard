@@ -4,8 +4,8 @@ import android.content.Context
 
 /**
  * Unicode 17.0 emoji keyboard catalog.
- * Reads the official Unicode emoji-test.txt asset and exposes only fully-qualified
- * RGI emoji sequences, grouped by the Unicode top-level categories.
+ * Reads the official Unicode emoji-test.txt asset and exposes fully-qualified
+ * emoji sequences grouped by Unicode categories, plus Rahgeer text-sticker tiles.
  */
 internal object EmojiCatalog {
     data class Category(val name: String, val symbols: List<String>)
@@ -39,24 +39,38 @@ internal object EmojiCatalog {
             val result = groups.mapNotNull { (name, symbols) ->
                 if (symbols.isEmpty()) null else Category(name, symbols.toList())
             } + Category("Rahgeer", listOf(
-                "🌙✨ عید مبارک",
-                "🌙🕌 رمضان مبارک",
-                "🕌🤲 جمعہ مبارک",
-                "📖✨ قرآنِ پاک",
-                "🌹💐 محبت",
-                "💐🌷 پھولوں کا تحفہ",
-                "🎂🎉 سالگرہ مبارک",
-                "💍❤️ شادی مبارک",
-                "🎁🎊 مبارک ہو",
-                "🇵🇰💚 پاکستان زندہ باد",
-                "☪️🇵🇰 سبز ہلالی پرچم",
-                "⚔️💚 اسلام زندہ باد",
-                "⚔️⭐ راہگیر زندہ باد",
-                "🕋🤍 اللہ اکبر",
-                "🤲🌸 دعاؤں میں یاد رکھیں",
-                "🕯️🌙 شبِ قدر مبارک",
-                "🌟🕌 شبِ معراج مبارک",
-                "🕊️💚 امن و محبت"
+                // Greetings & Islamic occasions
+                "🌙✨ عید مبارک", "🌙🕌 رمضان مبارک", "🕌🤲 جمعہ مبارک",
+                "🕯️🌙 شبِ قدر مبارک", "🌟🕌 شبِ معراج مبارک", "🕋🤍 اللہ اکبر",
+                "📖✨ قرآنِ پاک", "🤲🌸 دعاؤں میں یاد رکھیں", "☪️💚 السلام علیکم",
+                "🌅🌸 صبح بخیر", "🌙⭐ شب بخیر", "🕌💚 وعلیکم السلام",
+                // Love, friendship & relationships
+                "❤️🌹 محبت", "💞🥰 بے پناہ محبت", "💘💐 دل سے محبت",
+                "💔🥀 دل ٹوٹ گیا", "💕🤗 پیار بھری جھپی", "💑🌹 ہمیشہ ساتھ",
+                "🤝💚 سچی دوستی", "👬🌟 دوست زندہ باد", "💐🌷 پھولوں کا تحفہ",
+                "💍❤️ شادی مبارک", "👰🤵💖 نیا سفر مبارک",
+                // Feelings, dislike & reactions
+                "😊🌸 خوشی", "😂🤣 بہت ہنسی آئی", "🥰💗 بہت اچھے",
+                "😢💔 اداسی", "😭🥀 بہت دکھ ہوا", "😡🔥 سخت ناراضی",
+                "👎😒 پسند نہیں آیا", "🚫❌ ہرگز نہیں", "🤢🙅 نامنظور",
+                "😔🙏 معذرت خواہ ہوں", "🙏💚 مجھے معاف کر دیں",
+                "😮👏 حیرت انگیز", "🤔💭 سوچنے کی بات", "😎✨ زبردست",
+                // Congratulations & celebrations
+                "🎉🎊 بہت بہت مبارک", "🏆🥇 شاندار کامیابی", "🎓📚 تعلیم مبارک",
+                "🎂🎉 سالگرہ مبارک", "🎁🎀 تحفہ قبول کریں", "💐🌹 مبارکباد",
+                "🏡🔑 نیا گھر مبارک", "🚗🎉 نئی گاڑی مبارک", "👶🍼 ننھے مہمان کی آمد مبارک",
+                "💼📈 نئی کامیابی مبارک", "🌟👏 آپ پر فخر ہے",
+                // Support, prayer, sympathy & encouragement
+                "🤲✨ اللہ آپ کو کامیاب کرے", "💚🌿 اللہ خوش رکھے",
+                "🕊️🤍 امن و محبت", "🌹🙏 شکریہ", "🤗💐 بہت نوازش",
+                "🫶💚 آپ کا ساتھ قیمتی ہے", "💪🔥 ہمت نہ ہاریں",
+                "🌈☀️ اچھا وقت ضرور آئے گا", "🖤🥀 تعزیت و ہمدردی",
+                "🤲🕯️ اللہ مرحوم کی مغفرت فرمائے", "❤️‍🩹🌷 جلد صحت یاب ہوں",
+                // Pakistan & Rahgeer identity
+                "🇵🇰💚 پاکستان زندہ باد", "☪️🇵🇰 سبز ہلالی پرچم",
+                "⚔️💚 اسلام زندہ باد", "⚔️⭐ راہگیر زندہ باد",
+                "📰✍️ حق اور سچ کی آواز", "🎤🗞️ صحافت زندہ باد",
+                "🌹🇵🇰 پاکستان ہمارا فخر", "🤝💚 اتحاد و اتفاق"
             ))
             cached = result
             return result
