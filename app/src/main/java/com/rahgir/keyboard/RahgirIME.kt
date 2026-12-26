@@ -911,19 +911,19 @@ class RahgirIME : InputMethodService() {
         val selected = categories[emojiCategory]
         root.addView(note("${categoryLabel(selected.name)}  •  ${selected.symbols.size}"))
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val columns = 8
+        val columns = if (selected.name == "Rahgeer") 1 else 8
         selected.symbols.forEachIndexed { index, emoji ->
             if (index % columns == 0) {
                 grid.addView(LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (selected.name == "Rahgeer") 52 else 44))
                 })
             }
             val line = grid.getChildAt(grid.childCount - 1) as LinearLayout
             line.addView(Button(this).apply {
                 text = emoji
-                textSize = 22f
+                textSize = if (selected.name == "Rahgeer") 16f else 22f
                 isAllCaps = false
                 minWidth = 0
                 minimumWidth = 0
@@ -932,7 +932,7 @@ class RahgirIME : InputMethodService() {
                 setPadding(0, 0, 0, 0)
                 setTextColor(cFg)
                 background = shape(cKey, cStroke, 8)
-                layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(if (selected.name == "Rahgeer") 50 else 42), 1f).apply {
                     setMargins(dp(1), dp(1), dp(1), dp(1))
                 }
                 setOnClickListener {
