@@ -509,6 +509,10 @@ class MainActivity : Activity() {
 
     // GitHub کی تازہ ریلیز دیکھتا ہے
     private fun checkUpdate() {
+        if (BuildConfig.PLAY_STORE_DISTRIBUTION) {
+            updateCard?.visibility = View.GONE
+            return
+        }
         updateCard?.visibility = View.GONE
         updUrl = null
         status(t("ورژن چیک ہو رہا ہے…", "Checking…"))
