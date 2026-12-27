@@ -20,8 +20,8 @@ object CalculatorSuite {
             when (ch) {
                 in '\u0660'..'\u0669' -> out.append(('0'.code + (ch.code - '\u0660'.code)).toChar())
                 in '\u06F0'..'\u06F9' -> out.append(('0'.code + (ch.code - '\u06F0'.code)).toChar())
-                '\u066B', '٫' -> out.append('.')
-                '\u066C', ',', '٬', ' ', '\u00A0' -> Unit
+                '\u066B' -> out.append('.')
+                '\u066C', ',', ' ', '\u00A0' -> Unit
                 else -> out.append(ch)
             }
         }
