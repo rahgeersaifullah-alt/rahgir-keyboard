@@ -89,6 +89,7 @@ class RahgirIME : InputMethodService() {
     private var landUnit = 0
     private var areaFrom = 0
     private var areaTo = 1
+    private var activeCalcInput: EditText? = null
     private var lastSpaceAt = 0L
     private var statusDate: TextView? = null
     private var bgBmp: Bitmap? = null
@@ -2179,13 +2180,17 @@ class RahgirIME : InputMethodService() {
             hint = "زمین کی مقدار لکھیں"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             setTextColor(cFg); setHintTextColor(cGold); textSize = 17f
+            showSoftInputOnFocus = false
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+            setOnFocusChangeListener { _, focused -> if (focused) activeCalcInput = this }
+            setOnClickListener { requestFocus(); activeCalcInput = this }
         }
         val resultBox = note("حساب کا نتیجہ یہاں ظاہر ہوگا۔")
         var resultText = ""
         root.addView(note("پاکستانی عام پیمائش: 1 کنال = 20 مرلہ، 1 ایکڑ = 8 کنال۔ یہاں 1 مرلہ = 272.25 مربع فٹ رکھا گیا ہے۔"))
         root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         root.addView(smallBtn("کلپ بورڈ سے مقدار پیسٹ کریں", 1f, 34, cAlt, cFg, 11f) { pasteCalcInput(input) })
+        root.addView(calcNumberPad(listOf(input)))
         root.addView(chipRow(listOf("مربع فٹ", "مرلہ", "کنال", "ایکڑ"), landUnit) { landUnit = it; render() })
         root.addView(panelButton("زمین کا حساب کریں") {
             val value = CalculatorSuite.number(input.text.toString())
@@ -2215,6 +2220,7 @@ class RahgirIME : InputMethodService() {
         var resultText = ""
         root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         root.addView(smallBtn("کلپ بورڈ سے مقدار پیسٹ کریں", 1f, 34, cAlt, cFg, 11f) { pasteCalcInput(input) })
+        root.addView(calcNumberPad(listOf(input)))
         root.addView(note("کس پیمائش سے؟"))
         root.addView(chipRow(units, areaFrom) { areaFrom = it; render() })
         root.addView(note("کس پیمائش میں تبدیل کریں؟"))
@@ -2238,7 +2244,10 @@ class RahgirIME : InputMethodService() {
             hint = hintText
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             setTextColor(cFg); setHintTextColor(cGold); textSize = 16f
+            showSoftInputOnFocus = false
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+            setOnFocusChangeListener { _, focused -> if (focused) activeCalcInput = this }
+            setOnClickListener { requestFocus(); activeCalcInput = this }
         }
         val amount = numberField("اصل رقم")
         val percent = numberField("فیصد")
@@ -2250,6 +2259,7 @@ class RahgirIME : InputMethodService() {
             root.addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
             root.addView(smallBtn("کلپ بورڈ سے $label", 1f, 30, cAlt, cFg, 10f) { pasteCalcInput(field) })
         }
+        root.addView(calcNumberPad(listOf(amount, percent, count)))
         root.addView(panelButton("فیصد اور قسط کا حساب کریں") {
             val a = CalculatorSuite.number(amount.text.toString())
             val p = CalculatorSuite.number(percent.text.toString())
@@ -2283,6 +2293,42 @@ class RahgirIME : InputMethodService() {
         input.setText(text)
         input.setSelection(input.text.length)
         toast("کلپ بورڈ کا متن پیسٹ ہوگیا")
+    }
+
+    // اپنے کیلکولیٹر کا عددی پیڈ؛ IME اپنے ہی EditText کے لیے دوسری کی بورڈ ونڈو نہیں کھولتا۔
+    private fun calcNumberPad(fields: List<EditText>): View {
+        if (activeCalcInput !in fields) activeCalcInput = fields.firstOrNull()
+        val keys = listOf(
+            listOf("7", "8", "9", "⌫"),
+            listOf("4", "5", "6", "C"),
+            listOf("1", "2", "3", "−"),
+            listOf("0", ".", "پیسٹ")
+        )
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            keys.forEach { line ->
+                addView(row(line.map { key ->
+                    smallBtn(key, 1f, 36, if (key == "C" || key == "⌫") cAlt else cKey,
+                        cFg, if (key == "پیسٹ") 10f else 16f) {
+                        val target = activeCalcInput?.takeIf { fields.contains(it) } ?: fields.firstOrNull()
+                        if (target == null) return@smallBtn
+                        activeCalcInput = target
+                        val old = target.text.toString()
+                        val next = when (key) {
+                            "C" -> ""
+                            "⌫" -> old.dropLast(1)
+                            "." -> if (old.contains('.')) old else old + "."
+                            "−" -> if (old.startsWith("-")) old.drop(1) else "-$old"
+                            "پیسٹ" -> readCalcClipboard() ?: old
+                            else -> old + key
+                        }
+                        target.setText(next)
+                        target.setSelection(target.text.length)
+                        target.requestFocus()
+                    }
+                }))
+            }
+        }
     }
 
     private fun copyCalcText(text: String) {
