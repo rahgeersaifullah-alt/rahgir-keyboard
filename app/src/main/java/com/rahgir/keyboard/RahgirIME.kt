@@ -2125,17 +2125,33 @@ class RahgirIME : InputMethodService() {
 
     // ---------- کیلکولیٹر: الگ ذیلی ماڈیولز ----------
     private fun renderCalc() {
-        root.addView(chipRow(listOf("عام", "عمر", "زمین", "رقبہ", "فیصد/قسط"), calcTab) { selected ->
-            calcTab = selected
-            render()
-        })
-        when (calcTab) {
-            0 -> renderBasicCalc()
-            1 -> renderAgeCalc()
-            2 -> renderLandCalc()
-            3 -> renderAreaCalc()
-            else -> renderFinanceCalc()
+        // کیلکولیٹر کے تمام ذیلی حصے اپنی اسکرول ہونے والی جگہ میں رہیں تاکہ
+        // چھوٹی اسکرین پر ان پٹ، نتیجہ اور کاپی/چیٹ کے بٹن کٹ نہ جائیں۔
+        val mainRoot = root
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root = content
+        try {
+            root.addView(chipRow(listOf("عام", "عمر", "زمین", "رقبہ", "فیصد/قسط"), calcTab) { selected ->
+                calcTab = selected
+                render()
+            })
+            when (calcTab) {
+                0 -> renderBasicCalc()
+                1 -> renderAgeCalc()
+                2 -> renderLandCalc()
+                3 -> renderAreaCalc()
+                else -> renderFinanceCalc()
+            }
+        } finally {
+            root = mainRoot
         }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+        }
+        mainRoot.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
     }
 
     private fun renderAgeCalc() {
