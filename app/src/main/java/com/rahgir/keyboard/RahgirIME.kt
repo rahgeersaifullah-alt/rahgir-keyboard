@@ -90,6 +90,11 @@ class RahgirIME : InputMethodService() {
     private var areaFrom = 0
     private var areaTo = 1
     private var activeCalcInput: EditText? = null
+    private var calcLandValue = ""
+    private var calcAreaValue = ""
+    private var calcFinanceAmount = ""
+    private var calcFinancePercent = ""
+    private var calcFinanceCount = ""
     private var lastSpaceAt = 0L
     private var statusDate: TextView? = null
     private var bgBmp: Bitmap? = null
@@ -2185,6 +2190,7 @@ class RahgirIME : InputMethodService() {
             setOnFocusChangeListener { _, focused -> if (focused) activeCalcInput = this }
             setOnClickListener { requestFocus(); activeCalcInput = this }
         }
+        rememberCalcInput(input, calcLandValue) { calcLandValue = it }
         val resultBox = note("حساب کا نتیجہ یہاں ظاہر ہوگا۔")
         var resultText = ""
         root.addView(note("پاکستانی عام پیمائش: 1 کنال = 20 مرلہ، 1 ایکڑ = 8 کنال۔ یہاں 1 مرلہ = 272.25 مربع فٹ رکھا گیا ہے۔"))
@@ -2215,6 +2221,7 @@ class RahgirIME : InputMethodService() {
             setTextColor(cFg); setHintTextColor(cGold); textSize = 17f
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
         }
+        rememberCalcInput(input, calcAreaValue) { calcAreaValue = it }
         val units = listOf("مربع فٹ", "مربع میٹر", "مربع گز", "مرلہ", "کنال", "ایکڑ")
         val resultBox = note("تبدیلی کا نتیجہ یہاں ظاہر ہوگا۔")
         var resultText = ""
@@ -2240,7 +2247,7 @@ class RahgirIME : InputMethodService() {
     }
 
     private fun renderFinanceCalc() {
-        fun numberField(hintText: String): EditText = EditText(this).apply {
+        fun numberField(hintText: String, initial: String, save: (String) -> Unit): EditText = EditText(this).apply {
             hint = hintText
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             setTextColor(cFg); setHintTextColor(cGold); textSize = 16f
@@ -2248,10 +2255,10 @@ class RahgirIME : InputMethodService() {
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
             setOnFocusChangeListener { _, focused -> if (focused) activeCalcInput = this }
             setOnClickListener { requestFocus(); activeCalcInput = this }
-        }
-        val amount = numberField("اصل رقم")
-        val percent = numberField("فیصد")
-        val count = numberField("قسطوں کی تعداد (مثلاً 12)")
+        }.also { rememberCalcInput(it, initial, save) }
+        val amount = numberField("اصل رقم", calcFinanceAmount) { calcFinanceAmount = it }
+        val percent = numberField("فیصد", calcFinancePercent) { calcFinancePercent = it }
+        val count = numberField("قسطوں کی تعداد (مثلاً 12)", calcFinanceCount) { calcFinanceCount = it }
         val resultBox = note("فیصد اور قسط کا نتیجہ یہاں ظاہر ہوگا۔")
         var resultText = ""
         root.addView(note("اصل رقم، فیصد اور قسطوں کی تعداد درج کریں۔ اضافہ، رعایت اور فی قسط رقم الگ دکھائی جائے گی۔"))
@@ -2286,6 +2293,17 @@ class RahgirIME : InputMethodService() {
         manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
             ?.takeIf { it.isNotEmpty() }
     } catch (_: Exception) { null }
+
+    private fun rememberCalcInput(input: EditText, initial: String, onChanged: (String) -> Unit) {
+        input.setText(initial)
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                onChanged(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+    }
 
     private fun pasteCalcInput(input: EditText) {
         val text = readCalcClipboard()
