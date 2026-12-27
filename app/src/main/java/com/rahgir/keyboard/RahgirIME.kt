@@ -903,64 +903,40 @@ class RahgirIME : InputMethodService() {
         root.addView(panelButton("کی بورڈ پر واپس") { mode = 0; sq = ""; render() })
     }
 
-    // ایموجی کی مستقل نچلی پٹی: حروف، SEND اور اسپیس اپنی جگہ برقرار رہتے ہیں۔
+    // فوری ایموجیز کی پٹی؛ تمام اہم زمروں سے منتخب ایموجیز اوپر دکھتے ہیں۔
+    // مکمل فہرست الگ گرڈ میں دستیاب رہتی ہے۔
     private fun renderEmojiStrip() {
         val categories = try { EmojiCatalog.load(this) } catch (_: Exception) { emptyList() }
         if (categories.isEmpty()) {
             root.addView(note("ایموجی فہرست دستیاب نہیں۔"))
             return
         }
-        emojiCategory = emojiCategory.coerceIn(0, categories.lastIndex)
-        fun categoryLabel(name: String): String = when (name) {
-            "Smileys & Emotion" -> "😊"
-            "People & Body" -> "👋"
-            "Animals & Nature" -> "🐾"
-            "Food & Drink" -> "🍎"
-            "Travel & Places" -> "🚗"
-            "Activities" -> "⚽"
-            "Objects" -> "💡"
-            "Symbols" -> "❤️"
-            "Flags - Islamic countries" -> "☪️"
-            "Flags - Other countries" -> "🌍"
-            "Rahgeer" -> "🌙"
-            else -> name.take(8)
-        }
+        val quickSymbols = categories
+            .flatMap { category -> category.symbols.take(if (category.name == "Rahgeer") 8 else 6) }
+            .distinct()
+            .take(64)
         val strip = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = shape(cBar, cStroke, 10)
             setPadding(dp(3), dp(2), dp(3), dp(2))
         }
-        val categoriesScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(LinearLayout(this@RahgirIME).apply {
-                orientation = LinearLayout.HORIZONTAL
-                categories.forEachIndexed { index, category ->
-                    val selected = index == emojiCategory
-                    addView(chip(categoryLabel(category.name),
-                        if (selected) cAcc else cKey,
-                        if (selected) cAccFg else cFg) {
-                        if (emojiCategory != index) {
-                            emojiCategory = index
-                            render()
-                        }
-                    })
-                }
-            })
-        }
+        strip.addView(row(listOf(
+            note("فوری ایموجیز"),
+            smallBtn("تمام ایموجیز", 1f, 32, cAcc, cAccFg, 11f) {
+                emojiStripOpen = false; mode = 3; render()
+            }
+        )))
         val symbolsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
             addView(LinearLayout(this@RahgirIME).apply {
                 orientation = LinearLayout.HORIZONTAL
-                categories[emojiCategory].symbols.forEach { symbol ->
+                quickSymbols.forEach { symbol ->
                     addView(Button(this@RahgirIME).apply {
-                        text = symbol
-                        textSize = 23f
-                        isAllCaps = false
+                        text = symbol; textSize = 23f; isAllCaps = false
                         minWidth = dp(40); minimumWidth = dp(40)
-                        minHeight = dp(40); minimumHeight = dp(40)
-                        setPadding(0, 0, 0, 0)
-                        setTextColor(cFg)
+                        minHeight = dp(42); minimumHeight = dp(42)
+                        setPadding(0, 0, 0, 0); setTextColor(cFg)
                         background = shape(cKey, cStroke, 8)
                         setOnClickListener {
                             currentInputConnection?.commitText(symbol, 1)
@@ -972,10 +948,9 @@ class RahgirIME : InputMethodService() {
                 }
             })
         }
-        strip.addView(categoriesScroll)
         strip.addView(symbolsScroll)
         root.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(0, dp(2), 0, dp(1))
+            setMargins(0, dp(2), 0, dp(3))
         })
     }
 
@@ -1159,11 +1134,11 @@ class RahgirIME : InputMethodService() {
         })
         if (expanded) root.addView(toolbar())
         if (expanded) root.addView(statusRow())
+        if (mode == 0 && emojiStripOpen) renderEmojiStrip()
         when (mode) {
             0 -> renderKeys(); 1 -> renderPhrases(); 2 -> renderSearch()
             3 -> renderEmoji(); 4 -> renderClip(); 5 -> renderSym(); 7 -> renderMarks(); 8 -> renderCalendar(); 9 -> renderCalc(); 10 -> renderCalendarList(); 11 -> renderPrayerTimes(); else -> renderAi()
         }
-        if (mode == 0 && emojiStripOpen) renderEmojiStrip()
         // انٹر/سینڈ کا ایک بڑا اضافی بار نہیں؛ ہر متعلقہ موڈ کا ایکشن نیچے چھوٹے کلید کی صورت میں ہے۔
     }
 
@@ -1340,7 +1315,11 @@ class RahgirIME : InputMethodService() {
             tool("😊", "ایموجی", emojiStripOpen) { emojiStripOpen = !emojiStripOpen; mode = 0; render() },
             tool("📋", "کلپ بورڈ", mode == 4) { toggle(4) },
             tool(if (listening) "⏹" else "🎤", if (listening) "رکیں" else "مائیک", listening) { startVoice() },
-            tool("📅", "کیلنڈر", mode == 8 || mode == 10) { calY = 0; mode = if (mode == 10) 0 else 10; render() },
+            tool("📅", "کیلنڈر", mode == 8 || mode == 10) {
+                if (mode == 8 || mode == 10) mode = 0
+                else { calToday(); calendarMonthRequestKey = ""; mode = 8 }
+                render()
+            },
             tool("🕌", "نماز", mode == 11) { mode = if (mode == 11) 0 else 11; prayerDateOffset = 0; loadPrayerTimes(); render() },
             tool("🧮", "کیلکولیٹر", mode == 9) { toggle(9) },
             tool("↶", "واپس") { ctrlKey(KeyEvent.KEYCODE_Z, false) },
@@ -1957,7 +1936,11 @@ class RahgirIME : InputMethodService() {
     }
 
     // ---------- کیلنڈر ----------
-    private fun calToday() { val c = Calendar.getInstance(); calY = c.get(Calendar.YEAR); calM = c.get(Calendar.MONTH) }
+    private fun calToday() {
+        val c = Calendar.getInstance()
+        calY = c.get(Calendar.YEAR); calM = c.get(Calendar.MONTH)
+        calSelectedDay = c.get(Calendar.DAY_OF_MONTH)
+    }
 
     private fun smallBtn(label: String, w: Float, hDp: Int, bg: Int, fg: Int, size: Float, onClick: () -> Unit) = Button(this).apply {
         text = label; textSize = size; isAllCaps = false; setTextColor(fg); background = keyShape(bg)
@@ -2104,7 +2087,13 @@ class RahgirIME : InputMethodService() {
         val selected = calendarMonthData?.optJSONObject(calSelectedDay - 1)
         val timings = selected?.optJSONObject("timings")
         if (calendarMonthBusy) content.addView(note("اس مہینے کا نماز اور روزہ کیلنڈر حاصل کیا جا رہا ہے…"))
-        else if (timings == null) content.addView(note(if (calendarMonthError.isNotBlank()) "ماہانہ اوقات دستیاب نہیں: $calendarMonthError" else "ماہانہ اوقات لوڈ ہو رہے ہیں۔"))
+        else if (timings == null) {
+            content.addView(note(if (calendarMonthError.isNotBlank()) "ماہانہ اوقات دستیاب نہیں: $calendarMonthError" else "ماہانہ اوقات لوڈ ہو رہے ہیں۔"))
+            if (calendarMonthError.isNotBlank()) content.addView(panelButton("ماہانہ معلومات دوبارہ حاصل کریں") {
+                calendarMonthRequestKey = ""; calendarMonthData = null; calendarMonthError = ""
+                loadCalendarMonth(); render()
+            })
+        }
         else {
             val hijri = selected?.optJSONObject("date")?.optJSONObject("hijri")
             val hijriDate = hijri?.let { it.optString("day") + " " + it.optJSONObject("month")?.optString("en").orEmpty() + " " + it.optString("year") + "ھ" }.orEmpty()
@@ -2152,87 +2141,157 @@ class RahgirIME : InputMethodService() {
     private fun renderAgeCalc() {
         val now = Calendar.getInstance()
         val age = CalculatorSuite.age(calcDob, now)
-        root.addView(note("تاریخِ پیدائش منتخب کریں، عمر سال، ماہ اور دن میں معلوم ہوگی۔"))
-        root.addView(panelButton("تاریخِ پیدائش: ${java.text.SimpleDateFormat("dd MMMM yyyy", Locale("ur")).format(calcDob.time)}") {
+        val dateLabel = java.text.SimpleDateFormat("dd MMMM yyyy", Locale("ur")).format(calcDob.time)
+        val resultText = if (age == null) "" else "عمر: ${age.years} سال، ${age.months} ماہ، ${age.days} دن"
+        root.addView(note("تاریخِ پیدائش منتخب کریں؛ عمر مکمل سال، ماہ اور دن میں خود حساب ہوگی۔"))
+        root.addView(panelButton("تاریخِ پیدائش: $dateLabel") {
             android.app.DatePickerDialog(this, { _, year, month, day ->
                 calcDob = Calendar.getInstance().apply { set(year, month, day, 12, 0, 0) }
                 render()
-            }, calcDob.get(Calendar.YEAR), calcDob.get(Calendar.MONTH), calcDob.get(Calendar.DAY_OF_MONTH)).show()
+            }, calcDob.get(Calendar.YEAR), calcDob.get(Calendar.MONTH), calcDob.get(Calendar.DAY_OF_MONTH)).apply {
+                datePicker.maxDate = System.currentTimeMillis()
+            }.show()
         })
-        root.addView(note(if (age == null) "درست تاریخِ پیدائش منتخب کریں۔" else "آپ کی عمر: ${age.years} سال، ${age.months} ماہ، ${age.days} دن"))
-        root.addView(panelButton("آج کی تاریخ پر دوبارہ حساب") { render() })
+        root.addView(note(if (resultText.isBlank()) "درست تاریخِ پیدائش منتخب کریں۔" else resultText))
+        root.addView(calcTransferRow { resultText })
+        root.addView(panelButton("آج کی تاریخ پر دوبارہ حساب") { calcDob = Calendar.getInstance().apply { set(2000, 0, 1) }; render() })
     }
 
     private fun renderLandCalc() {
         val input = EditText(this).apply {
             hint = "زمین کی مقدار لکھیں"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             setTextColor(cFg); setHintTextColor(cGold); textSize = 17f
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
         }
+        val resultBox = note("حساب کا نتیجہ یہاں ظاہر ہوگا۔")
+        var resultText = ""
         root.addView(note("پاکستانی عام پیمائش: 1 کنال = 20 مرلہ، 1 ایکڑ = 8 کنال۔ یہاں 1 مرلہ = 272.25 مربع فٹ رکھا گیا ہے۔"))
         root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        root.addView(smallBtn("کلپ بورڈ سے مقدار پیسٹ کریں", 1f, 34, cAlt, cFg, 11f) { pasteCalcInput(input) })
         root.addView(chipRow(listOf("مربع فٹ", "مرلہ", "کنال", "ایکڑ"), landUnit) { landUnit = it; render() })
         root.addView(panelButton("زمین کا حساب کریں") {
-            val value = input.text.toString().toDoubleOrNull()
+            val value = CalculatorSuite.number(input.text.toString())
             val result = value?.let { CalculatorSuite.land(it, landUnit) }
-            if (result == null) toast("درست مقدار درج کریں")
-            else {
-                root.addView(note("مربع فٹ: ${fmtCalc(result.squareFeet)}"))
-                root.addView(note("مرلہ: ${fmtCalc(result.marlas)}"))
-                root.addView(note("کنال: ${fmtCalc(result.kanals)}"))
-                root.addView(note("ایکڑ: ${fmtCalc(result.acres)}"))
+            if (result == null) {
+                resultText = ""; resultBox.text = "درست مقدار درج کریں۔"
+                toast("درست مقدار درج کریں")
+            } else {
+                resultText = "زمین کا حساب\nمربع فٹ: ${fmtCalc(result.squareFeet)}\nمرلہ: ${fmtCalc(result.marlas)}\nکنال: ${fmtCalc(result.kanals)}\nایکڑ: ${fmtCalc(result.acres)}"
+                resultBox.text = resultText
             }
         })
+        root.addView(resultBox)
+        root.addView(calcTransferRow { resultText })
     }
 
     private fun renderAreaCalc() {
         root.addView(note("رقبے کی مقدار درج کریں اور مطلوبہ پیمائش منتخب کریں۔"))
         val input = EditText(this).apply {
             hint = "رقبہ"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             setTextColor(cFg); setHintTextColor(cGold); textSize = 17f
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
         }
-        root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         val units = listOf("مربع فٹ", "مربع میٹر", "مربع گز", "مرلہ", "کنال", "ایکڑ")
+        val resultBox = note("تبدیلی کا نتیجہ یہاں ظاہر ہوگا۔")
+        var resultText = ""
+        root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        root.addView(smallBtn("کلپ بورڈ سے مقدار پیسٹ کریں", 1f, 34, cAlt, cFg, 11f) { pasteCalcInput(input) })
         root.addView(note("کس پیمائش سے؟"))
         root.addView(chipRow(units, areaFrom) { areaFrom = it; render() })
         root.addView(note("کس پیمائش میں تبدیل کریں؟"))
         root.addView(chipRow(units, areaTo) { areaTo = it; render() })
         root.addView(panelButton("تبدیل کریں") {
-            val v = input.text.toString().toDoubleOrNull()
-            val out = v?.let { CalculatorSuite.convertArea(it, areaFrom, areaTo) }
-            toast(if (out == null) "درست مقدار درج کریں" else "نتیجہ: ${fmtCalc(out)} ${units[areaTo]}")
+            val value = CalculatorSuite.number(input.text.toString())
+            val output = value?.let { CalculatorSuite.convertArea(it, areaFrom, areaTo) }
+            if (output == null) {
+                resultText = ""; resultBox.text = "درست مقدار درج کریں۔"; toast("درست مقدار درج کریں")
+            } else {
+                resultText = "رقبے کی تبدیلی: ${fmtCalc(value!!)} ${units[areaFrom]} = ${fmtCalc(output)} ${units[areaTo]}"
+                resultBox.text = resultText
+            }
         })
+        root.addView(resultBox)
+        root.addView(calcTransferRow { resultText })
     }
 
     private fun renderFinanceCalc() {
-        val amount = EditText(this).apply {
-            hint = "اصل رقم"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        fun numberField(hintText: String): EditText = EditText(this).apply {
+            hint = hintText
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             setTextColor(cFg); setHintTextColor(cGold); textSize = 16f
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
         }
-        val percent = EditText(this).apply {
-            hint = "فیصد"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setTextColor(cFg); setHintTextColor(cGold); textSize = 16f
-            setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+        val amount = numberField("اصل رقم")
+        val percent = numberField("فیصد")
+        val count = numberField("قسطوں کی تعداد (مثلاً 12)")
+        val resultBox = note("فیصد اور قسط کا نتیجہ یہاں ظاہر ہوگا۔")
+        var resultText = ""
+        root.addView(note("اصل رقم، فیصد اور قسطوں کی تعداد درج کریں۔ اضافہ، رعایت اور فی قسط رقم الگ دکھائی جائے گی۔"))
+        listOf(amount to "رقم پیسٹ کریں", percent to "فیصد پیسٹ کریں", count to "قسطوں کی تعداد پیسٹ کریں").forEach { (field, label) ->
+            root.addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+            root.addView(smallBtn("کلپ بورڈ سے $label", 1f, 30, cAlt, cFg, 10f) { pasteCalcInput(field) })
         }
-        root.addView(note("رقم اور شرحِ فیصد درج کریں۔ یہ حصہ فیصد، رعایت اور اضافے کا حساب کرے گا۔"))
-        root.addView(amount, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
-        root.addView(percent, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
-        root.addView(panelButton("فیصد کا حساب") {
-            val a = amount.text.toString().toDoubleOrNull()
-            val p = percent.text.toString().toDoubleOrNull()
-            if (a == null || p == null || p < 0) toast("درست رقم اور فیصد درج کریں")
-            else toast("${fmtCalc(a*p/100)} فیصدی رقم — کل جمع: ${fmtCalc(a+a*p/100)} — رعایت کے بعد: ${fmtCalc(a-a*p/100)}")
+        root.addView(panelButton("فیصد اور قسط کا حساب کریں") {
+            val a = CalculatorSuite.number(amount.text.toString())
+            val p = CalculatorSuite.number(percent.text.toString())
+            val n = CalculatorSuite.number(count.text.toString())?.toInt()
+            val result = if (a != null && p != null && n != null) CalculatorSuite.finance(a, p, n) else null
+            if (result == null) {
+                resultText = ""; resultBox.text = "درست رقم، فیصد اور قسطوں کی تعداد درج کریں۔"
+                toast("درست رقم، فیصد اور قسطوں کی تعداد درج کریں")
+            } else {
+                resultText = "اصل رقم: ${fmtCalc(a!!)}\nفیصدی رقم: ${fmtCalc(result.percentage)}\nاضافے کے بعد کل: ${fmtCalc(result.increasedTotal)}\nرعایت کے بعد کل: ${fmtCalc(result.discountedTotal)}\nاضافے کے بعد فی قسط: ${fmtCalc(result.installment)}"
+                resultBox.text = resultText
+            }
         })
+        root.addView(resultBox)
+        root.addView(calcTransferRow { resultText })
     }
 
     private fun fmtCalc(value: Double): String =
         java.math.BigDecimal(value).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+    private fun readCalcClipboard(): String? = try {
+        val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    } catch (_: Exception) { null }
+
+    private fun pasteCalcInput(input: EditText) {
+        val text = readCalcClipboard()
+        if (text.isNullOrBlank()) { toast("کلپ بورڈ خالی ہے"); return }
+        input.setText(text)
+        input.setSelection(input.text.length)
+        toast("کلپ بورڈ کا متن پیسٹ ہوگیا")
+    }
+
+    private fun copyCalcText(text: String) {
+        val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        manager.setPrimaryClip(ClipData.newPlainText("RAHGEER CALCULATION", text))
+        toast("حساب کلپ بورڈ میں کاپی ہوگیا")
+    }
+
+    private fun sendCalcText(text: String) {
+        val connection = currentInputConnection
+        if (connection == null) toast("پہلے چیٹ یا ٹیکسٹ باکس منتخب کریں")
+        else {
+            connection.commitText(text, 1)
+            toast("حساب چیٹ میں منتقل ہوگیا")
+        }
+    }
+
+    private fun calcTransferRow(textProvider: () -> String): View = row(listOf(
+        smallBtn("📋 کاپی کریں", 1f, 36, cAlt, cFg, 11f) {
+            val text = textProvider()
+            if (text.isBlank()) toast("پہلے حساب کریں") else copyCalcText(text)
+        },
+        smallBtn("چیٹ میں لکھیں", 1f, 36, cAcc, cAccFg, 11f) {
+            val text = textProvider()
+            if (text.isBlank()) toast("پہلے حساب کریں") else sendCalcText(text)
+        }
+    ))
 
     private fun renderBasicCalc() {
         val result = Calc.eval(calcExpr)
@@ -2248,6 +2307,11 @@ class RahgirIME : InputMethodService() {
         fun key(l: String, bg: Int = cKey, fg: Int = cFg, act: () -> Unit) = smallBtn(l, 1f, 36, bg, fg, 17f, act)
         fun add(c: String) = key(c) { calcExpr += c; render() }
         fun op(c: String) = key(c, cAlt, cFg) { calcExpr += c; render() }
+        root.addView(smallBtn("کلپ بورڈ سے حساب پیسٹ کریں", 1f, 34, cAlt, cFg, 11f) {
+            val pasted = readCalcClipboard()
+            if (pasted.isNullOrBlank()) toast("کلپ بورڈ خالی ہے")
+            else { calcExpr = pasted; render() }
+        })
         root.addView(row(listOf(
             key("C", cAlt, cFg) { calcExpr = ""; render() }, op("("), op(")"),
             key("⌫", cAlt, cFg) { calcExpr = calcExpr.dropLast(1); render() }, op("÷"))))
@@ -2259,6 +2323,7 @@ class RahgirIME : InputMethodService() {
             smallBtn("نتیجہ لکھیں", 1.5f, 36, cKey, cFg, 12f) { if (result != null) { put(result); mode = 0; render() } },
             smallBtn("حساب لکھیں", 1.5f, 36, cKey, cFg, 12f) { if (result != null) { put(calcExpr + " = " + result); mode = 0; render() } }
         )))
+        root.addView(calcTransferRow { if (result == null) "" else "$calcExpr = $result" })
     }
 
     // ---------- مشترک پینل ----------
