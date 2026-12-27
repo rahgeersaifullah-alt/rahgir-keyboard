@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private var ur = true
     private var installRcv: BroadcastReceiver? = null
     private var updUrl: String? = null
+    private var updVersionCode: Int = 0
     private var updStatus: TextView? = null
     private var updProgressText: TextView? = null
     private var updProgressBar: ProgressBar? = null
@@ -378,15 +379,20 @@ class MainActivity : Activity() {
                     }
                     PackageInstaller.STATUS_SUCCESS -> {
                         updateInstalling = false
-                        runOnUiThread {
-                            updInstall?.isEnabled = true
-                            updInstall?.visibility = View.GONE
-                            updBrowser?.visibility = View.GONE
-                            updateCard?.visibility = View.GONE
-                            updUrl = null
-                            prefs.edit().putBoolean("upd_available", false).putInt("upd_remote", installedCode()).apply()
-                        }
-                        status(t("اپ ڈیٹ مکمل ہو گیا ✓", "Update installed ✓"))
+                        Handler(Looper.getMainLooper()).postDelayed({
+                            val nowInstalled = try { installedCode() } catch (_: Exception) { 0 }
+                            if (nowInstalled >= updVersionCode && nowInstalled > 0) {
+                                updUrl = null
+                                updateCard?.visibility = View.GONE
+                                updInstall?.visibility = View.GONE
+                                updBrowser?.visibility = View.GONE
+                                prefs.edit().putBoolean("upd_available", false).putInt("upd_remote", nowInstalled).apply()
+                                status(t("اپ ڈیٹ مکمل ہو گیا ✓ نصب شدہ ورژن: $nowInstalled", "Update installed ✓ Installed version: $nowInstalled"))
+                            } else {
+                                status(t("اینڈروئیڈ نے انسٹال مکمل بتایا، مگر ورژن کی تصدیق نہیں ہوئی۔ دوبارہ جانچ ہو رہی ہے…", "Android reported success, but the installed version could not be verified. Checking again…"))
+                            }
+                            checkUpdate()
+                        }, 1800L)
                     }
                     PackageInstaller.STATUS_FAILURE_ABORTED -> {
                         updateInstalling = false
@@ -507,6 +513,13 @@ class MainActivity : Activity() {
         return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode
     }
 
+    // انسٹال سے پہلے APK کا اصل versionCode پڑھتا ہے؛ صرف release tag پر بھروسا نہیں کرتا۔
+    private fun apkVersionCode(apk: File): Int? {
+        val info = packageManager.getPackageArchiveInfo(apk.path, 0) ?: return null
+        @Suppress("DEPRECATION")
+        return if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else info.versionCode
+    }
+
     // GitHub کی تازہ ریلیز دیکھتا ہے
     private fun checkUpdate() {
         if (BuildConfig.PLAY_STORE_DISTRIBUTION) {
@@ -546,7 +559,7 @@ class MainActivity : Activity() {
                 msg = ""
             }
             runOnUiThread {
-                updStatus?.text = msg; updUrl = url
+                updStatus?.text = msg; updUrl = url; updVersionCode = if (url != null) remoteVersion else 0
                 prefs.edit().putBoolean("upd_available", url != null && remoteVersion > mine).apply()
                 updateCard?.visibility = if (url != null) View.VISIBLE else View.GONE
                 updInstall?.visibility = if (url != null) View.VISIBLE else View.GONE
@@ -561,10 +574,14 @@ class MainActivity : Activity() {
     }
 
     private fun sameSigner(apk: File): Boolean {
-        if (Build.VERSION.SDK_INT < 28) return true
         return try {
+            val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+            val archive = packageManager.getPackageArchiveInfo(apk.path, flags) ?: return false
+            // direct اور Play Store کی الگ applicationId ہیں؛ غلط variant کو اپ ڈیٹ نہ سمجھا جائے۔
+            if (archive.packageName != packageName) return false
+            if (Build.VERSION.SDK_INT < 28) return true
             val fl = PackageManager.GET_SIGNING_CERTIFICATES
-            val a = packageManager.getPackageArchiveInfo(apk.path, fl)?.signingInfo?.apkContentsSigners
+            val a = archive.signingInfo?.apkContentsSigners
             val b = packageManager.getPackageInfo(packageName, fl).signingInfo?.apkContentsSigners
             if (a == null || b == null) false else a.map { it.toCharsString() }.toSet() == b.map { it.toCharsString() }.toSet()
         } catch (e: Exception) { false }
@@ -621,12 +638,20 @@ class MainActivity : Activity() {
                     }
                     c.disconnect()
                     if (temp.length() < 500000) { temp.delete(); throw Exception(t("فائل چھوٹی ہے: ", "file too small: ") + temp.length()) }
-                    if (!sameSigner(temp)) { temp.delete(); throw Exception("SIGNATURE_MISMATCH") }
+                    val downloadedCode = apkVersionCode(temp) ?: run { temp.delete(); throw Exception("INVALID_APK") }
+                    val currentCode = installedCode()
+                    if (downloadedCode <= currentCode) { temp.delete(); throw Exception("APK_NOT_NEWER: $downloadedCode <= $currentCode") }
+                    if (updVersionCode > 0 && downloadedCode != updVersionCode) { temp.delete(); throw Exception("RELEASE_VERSION_MISMATCH: tag=$updVersionCode apk=$downloadedCode") }
+                    if (!sameSigner(temp)) { temp.delete(); throw Exception("SIGNATURE_MISMATCH_OR_PACKAGE_MISMATCH") }
                     if (f.exists()) f.delete()
                     if (!temp.renameTo(f)) throw Exception("Could not prepare APK cache")
                     prefs.edit().putString("cached_update_url", url).apply()
                 }
                 if (f.length() < 500000) throw Exception(t("فائل چھوٹی ہے: ", "file too small: ") + f.length())
+                val cachedCode = apkVersionCode(f) ?: throw Exception("INVALID_CACHED_APK")
+                val currentCode = installedCode()
+                if (cachedCode <= currentCode) throw Exception("APK_NOT_NEWER: $cachedCode <= $currentCode")
+                if (updVersionCode > 0 && cachedCode != updVersionCode) throw Exception("RELEASE_VERSION_MISMATCH: tag=$updVersionCode apk=$cachedCode")
                 if (!sameSigner(f)) {
                     prefs.edit().remove("cached_update_url").apply()
                     status(t("نئی ایپ کے دستخط پرانی سے مختلف ہیں۔", "The new APK signature does not match the installed app."))
