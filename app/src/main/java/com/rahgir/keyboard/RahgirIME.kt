@@ -2154,7 +2154,7 @@ class RahgirIME : InputMethodService() {
         })
         root.addView(note(if (resultText.isBlank()) "درست تاریخِ پیدائش منتخب کریں۔" else resultText))
         root.addView(calcTransferRow { resultText })
-        root.addView(panelButton("آج کی تاریخ پر دوبارہ حساب") { calcDob = Calendar.getInstance().apply { set(2000, 0, 1) }; render() })
+        root.addView(panelButton("آج کی تاریخ پر دوبارہ حساب") { render() })
     }
 
     private fun renderLandCalc() {
@@ -2236,7 +2236,8 @@ class RahgirIME : InputMethodService() {
         root.addView(panelButton("فیصد اور قسط کا حساب کریں") {
             val a = CalculatorSuite.number(amount.text.toString())
             val p = CalculatorSuite.number(percent.text.toString())
-            val n = CalculatorSuite.number(count.text.toString())?.toInt()
+            val countValue = CalculatorSuite.number(count.text.toString())
+            val n = countValue?.takeIf { it % 1.0 == 0.0 && it in 1.0..1200.0 }?.toInt()
             val result = if (a != null && p != null && n != null) CalculatorSuite.finance(a, p, n) else null
             if (result == null) {
                 resultText = ""; resultBox.text = "درست رقم، فیصد اور قسطوں کی تعداد درج کریں۔"
