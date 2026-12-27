@@ -912,7 +912,8 @@ class RahgirIME : InputMethodService() {
             return
         }
         val quickSymbols = categories
-            .flatMap { category -> category.symbols.take(if (category.name == "Rahgeer") 8 else 6) }
+            .filterNot { it.name == "Rahgeer" }
+            .flatMap { category -> category.symbols.take(6) }
             .distinct()
             .take(64)
         val strip = LinearLayout(this).apply {
