@@ -2297,7 +2297,7 @@ class RahgirIME : InputMethodService() {
 
     // اپنے کیلکولیٹر کا عددی پیڈ؛ IME اپنے ہی EditText کے لیے دوسری کی بورڈ ونڈو نہیں کھولتا۔
     private fun calcNumberPad(fields: List<EditText>): View {
-        if (activeCalcInput !in fields) activeCalcInput = fields.firstOrNull()
+        if (activeCalcInput == null || fields.none { it === activeCalcInput }) activeCalcInput = fields.firstOrNull()
         val keys = listOf(
             listOf("7", "8", "9", "⌫"),
             listOf("4", "5", "6", "C"),
