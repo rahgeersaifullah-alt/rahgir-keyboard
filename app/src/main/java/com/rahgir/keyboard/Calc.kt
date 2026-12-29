@@ -5,41 +5,73 @@ import java.math.RoundingMode
 
 // سادہ کیلکولیٹر: + − × ÷ % اور قوسین
 object Calc {
-    private class P(val s: String) {
+    private class P(private val s: String) {
         var i = 0
-        fun peek(): Char = if (i < s.length) s[i] else '\u0000'
-        fun parse(): Double { val v = expr(); if (i != s.length) throw Exception("x"); return v }
-        fun expr(): Double {
-            var v = term()
-            while (peek() == '+' || peek() == '-') { val o = s[i++]; val r = term(); v = if (o == '+') v + r else v - r }
-            return v
+        private fun peek(): Char = if (i < s.length) s[i] else '\u0000'
+
+        fun parse(): Double {
+            val value = expr()
+            if (i != s.length) throw IllegalArgumentException("Unexpected character")
+            return value
         }
-        fun term(): Double {
-            var v = atom()
-            while (peek() == '*' || peek() == '/') { val o = s[i++]; val r = atom(); v = if (o == '*') v * r else v / r }
-            return v
+
+        private fun expr(): Double {
+            var value = term()
+            while (peek() == '+' || peek() == '-') {
+                val op = s[i++]
+                val right = term()
+                value = if (op == '+') value + right else value - right
+            }
+            return value
         }
-        fun atom(): Double {
-            if (peek() == '(') { i++; val v = expr(); if (peek() == ')') i++; return v }
+
+        private fun term(): Double {
+            var value = atom()
+            while (peek() == '*' || peek() == '/') {
+                val op = s[i++]
+                val right = atom()
+                value = if (op == '*') value * right else value / right
+            }
+            return value
+        }
+
+        private fun atom(): Double {
+            if (peek() == '(') {
+                i++
+                val value = expr()
+                if (peek() != ')') throw IllegalArgumentException("Missing closing parenthesis")
+                i++
+                return value
+            }
             if (peek() == '-') { i++; return -atom() }
             if (peek() == '+') { i++; return atom() }
-            val st = i
-            while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
-            if (st == i) throw Exception("n")
-            var v = s.substring(st, i).toDouble()
-            while (peek() == '%') { i++; v /= 100.0 }
-            return v
+
+            val start = i
+            var decimalSeen = false
+            while (i < s.length) {
+                val ch = s[i]
+                if (ch.isDigit()) i++
+                else if (ch == '.' && !decimalSeen) { decimalSeen = true; i++ }
+                else break
+            }
+            if (start == i) throw IllegalArgumentException("Number expected")
+            var value = s.substring(start, i).toDouble()
+            while (peek() == '%') { i++; value /= 100.0 }
+            return value
         }
     }
 
-    // نتیجہ متن کی صورت میں؛ غلط عبارت یا صفر سے تقسیم پر null
+    /** نتیجہ متن کی صورت میں؛ غلط عبارت، نامکمل قوسین اور صفر سے تقسیم پر null۔ */
     fun eval(raw: String): String? {
-        val s = raw.replace('×', '*').replace('÷', '/').replace('−', '-').replace(" ", "")
+        val s = CalculatorSuite.normalizeNumberInput(raw)
+            .replace('×', '*').replace('÷', '/').replace('−', '-')
+            .replace('﹣', '-').replace('٪', '%')
+            .filterNot { it.isWhitespace() }
         if (s.isEmpty()) return null
         return try {
-            val v = P(s).parse()
-            if (v.isNaN() || v.isInfinite() || Math.abs(v) > 1e15) null
-            else BigDecimal(v).setScale(10, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-        } catch (e: Exception) { null }
+            val value = P(s).parse()
+            if (!value.isFinite() || kotlin.math.abs(value) > 1e15) null
+            else BigDecimal(value).setScale(10, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+        } catch (_: Exception) { null }
     }
 }
