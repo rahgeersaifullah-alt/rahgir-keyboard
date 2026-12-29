@@ -318,7 +318,7 @@ class MainActivity : Activity() {
         w.addView(tv(t("📋 کلپ بورڈ", "📋 Clipboard"), 14f, true))
         w.addView(Switch(this).apply {
             text = t("کاپی کی ہوئی چیزیں یاد رکھنا", "Remember copied items"); textSize = 15f; setTextColor(INK)
-            isChecked = prefs.getBoolean("clip_on", false)
+            isChecked = prefs.getBoolean("clip_on", true)
             setOnCheckedChangeListener { _, v -> ClipStore.load(prefs); ClipStore.setOn(prefs, v) }
         })
         sub(w, t("تازہ ترین کاپی نمبر 1 پر آتی ہے اور پرانی نیچے؛ ایک قطار میں تین خانے۔ خانے پر ٹیپ: چپکائیں، دیر تک دبائیں: ہٹائیں۔ پچاس بھر جائیں تو سب سے پرانی خود ہٹ کر نئی کی جگہ بنتی ہے۔ کی بورڈ میں 📋 کی دبانے سے تازہ ترین کاپی فوراً چپک جاتی ہے؛ اسے دیر تک دبائیں تو پوری فہرست کھلتی ہے۔ پاس ورڈ کے خانوں کا متن شامل نہیں ہوتا۔",
