@@ -1927,81 +1927,94 @@ class RahgirIME : InputMethodService() {
     }
 
     private fun showPrayerCityPicker() {
-        // مرحلہ اول: صوبہ/علاقہ منتخب کریں؛ ہر صوبے کے اضلاع الگ دکھائے جائیں۔
+        // ایک ہی ڈائیلاگ میں صوبہ اور ضلع منتخب کریں؛ ڈائیلاگ بند/دوبارہ کھلنے سے IME کے غائب ہونے کا مسئلہ نہیں ہوگا۔
         val provinces = PrayerTimesPakistan.provinces
-        val currentProvince = prayerCity().provinceUr
-        val selectedProvince = provinces.indexOf(currentProvince).coerceAtLeast(0)
-        android.app.AlertDialog.Builder(this)
-            .setTitle("صوبہ یا علاقہ منتخب کریں")
-            .setSingleChoiceItems(provinces.toTypedArray(), selectedProvince) { dialog, which ->
-                val province = provinces[which]
-                dialog.dismiss()
-                showPrayerDistrictPicker(province)
-            }
-            .setNegativeButton("بند کریں", null)
-            .show()
-    }
-
-    private fun showPrayerDistrictPicker(province: String) {
-        val allDistricts = PrayerTimesPakistan.cities.filter { it.provinceUr == province }
-            .sortedBy { it.nameUr }
-        if (allDistricts.isEmpty()) {
-            android.widget.Toast.makeText(this, "اس علاقے کے اضلاع دستیاب نہیں۔", android.widget.Toast.LENGTH_SHORT).show()
-            return
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(4))
         }
-
-        val search = android.widget.EditText(this).apply {
+        val search = EditText(this).apply {
             hint = "ضلع تلاش کریں"
             textSize = 15f
             isSingleLine = true
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val list = android.widget.ListView(this)
-        var visibleDistricts = allDistricts
-        val adapter = android.widget.ArrayAdapter(
-            this, android.R.layout.simple_list_item_1,
-            visibleDistricts.map { "${it.nameUr}  (${it.nameEn})" }.toMutableList()
+        val back = Button(this).apply { text = "← صوبوں کی فہرست" }
+        var selectedProvince: String? = null
+        var visibleDistricts: List<PrayerCity> = emptyList()
+        val adapter = android.widget.ArrayAdapter<String>(
+            this, android.R.layout.simple_list_item_1, mutableListOf()
         )
         list.adapter = adapter
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(4))
-            addView(search, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
-            ))
-            addView(list, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(340)
-            ))
-        }
+
         val dialog = android.app.AlertDialog.Builder(this)
-            .setTitle("$province — ضلع منتخب کریں")
+            .setTitle("صوبہ یا علاقہ منتخب کریں")
             .setView(content)
-            .setNegativeButton("واپس", null)
+            .setNegativeButton("بند کریں", null)
             .create()
 
+        fun showProvinces() {
+            selectedProvince = null
+            search.visibility = View.GONE
+            back.visibility = View.GONE
+            dialog.setTitle("صوبہ یا علاقہ منتخب کریں")
+            adapter.clear()
+            adapter.addAll(provinces)
+            adapter.notifyDataSetChanged()
+        }
+
+        fun showDistricts(province: String, query: String = "") {
+            selectedProvince = province
+            search.visibility = View.VISIBLE
+            back.visibility = View.VISIBLE
+            dialog.setTitle("$province — ضلع منتخب کریں")
+            visibleDistricts = PrayerTimesPakistan.cities
+                .filter { it.provinceUr == province }
+                .filter { it.nameUr.contains(query, ignoreCase = true) || it.nameEn.contains(query, ignoreCase = true) }
+                .sortedBy { it.nameUr }
+            adapter.clear()
+            adapter.addAll(visibleDistricts.map { "${it.nameUr}  (${it.nameEn})" })
+            adapter.notifyDataSetChanged()
+        }
+
+        content.addView(back, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
+        ))
+        content.addView(search, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ))
+        content.addView(list, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(340)
+        ))
+
+        back.setOnClickListener { search.setText(""); showProvinces() }
         list.setOnItemClickListener { _, _, position, _ ->
-            val chosen = visibleDistricts.getOrNull(position) ?: return@setOnItemClickListener
-            prefs.edit().putString("prayer_city", chosen.id).apply()
-            prayerDateOffset = 0
-            prayerRequestKey = ""
-            dialog.dismiss()
-            loadPrayerTimes(true)
-            render()
+            val province = selectedProvince
+            if (province == null) {
+                val chosenProvince = provinces.getOrNull(position) ?: return@setOnItemClickListener
+                search.setText("")
+                showDistricts(chosenProvince)
+            } else {
+                val chosen = visibleDistricts.getOrNull(position) ?: return@setOnItemClickListener
+                prefs.edit().putString("prayer_city", chosen.id).apply()
+                prayerDateOffset = 0
+                prayerRequestKey = ""
+                prayerResult = null
+                prayerError = ""
+                dialog.dismiss()
+                loadPrayerTimes(true)
+                render()
+            }
         }
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val query = s?.toString()?.trim().orEmpty()
-                visibleDistricts = allDistricts.filter {
-                    it.nameUr.contains(query, ignoreCase = true) ||
-                        it.nameEn.contains(query, ignoreCase = true)
-                }
-                adapter.clear()
-                adapter.addAll(visibleDistricts.map { "${it.nameUr}  (${it.nameEn})" })
-                adapter.notifyDataSetChanged()
+                selectedProvince?.let { showDistricts(it, s?.toString()?.trim().orEmpty()) }
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
+        showProvinces()
         dialog.show()
     }
 
