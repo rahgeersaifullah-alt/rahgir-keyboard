@@ -19,9 +19,16 @@ class CalcTest {
         assertEquals("4", Calc.eval("8÷2"))
     }
 
+    @Test fun localizedDigitsAndDecimalSeparator() {
+        assertEquals("1235", Calc.eval("۱۲۳۴٫۵ + ٠٫٥"))
+    }
+
     @Test fun invalidExpressionsReturnNull() {
         assertNull(Calc.eval(""))
         assertNull(Calc.eval("2+"))
         assertNull(Calc.eval("1/0"))
+        assertNull(Calc.eval("(1+2"))
+        assertNull(Calc.eval("1+2)"))
+        assertNull(Calc.eval("()"))
     }
 }
