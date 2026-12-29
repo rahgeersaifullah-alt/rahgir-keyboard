@@ -12,7 +12,11 @@ object ClipStore {
     var on = false
 
     fun load(p: SharedPreferences) {
-        on = p.getBoolean("clip_on", false)
+        // پہلے سے نصب شدہ صارفین کے لیے کلپ بورڈ ایک بار خود فعال کریں؛
+        // اس کے بعد صارف کی اپنی آن/آف ترتیب برقرار رہے گی۔
+        val migrated = p.getBoolean("clip_enabled_migrated_v1", false)
+        on = if (migrated) p.getBoolean("clip_on", true) else true
+        if (!migrated) p.edit().putBoolean("clip_enabled_migrated_v1", true).putBoolean("clip_on", true).apply()
         val parts = p.getString("clips2", "")?.split("\u0001") ?: emptyList()
         val oldLast = p.getInt("clip_last", -1)
         val oldNext = p.getInt("clip_next", 0)
