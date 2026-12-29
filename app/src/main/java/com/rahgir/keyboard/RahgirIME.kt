@@ -89,6 +89,8 @@ class RahgirIME : InputMethodService() {
     private var landUnit = 0
     private var areaFrom = 0
     private var areaTo = 1
+    private var landInputValue = ""
+    private var areaInputValue = ""
     private var lastSpaceAt = 0L
     private var statusDate: TextView? = null
     private var bgBmp: Bitmap? = null
@@ -2243,6 +2245,12 @@ class RahgirIME : InputMethodService() {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setTextColor(cFg); setHintTextColor(cGold); textSize = 17f
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+            setText(landInputValue)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { landInputValue = s?.toString().orEmpty() }
+                override fun afterTextChanged(s: Editable?) {}
+            })
         }
         root.addView(note("پاکستانی عام پیمائش: 1 کنال = 20 مرلہ، 1 ایکڑ = 8 کنال۔ یہاں 1 مرلہ = 272.25 مربع فٹ رکھا گیا ہے۔"))
         root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
@@ -2267,6 +2275,12 @@ class RahgirIME : InputMethodService() {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setTextColor(cFg); setHintTextColor(cGold); textSize = 17f
             setPadding(dp(12), dp(8), dp(12), dp(8)); background = shape(cKey, cStroke, 10)
+            setText(areaInputValue)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { areaInputValue = s?.toString().orEmpty() }
+                override fun afterTextChanged(s: Editable?) {}
+            })
         }
         root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         val units = listOf("مربع فٹ", "مربع میٹر", "مربع گز", "مرلہ", "کنال", "ایکڑ")
