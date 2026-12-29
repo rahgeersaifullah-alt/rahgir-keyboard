@@ -1093,7 +1093,12 @@ class RahgirIME : InputMethodService() {
             }.apply { setOnLongClickListener { ClipStore.removeAt(prefs, index); render(); true } })
         }
         root.addView(panelButton("فہرست صاف کریں") { ClipStore.clear(prefs); render() })
-        root.addView(panelButton("واپس") { mode = 0; render() })
+        root.addView(row(listOf(
+            smallBtn("کی بورڈ", 1.2f, 36, cAlt, cFg, 10f) { mode = 0; render() },
+            smallBtn("بھیجیں", 1.2f, 36, Color.rgb(190, 35, 45), Color.WHITE, 10f) { doAction() },
+            smallBtn("↵", 0.8f, 36, cAcc, cAccFg, 13f) { enter() },
+            smallBtn("واپس", 1.1f, 36, cAlt, cFg, 10f) { mode = 0; render() }
+        )))
     }
 
     private fun renderAi() {
@@ -1415,6 +1420,7 @@ class RahgirIME : InputMethodService() {
                 btn("ِ", 1f, cAlt) { put("ِ") },
                 btn("ُ", 1f, cAlt) { put("ُ") },
                 btn("ء", 1f, cAlt) { put("ء") },
+                btn("➤", 1.2f, Color.rgb(190, 35, 45), Color.WHITE) { doAction() },
                 btn("↵", 1.1f, cAcc, cAccFg) { enter() }
             )))
         } else if (lang == "en") {
@@ -1494,10 +1500,11 @@ class RahgirIME : InputMethodService() {
             btn("⌫ لفظ", 1.7f, cAlt) { delWord() }.apply { textSize = 13f }
         )))
         root.addView(row(listOf(
-            btn("ABC", 1.6f, cAlt) { mode = 0; render() },
-            btn(" ", 5f, cAlt) { put(" ") },
-            backBtn(1.5f),
-            btn("↵", 1.5f, cAcc, cAccFg) { enter() }
+            btn("ABC", 1.3f, cAlt) { mode = 0; render() },
+            btn(" ", 3.8f, cAlt) { put(" ") },
+            backBtn(1.2f),
+            btn("➤ SEND", 1.5f, Color.rgb(190, 35, 45), Color.WHITE) { doAction() }.apply { textSize = 11f },
+            btn("↵", 1.2f, cAcc, cAccFg) { enter() }
         )))
     }
 
@@ -2375,8 +2382,9 @@ class RahgirIME : InputMethodService() {
     private fun addList(list: LinearLayout, bottom: List<View>? = null) {
         root.addView(ScrollView(this).apply { addView(list) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3 * kh - 24)))
-        root.addView(row(bottom ?: listOf(btn("ABC", 1.4f, cAlt) { mode = 0; render() }, backBtn(1f),
-            btn("↵", 1.4f, cAcc, cAccFg) { enter() })))
+        root.addView(row(bottom ?: listOf(btn("ABC", 1.2f, cAlt) { mode = 0; render() },
+            btn("➤ SEND", 1.4f, Color.rgb(190, 35, 45), Color.WHITE) { doAction() }.apply { textSize = 11f },
+            backBtn(1f), btn("↵", 1.2f, cAcc, cAccFg) { enter() })))
     }
 
     private fun note(t: String) = TextView(this).apply {
