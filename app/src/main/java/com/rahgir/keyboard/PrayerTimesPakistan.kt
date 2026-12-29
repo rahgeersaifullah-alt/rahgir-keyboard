@@ -183,7 +183,8 @@ internal object PrayerTimesPakistan {
         PrayerCity("pk726", "ضلع تھرپارکر", "Tharparkar", 24.943, 70.241, "سندھ"),
         PrayerCity("pk727", "ٹھٹہ", "Thatta", 24.694, 67.709, "سندھ"),
         PrayerCity("pk728", "عمرکوٹ", "Umerkot", 25.333, 69.811, "سندھ"),
-        PrayerCity("pk729", "مغربی کراچی", "West Karachi", 24.987, 67.008, "سندھ")
+        PrayerCity("pk729", "مغربی کراچی", "West Karachi", 24.987, 67.008, "سندھ"),
+        PrayerCity("pk730", "کیماڑی کراچی", "Keamari Karachi", 24.868, 66.931, "سندھ")
     ).sortedWith(compareBy<PrayerCity>({ it.provinceUr }, { it.nameUr }))
 
     val provinces: List<String> get() = cities.map { it.provinceUr }.distinct()
