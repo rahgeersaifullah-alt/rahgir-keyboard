@@ -1953,7 +1953,7 @@ class RahgirIME : InputMethodService() {
         val search = android.widget.EditText(this).apply {
             hint = "ضلع تلاش کریں"
             textSize = 15f
-            singleLine = true
+            isSingleLine = true
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val list = android.widget.ListView(this)
