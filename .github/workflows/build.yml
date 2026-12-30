@@ -27,7 +27,29 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 "https://github.com/google/fonts/raw/main/ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" -o app/src/main/assets/NotoNastaliqUrdu.ttf
           test -s app/src/main/res/drawable/rahgeer_keyboard_logo.png
           test -s app/src/main/assets/NotoNastaliqUrdu.ttf
+      - name: Restore stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: app/rahgir.p12
+          key: rahgeer-keyboard-debug-signing-v1
+      - name: Create stable debug signing key if missing
+        env:
+          KEYSTORE_PASS: RahgeerKeyboardDebugOnly2026!
+        run: |
+          if [ ! -s app/rahgir.p12 ]; then
+            keytool -genkeypair -noprompt -v \
+              -keystore app/rahgir.p12 \
+              -storetype PKCS12 \
+              -storepass "$KEYSTORE_PASS" \
+              -keypass "$KEYSTORE_PASS" \
+              -alias rahgir \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Rahgeer Keyboard Debug,O=Rahgeer,C=PK"
+          fi
+          test -s app/rahgir.p12
       - name: Clean build both distributions
+        env:
+          KEYSTORE_PASS: RahgeerKeyboardDebugOnly2026!
         run: gradle --no-daemon --stacktrace clean testDirectDebugUnitTest testPlayStoreDebugUnitTest assembleDirectDebug assemblePlayStoreDebug
       - name: Verify APK variants
         run: |
