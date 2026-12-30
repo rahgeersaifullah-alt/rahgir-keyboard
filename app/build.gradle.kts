@@ -27,10 +27,16 @@ android {
     buildFeatures { buildConfig = true }
     signingConfigs {
         create("rahgir") {
-            val kp = System.getenv("KEYSTORE_PASS")
-            val kf = file("rahgir.p12")
-            if (!kp.isNullOrEmpty() && kf.exists()) {
-                storeFile = kf; storePassword = kp; keyAlias = "rahgir"; keyPassword = kp; storeType = "PKCS12"
+            val storePath = System.getenv("KEYSTORE_FILE")
+            val storePass = System.getenv("KEYSTORE_PASS")
+            val alias = System.getenv("KEY_ALIAS")
+            val keyPass = System.getenv("KEY_PASSWORD")
+            if (!storePath.isNullOrBlank() && !storePass.isNullOrBlank() && !alias.isNullOrBlank() && !keyPass.isNullOrBlank()) {
+                storeFile = file(storePath)
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+                storeType = "PKCS12"
             }
         }
     }
@@ -41,18 +47,18 @@ android {
             val alias = System.getenv("KEY_ALIAS")
             val keyPass = System.getenv("KEY_PASSWORD")
             if (!storePath.isNullOrBlank() && !storePass.isNullOrBlank() && !alias.isNullOrBlank() && !keyPass.isNullOrBlank()) {
-                signingConfig = signingConfigs.create("releaseUpload") {
-                    storeFile = file(storePath)
-                    storePassword = storePass
-                    keyAlias = alias
-                    keyPassword = keyPass
-                }
+                signingConfig = signingConfigs.getByName("rahgir")
             }
             isMinifyEnabled = false
         }
         getByName("debug") {
-            val kp = System.getenv("KEYSTORE_PASS")
-            if (!kp.isNullOrEmpty() && file("rahgir.p12").exists()) signingConfig = signingConfigs.getByName("rahgir")
+            val storePath = System.getenv("KEYSTORE_FILE")
+            val storePass = System.getenv("KEYSTORE_PASS")
+            val alias = System.getenv("KEY_ALIAS")
+            val keyPass = System.getenv("KEY_PASSWORD")
+            if (!storePath.isNullOrBlank() && !storePass.isNullOrBlank() && !alias.isNullOrBlank() && !keyPass.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("rahgir")
+            }
         }
     }
     compileOptions {
