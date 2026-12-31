@@ -1,9 +1,12 @@
-name: Build Rahgeer Keyboard variants
+name: Build and publish installable Rahgeer Keyboard releases
 on:
   push:
+    branches:
+      - main
+      - "fix/**"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -42,37 +45,71 @@ jobs:
           test -s app/src/main/res/drawable/rahgeer_keyboard_logo.png
           test -s app/src/main/assets/NotoNastaliqUrdu.ttf
           test -s app/rahgir.p12
-      - name: Clean build and test both distributions
+      - name: Run regression tests and build both release APKs plus Play Store AAB
         env:
           KEYSTORE_FILE: rahgir.p12
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle --no-daemon --stacktrace clean testDirectDebugUnitTest testPlayStoreDebugUnitTest assembleDirectDebug assemblePlayStoreDebug
-      - name: Verify APK variants and signatures
         run: |
-          test -s app/build/outputs/apk/direct/debug/app-direct-debug.apk
-          test -s app/build/outputs/apk/playStore/debug/app-playStore-debug.apk
+          gradle --no-daemon --stacktrace clean \
+            testDirectDebugUnitTest testPlayStoreDebugUnitTest \
+            assembleDirectRelease assemblePlayStoreRelease bundlePlayStoreRelease
+      - name: Verify APK signatures, package IDs, and release files
+        run: |
+          DIRECT_APK="app/build/outputs/apk/direct/release/app-direct-release.apk"
+          PLAY_APK="app/build/outputs/apk/playStore/release/app-playStore-release.apk"
+          PLAY_AAB="app/build/outputs/bundle/playStoreRelease/app-playStore-release.aab"
+          test -s "$DIRECT_APK"
+          test -s "$PLAY_APK"
+          test -s "$PLAY_AAB"
           SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose app/build/outputs/apk/direct/debug/app-direct-debug.apk
-          "$APKSIGNER" verify --verbose app/build/outputs/apk/playStore/debug/app-playStore-debug.apk
-          ls -lh app/build/outputs/apk/direct/debug/app-direct-debug.apk app/build/outputs/apk/playStore/debug/app-playStore-debug.apk
-      - name: Upload direct APK
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose "$DIRECT_APK"
+          "$APKSIGNER" verify --verbose "$PLAY_APK"
+          "$AAPT" dump badging "$DIRECT_APK" | grep -F "package: name='com.rahgir.keyboard.direct' versionCode='14' versionName='2.12'"
+          "$AAPT" dump badging "$PLAY_APK" | grep -F "package: name='com.rahgir.keyboard' versionCode='14' versionName='2.12'"
+          jarsigner -verify "$PLAY_AAB"
+          ls -lh "$DIRECT_APK" "$PLAY_APK" "$PLAY_AAB"
+      - name: Install both APKs on Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install app/build/outputs/apk/direct/release/app-direct-release.apk
+            adb install app/build/outputs/apk/playStore/release/app-playStore-release.apk
+            adb shell pm path com.rahgir.keyboard.direct
+            adb shell pm path com.rahgir.keyboard
+      - name: Publish direct-download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="rahgeer-keyboard-v2.12.0"
+          DIRECT_APK="app/build/outputs/apk/direct/release/app-direct-release.apk"
+          PLAY_APK="app/build/outputs/apk/playStore/release/app-playStore-release.apk"
+          PLAY_AAB="app/build/outputs/bundle/playStoreRelease/app-playStore-release.aab"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DIRECT_APK" "$PLAY_APK" "$PLAY_AAB" --clobber
+          else
+            gh release create "$TAG" "$DIRECT_APK" "$PLAY_APK" "$PLAY_AAB" \
+              --target "$GITHUB_SHA" --title "Rahgeer Keyboard 2.12.0" --prerelease \
+              --notes "Signed installable release. Direct APK for normal installation; Play Store AAB for Google Play Console upload. Both APKs were signature-verified and installed on an Android 13 emulator."
+          fi
+      - name: Upload build copies
         uses: actions/upload-artifact@v4
         with:
-          name: rahgeer-keyboard-direct-debug-apk
-          path: app/build/outputs/apk/direct/debug/app-direct-debug.apk
+          name: rahgeer-keyboard-v2.12.0-release-files
+          path: |
+            app/build/outputs/apk/direct/release/app-direct-release.apk
+            app/build/outputs/apk/playStore/release/app-playStore-release.apk
+            app/build/outputs/bundle/playStoreRelease/app-playStore-release.aab
           if-no-files-found: error
-          retention-days: 14
-      - name: Upload Play Store test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: rahgeer-keyboard-playstore-debug-apk
-          path: app/build/outputs/apk/playStore/debug/app-playStore-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
       - name: Remove temporary signing key
         if: always()
         run: rm -f app/rahgir.p12
