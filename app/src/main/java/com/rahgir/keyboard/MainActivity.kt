@@ -507,10 +507,19 @@ class MainActivity : Activity() {
                else String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0)
     }
 
-    private fun installedCode(): Int {
-        val pi = packageManager.getPackageInfo(packageName, 0)
-        @Suppress("DEPRECATION")
-        return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode
+    private fun installedVersionName(): String =
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+
+    private fun compareVersions(left: String, right: String): Int {
+        fun parts(value: String) = Regex("\\d+").findAll(value).map { it.value.toIntOrNull() ?: 0 }.toList()
+        val a = parts(left)
+        val b = parts(right)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x.compareTo(y)
+        }
+        return 0
     }
 
     // انسٹال سے پہلے APK کا اصل versionCode پڑھتا ہے؛ صرف release tag پر بھروسا نہیں کرتا۔
@@ -532,8 +541,8 @@ class MainActivity : Activity() {
         Thread {
             var msg: String
             var url: String? = null
-            var remoteVersion = 0
-            val mine = try { installedCode() } catch (e: Exception) { 0 }
+            var remoteVersion = ""
+            val mine = try { installedVersionName() } catch (e: Exception) { "0" }
             try {
                 val c = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
                 c.setRequestProperty("Accept", "application/vnd.github+json")
@@ -546,15 +555,16 @@ class MainActivity : Activity() {
                 if (code != 200) throw Exception("HTTP $code")
                 val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 val tag = j.getString("tag_name")
-                // Release tags may include a product prefix and semantic version.
-                val remote = Regex("(\\d+)(?:\\.\\d+)*$").find(tag)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                // Release tags may include a product prefix; compare semantic version
+                // with installed versionName (not versionCode).
+                val remote = Regex("(\\d+\\.\\d+(?:\\.\\d+)?)$").find(tag)?.groupValues?.get(1) ?: "0"
                 remoteVersion = remote
                 val assets = j.getJSONArray("assets")
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
                     if (a.getString("name") in setOf("app-direct-release.apk", "rahgeer-keyboard-direct.apk")) { url = a.getString("browser_download_url"); break }
                 }
-                if (url != null && remote > mine) msg = t("نیا ورژن موجود ہے (آپ کا: $mine ← نیا: $remote)", "New version available (yours: $mine → new: $remote)")
+                if (url != null && compareVersions(remote, mine) > 0) msg = t("نیا ورژن موجود ہے (آپ کا: $mine ← نیا: $remote)", "New version available (yours: $mine → new: $remote)")
                 else { msg = ""; url = null }
             } catch (e: Exception) {
                 url = null
@@ -562,10 +572,10 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 updStatus?.text = msg; updUrl = url; updVersionCode = if (url != null) remoteVersion else 0
-                prefs.edit().putBoolean("upd_available", url != null && remoteVersion > mine).apply()
-                updateCard?.visibility = if (url != null) View.VISIBLE else View.GONE
-                updInstall?.visibility = if (url != null) View.VISIBLE else View.GONE
-                updBrowser?.visibility = if (url != null) View.VISIBLE else View.GONE
+                prefs.edit().putBoolean("upd_available", url != null && compareVersions(remoteVersion, mine) > 0).apply()
+                updateCard?.visibility = if (url != null && compareVersions(remoteVersion, mine) > 0) View.VISIBLE else View.GONE
+                updInstall?.visibility = if (url != null && compareVersions(remoteVersion, mine) > 0) View.VISIBLE else View.GONE
+                updBrowser?.visibility = if (url != null && compareVersions(remoteVersion, mine) > 0) View.VISIBLE else View.GONE
                 if (autoInstall) {
                     autoInstall = false
                     if (url != null) installUpdate()
