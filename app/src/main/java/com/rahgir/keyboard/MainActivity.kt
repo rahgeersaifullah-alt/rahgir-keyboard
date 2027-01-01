@@ -571,7 +571,7 @@ class MainActivity : Activity() {
                 msg = ""
             }
             runOnUiThread {
-                updStatus?.text = msg; updUrl = url; updVersionCode = if (url != null) remoteVersion else 0
+                updStatus?.text = msg; updUrl = url; updVersionCode = 0 // APK کا اصل versionCode ڈاؤن لوڈ کے بعد پڑھا جاتا ہے
                 prefs.edit().putBoolean("upd_available", url != null && compareVersions(remoteVersion, mine) > 0).apply()
                 updateCard?.visibility = if (url != null && compareVersions(remoteVersion, mine) > 0) View.VISIBLE else View.GONE
                 updInstall?.visibility = if (url != null && compareVersions(remoteVersion, mine) > 0) View.VISIBLE else View.GONE
