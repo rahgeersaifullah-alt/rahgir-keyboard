@@ -75,7 +75,6 @@ jobs:
           jarsigner -verify "$PLAY_AAB"
           ls -lh "$DIRECT_APK" "$PLAY_APK" "$PLAY_AAB"
       - name: Install both APKs on Android 13 emulator
-        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -99,7 +98,7 @@ jobs:
           else
             gh release create "$TAG" "$DIRECT_APK" "$PLAY_APK" "$PLAY_AAB" \
               --target "$GITHUB_SHA" --title "Rahgeer Keyboard 2.12.0" --prerelease \
-              --notes "Signed installable release. Direct APK for normal installation; Play Store AAB for Google Play Console upload. Both APKs were signature-verified. Emulator installation is attempted in CI when the runner is available."
+              --notes "Signed installable release. Direct APK for normal installation; Play Store AAB for Google Play Console upload. Both APKs were signature-verified. Both release APK variants must install successfully on an Android 13 emulator; the workflow fails if emulator installation cannot be verified."
           fi
       - name: Upload build copies
         uses: actions/upload-artifact@v4
