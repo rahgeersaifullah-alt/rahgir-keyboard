@@ -545,12 +545,14 @@ class MainActivity : Activity() {
                 if (code == 404) throw Exception("NOREL")
                 if (code != 200) throw Exception("HTTP $code")
                 val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                val remote = j.getString("tag_name").trimStart('v').toIntOrNull() ?: 0
+                val tag = j.getString("tag_name")
+                // Release tags may include a product prefix and semantic version.
+                val remote = Regex("(\\d+)(?:\\.\\d+)*$").find(tag)?.groupValues?.get(1)?.toIntOrNull() ?: 0
                 remoteVersion = remote
                 val assets = j.getJSONArray("assets")
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
-                    if (a.getString("name") == "rahgeer-keyboard-direct.apk") { url = a.getString("browser_download_url"); break }
+                    if (a.getString("name") in setOf("app-direct-release.apk", "rahgeer-keyboard-direct.apk")) { url = a.getString("browser_download_url"); break }
                 }
                 if (url != null && remote > mine) msg = t("نیا ورژن موجود ہے (آپ کا: $mine ← نیا: $remote)", "New version available (yours: $mine → new: $remote)")
                 else { msg = ""; url = null }
