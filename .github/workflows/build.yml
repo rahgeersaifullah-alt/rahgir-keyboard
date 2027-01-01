@@ -1,4 +1,5 @@
 name: Build and publish installable Rahgeer Keyboard releases
+# Installation verification is required before a release is published.
 on:
   push:
     branches:
