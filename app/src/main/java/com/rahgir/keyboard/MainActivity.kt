@@ -510,6 +510,12 @@ class MainActivity : Activity() {
     private fun installedVersionName(): String =
         packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
 
+    private fun installedCode(): Int {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        @Suppress("DEPRECATION")
+        return if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else info.versionCode
+    }
+
     private fun compareVersions(left: String, right: String): Int {
         fun parts(value: String) = Regex("\\d+").findAll(value).map { it.value.toIntOrNull() ?: 0 }.toList()
         val a = parts(left)
