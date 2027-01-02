@@ -23,6 +23,14 @@ class CalcTest {
         assertEquals("1235", Calc.eval("۱۲۳۴٫۵ + ٠٫٥"))
     }
 
+    @Test fun decimalKeyDoesNotCreateInvalidNumbers() {
+        assertEquals("12.3", Calc.appendDecimal("12") + "3")
+        assertEquals("12.3", Calc.appendDecimal("12.") + "3")
+        assertEquals("12+0.5", Calc.appendDecimal("12+") + "5")
+        assertEquals("1.2+3.", Calc.appendDecimal("1.2+3"))
+        assertEquals("1.2+3.", Calc.appendDecimal("1.2+3."))
+    }
+
     @Test fun invalidExpressionsReturnNull() {
         assertNull(Calc.eval(""))
         assertNull(Calc.eval("2+"))
