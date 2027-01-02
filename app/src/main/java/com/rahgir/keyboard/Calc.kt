@@ -63,6 +63,7 @@ object Calc {
 
     /** موجودہ آخری عدد میں صرف ایک اعشاریہ لگاتا ہے؛ نئے عدد کے لیے 0. شروع کرتا ہے۔ */
     fun appendDecimal(raw: String): String {
+        if (raw.trimEnd().endsWith(\")\")) return raw
         val lastNumberStart = raw.indexOfLast { it == '+' || it == '-' || it == '×' || it == '÷' || it == '*' || it == '/' || it == '(' || it == ')' || it == '%' } + 1
         val tail = raw.substring(lastNumberStart)
         if (tail.contains('.')) return raw
