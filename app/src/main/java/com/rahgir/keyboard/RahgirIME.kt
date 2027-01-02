@@ -2482,7 +2482,7 @@ class RahgirIME : InputMethodService() {
             }
         )))
         fun key(l: String, bg: Int = cKey, fg: Int = cFg, act: () -> Unit) = smallBtn(l, 1f, 36, bg, fg, 17f, act)
-        fun add(c: String) = key(c) { calcExpr += c; render() }
+        fun add(c: String) = key(c) { calcExpr = if (c == ".") Calc.appendDecimal(calcExpr) else calcExpr + c; render() }
         fun op(c: String) = key(c, cAlt, cFg) { calcExpr += c; render() }
         root.addView(smallBtn("کلپ بورڈ سے حساب پیسٹ کریں", 1f, 34, cAlt, cFg, 11f) {
             val pasted = readCalcClipboard()
