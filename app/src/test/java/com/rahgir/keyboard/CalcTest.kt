@@ -29,6 +29,7 @@ class CalcTest {
         assertEquals("12+0.5", Calc.appendDecimal("12+") + "5")
         assertEquals("1.2+3.", Calc.appendDecimal("1.2+3"))
         assertEquals("1.2+3.", Calc.appendDecimal("1.2+3."))
+        assertEquals("(2+3)", Calc.appendDecimal("(2+3)"))
     }
 
     @Test fun invalidExpressionsReturnNull() {
