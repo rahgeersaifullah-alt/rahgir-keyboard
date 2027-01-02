@@ -61,6 +61,14 @@ object Calc {
         }
     }
 
+    /** موجودہ آخری عدد میں صرف ایک اعشاریہ لگاتا ہے؛ نئے عدد کے لیے 0. شروع کرتا ہے۔ */
+    fun appendDecimal(raw: String): String {
+        val lastNumberStart = raw.indexOfLast { it == '+' || it == '-' || it == '×' || it == '÷' || it == '*' || it == '/' || it == '(' || it == ')' || it == '%' } + 1
+        val tail = raw.substring(lastNumberStart)
+        if (tail.contains('.')) return raw
+        return if (tail.isEmpty() || !tail.last().isDigit()) raw + "0." else raw + "."
+    }
+
     /** نتیجہ متن کی صورت میں؛ غلط عبارت، نامکمل قوسین اور صفر سے تقسیم پر null۔ */
     fun eval(raw: String): String? {
         val s = CalculatorSuite.normalizeNumberInput(raw)
